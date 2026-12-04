@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build output (the spec, installer script and build.ps1 in build/ are tracked)
+build/_work/
+dist/
+
+# Third-party binaries copied in by tools/populate_vendor.ps1
+vendor/*
+!vendor/README.md
+
+# Local runtime data
+*.log
+.archive/
+tests/_output/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

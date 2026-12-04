@@ -1,0 +1,162 @@
+[
+  {
+    "file": "clean_eng_01.png",
+    "truth": "clean_eng_01.txt",
+    "type": "clean",
+    "language": "eng",
+    "font": "serif",
+    "angle": "0.0"
+  },
+  {
+    "file": "clean_eng_02.png",
+    "truth": "clean_eng_02.txt",
+    "type": "clean",
+    "language": "eng",
+    "font": "mono",
+    "angle": "0.0"
+  },
+  {
+    "file": "clean_fil_01.png",
+    "truth": "clean_fil_01.txt",
+    "type": "clean",
+    "language": "fil",
+    "font": "sans",
+    "angle": "0.0"
+  },
+  {
+    "file": "clean_fil_02.png",
+    "truth": "clean_fil_02.txt",
+    "type": "clean",
+    "language": "fil",
+    "font": "serif",
+    "angle": "0.0"
+  },
+  {
+    "file": "clean_ceb_01.png",
+    "truth": "clean_ceb_01.txt",
+    "type": "clean",
+    "language": "ceb",
+    "font": "sans",
+    "angle": "0.0"
+  },
+  {
+    "file": "rotated_eng_01.png",
+    "truth": "rotated_eng_01.txt",
+    "type": "rotated",
+    "language": "eng",
+    "font": "serif",
+    "angle": "3.0"
+  },
+  {
+    "file": "rotated_fil_01.png",
+    "truth": "rotated_fil_01.txt",
+    "type": "rotated",
+    "language": "fil",
+    "font": "sans",
+    "angle": "-3.0"
+  },
+  {
+    "file": "rotated_eng_02.png",
+    "truth": "rotated_eng_02.txt",
+    "type": "rotated",
+    "language": "eng",
+    "font": "sans",
+    "angle": "3.0"
+  },
+  {
+    "file": "noisy_eng_01.jpg",
+    "truth": "noisy_eng_01.txt",
+    "type": "noisy",
+    "language": "eng",
+    "font": "sans",
+    "angle": "0.0"
+  },
+  {
+    "file": "noisy_fil_01.jpg",
+    "truth": "noisy_fil_01.txt",
+    "type": "noisy",
+    "language": "fil",
+    "font": "serif",
+    "angle": "0.0"
+  },
+  {
+    "file": "noisy_eng_02.jpg",
+    "truth": "noisy_eng_02.txt",
+    "type": "noisy",
+    "language": "eng",
+    "font": "mono",
+    "angle": "0.0"
+  },
+  {
+    "file": "faded_eng_01.jpg",
+    "truth": "faded_eng_01.txt",
+    "type": "faded",
+    "language": "eng",
+    "font": "serif",
+    "angle": "0.0"
+  },
+  {
+    "file": "faded_fil_01.jpg",
+    "truth": "faded_fil_01.txt",
+    "type": "faded",
+    "language": "fil",
+    "font": "sans",
+    "angle": "0.0"
+  },
+  {
+    "file": "faded_eng_02.jpg",
+    "truth": "faded_eng_02.txt",
+    "type": "faded",
+    "language": "eng",
+    "font": "mono",
+    "angle": "0.0"
+  },
+  {
+    "file": "twocolumn_eng_01.png",
+    "truth": "twocolumn_eng_01.txt",
+    "type": "twocolumn",
+    "language": "eng",
+    "font": "serif",
+    "angle": "0.0"
+  },
+  {
+    "file": "twocolumn_fil_01.png",
+    "truth": "twocolumn_fil_01.txt",
+    "type": "twocolumn",
+    "language": "fil",
+    "font": "sans",
+    "angle": "0.0"
+  },
+  {
+    "file": "border_eng_01.tif",
+    "truth": "border_eng_01.txt",
+    "type": "border",
+    "language": "eng",
+    "font": "serif",
+    "angle": "0.0"
+  },
+  {
+    "file": "border_fil_01.png",
+    "truth": "border_fil_01.txt",
+    "type": "border",
+    "language": "fil",
+    "font": "sans",
+    "angle": "0.0"
+  },
+  {
+    "file": "table_eng_01.png",
+    "truth": "table_eng_01.txt",
+    "type": "table",
+    "language": "eng",
+    "font": "sans",
+    "angle": "0.0"
+  },
+  {
+    "file": "table_fil_01.png",
+    "truth": "table_fil_01.txt",
+    "type": "table",
+    "language": "fil",
+    "font": "serif",
+    "angle": "0.0"
+  }
+]

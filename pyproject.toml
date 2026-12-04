@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "archivescan-ocr"
+version = "0.1.0"
+description = "Offline OCR for LGU records offices: scan to reviewed, editable Word document."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+dependencies = [
+    "PySide6>=6.7,<6.11",
+    "opencv-python-headless>=4.9",
+    "Pillow>=10.3",
+    "numpy>=1.26",
+    "pytesseract>=0.3.10",
+    "python-docx>=1.1",
+    "argon2-cffi>=23.1",
+    "pypdfium2>=4.30",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2",
+    "pytest-qt>=4.4",
+    "jiwer>=3.0",
+    "ruff>=0.6",
+    "pyinstaller>=6.6",
+]
+
+[project.scripts]
+archivescan = "app.main:main"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+"app.data" = ["migrations/*.sql"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["build/_work", "dist", "vendor"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Filipino/Cebuano text uses non-ASCII letters on purpose
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+qt_api = "pyside6"
+markers = [
+    "ocr: needs the Tesseract executable and language data",
+    "accuracy: OCR accuracy report over tests/fixtures/samples",
+    "ui: pytest-qt user-interface tests",
+    "slow: takes more than a few seconds",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:pytesseract.*",
+]

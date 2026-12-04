@@ -1,0 +1,74 @@
+# ArchiveScan OCR — conventions
+
+Offline Windows desktop app for Philippine LGU records offices: scan → clean image →
+OCR → human review beside the scan → editable Word (.docx) straight from the image.
+Read this before any task.
+
+## Scope
+
+- Desktop app only, fully offline. **No network code anywhere**: no telemetry, update
+  checks, cloud OCR, sync or server logins.
+- SaaS later is kept cheap only: every data row has `uuid` + `version`, and services
+  write an `outbox` row in the same transaction as every change. Nothing reads the
+  outbox yet. Do not add a sync client.
+
+## Non-negotiable rules
+
+1. **Never modify an original scan.** `DocumentService` copies it into
+   `ArchiveRoot/records/<year>/<ref>/original/`, marks it read-only and stores its
+   SHA-256. All processing reads copies.
+2. **Crash-safe.** SQLite in WAL mode with `synchronous=FULL`; files are written with
+   `app.fsutil.atomic_path` (temp name, then `os.replace`); records left in
+   `processing` are re-queued on start (`ProcessingService.recover_interrupted`).
+3. **UI never blocks.** OCR runs in `JobManager`'s `QThreadPool` (2 workers, 1 in
+   energy-saver mode). Never call the engine from the GUI thread.
+4. **One engine interface.** UI and services use `app.engine.ocr.base.OcrEngine`.
+   Only `app/engine/ocr/tesseract_engine.py` imports `pytesseract`.
+5. **Audit everything.** Imports, edits, status changes, exports, deletions and user
+   admin go through `app.services.audit.write_audit` in the same transaction. The
+   `audit_log` table is append-only (triggers block UPDATE/DELETE).
+6. Never log or put record text, names or passwords in log lines or exception text.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/PDF), `preprocess`, `ocr/`, `layout`, `tables`, `document` (editable document model), `exporters/`, `pipeline` (+ CLI) |
+| `app/data/` | `db.py` (connections, migrations), `models.py`, `migrations/NNNN_*.sql` |
+| `app/services/` | Business rules; each takes a `Database`, opens its own connection per call |
+| `app/ui/` | PySide6 widgets only; talk to services, never to SQL or pytesseract |
+| `resources/` | icons, `i18n/` (`.ts` source + compiled `.qm`), `lgu_template.docx` |
+| `tools/` | `make_samples.py`, `populate_vendor.ps1`, `make_template.py`, `i18n.py` |
+| `build/` | `archivescan.spec`, `installer.iss`, `build.ps1` |
+
+## Conventions
+
+- Python 3.12, type hints everywhere, docstrings on public functions, small functions.
+- `ruff check .` must be clean. Line length 100.
+- Schema changes: add a new numbered file in `app/data/migrations/`; never edit an
+  applied one. Timestamps are UTC ISO-8601 strings.
+- Record status values: `imported`, `processing`, `needs_review`, `returned`,
+  `approved`, `archived`, `failed`. Change them only through `DocumentService` /
+  `ProcessingService`, which also write audit + outbox rows.
+- Roles: `encoder`, `reviewer`, `admin`; permission checks live in
+  `app/services/auth_service.py` (`require`).
+- User-facing strings: `self.tr(...)` in widgets, `QCoreApplication.translate(...)`
+  elsewhere; no f-strings inside `tr()` — use `.format()`. Messages for staff must be
+  plain language (see `app/ui/messages.py`). After changing strings run
+  `python tools/i18n.py` to refresh `resources/i18n/archivescan_fil.ts` and `.qm`.
+- Filipino strings are placeholders marked `unfinished` until a native speaker reviews them.
+
+## Commands
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m app.main                                   # run the app
+python -m app.engine.pipeline scan.png --lang eng+fil --out out.docx
+pytest                                               # all tests
+pytest -m "not accuracy and not ui"                  # fast unit tests
+pytest tests/accuracy -s                             # CER/WER report
+ruff check .
+powershell -ExecutionPolicy Bypass -File build\build.ps1   # installer
+```
+
+Test data is synthetic only (`tools/make_samples.py`); never commit real records.
