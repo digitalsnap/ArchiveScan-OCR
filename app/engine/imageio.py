@@ -1,0 +1,175 @@
+"""Read scans (JPG, PNG, TIFF incl. multi-page, PDF) into page arrays without touching the source.
+
+Images are opened read-only through Pillow (OpenCV's imread cannot open non-ASCII paths on
+Windows). PDF pages are rasterised with pypdfium2.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageOps, ImageSequence
+
+from app.fsutil import atomic_path
+
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+PDF_EXTENSIONS = {".pdf"}
+SUPPORTED_EXTENSIONS = IMAGE_EXTENSIONS | PDF_EXTENSIONS
+MIN_RECOMMENDED_DPI = 250
+PDF_RENDER_DPI = 300
+
+Image.MAX_IMAGE_PIXELS = 300_000_000  # large-format maps and plans are legitimate scans
+
+
+class UnsupportedFileError(ValueError):
+    """The file is not an image or PDF this app can read."""
+
+
+@dataclass
+class PageImage:
+    """One page as a uint8 array (H, W) grayscale or (H, W, 3) RGB."""
+
+    image: np.ndarray
+    dpi: int | None
+    source_index: int
+
+    @property
+    def low_dpi(self) -> bool:
+        """True when the scan resolution is known and below the recommended minimum."""
+        return self.dpi is not None and self.dpi < MIN_RECOMMENDED_DPI
+
+
+@dataclass
+class ScanInfo:
+    """Cheap facts about a scan file, read without decoding every pixel."""
+
+    path: Path
+    pages: int
+    dpi: int | None
+
+    @property
+    def low_dpi(self) -> bool:
+        """True when the resolution is known and below the recommended minimum."""
+        return self.dpi is not None and self.dpi < MIN_RECOMMENDED_DPI
+
+
+def is_supported(path: Path) -> bool:
+    """True for file extensions the importer accepts."""
+    return path.suffix.lower() in SUPPORTED_EXTENSIONS
+
+
+def image_dpi(img: Image.Image) -> int | None:
+    """Horizontal DPI stored in the image, or None when missing/implausible."""
+    dpi = img.info.get("dpi")
+    if not dpi:
+        return None
+    try:
+        value = round(float(dpi[0]))
+    except (TypeError, ValueError, IndexError):
+        return None
+    return value if 30 <= value <= 4800 else None
+
+
+def to_array(img: Image.Image) -> np.ndarray:
+    """Pillow image -> uint8 grayscale or RGB array (handles 1-bit, 16-bit, palette, alpha)."""
+    if img.mode in ("I;16", "I;16B", "I;16L", "I"):
+        arr = np.asarray(img, dtype=np.float32)
+        peak = float(arr.max()) or 1.0
+        return np.clip(arr * (255.0 / peak), 0, 255).astype(np.uint8)
+    if img.mode in ("1", "L"):
+        return np.asarray(img.convert("L"), dtype=np.uint8)
+    if img.mode in ("RGBA", "LA", "P", "PA"):
+        rgba = img.convert("RGBA")
+        background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        img = Image.alpha_composite(background, rgba)
+    return np.asarray(img.convert("RGB"), dtype=np.uint8)
+
+
+def scan_info(path: Path) -> ScanInfo:
+    """Page count and DPI of a scan, for the import screen's warnings."""
+    suffix = path.suffix.lower()
+    if suffix in PDF_EXTENSIONS:
+        import pypdfium2 as pdfium
+
+        pdf = pdfium.PdfDocument(str(path))
+        try:
+            return ScanInfo(path, len(pdf), PDF_RENDER_DPI)
+        finally:
+            pdf.close()
+    if suffix not in IMAGE_EXTENSIONS:
+        raise UnsupportedFileError(path.name)
+    try:
+        with Image.open(path) as img:
+            return ScanInfo(path, getattr(img, "n_frames", 1), image_dpi(img))
+    except (OSError, ValueError) as exc:
+        raise UnsupportedFileError(path.name) from exc
+
+
+def iter_pages(path: Path) -> Iterator[PageImage]:
+    """Yield each page of an image or PDF file in order."""
+    suffix = path.suffix.lower()
+    if suffix in PDF_EXTENSIONS:
+        yield from _iter_pdf(path)
+        return
+    if suffix not in IMAGE_EXTENSIONS:
+        raise UnsupportedFileError(path.name)
+    try:
+        with Image.open(path) as img:
+            dpi = image_dpi(img)
+            for index, frame in enumerate(ImageSequence.Iterator(img)):
+                upright = ImageOps.exif_transpose(frame) if index == 0 else frame
+                yield PageImage(to_array(upright), image_dpi(frame) or dpi, index)
+    except (OSError, ValueError, SyntaxError) as exc:
+        raise UnsupportedFileError(path.name) from exc
+
+
+def _iter_pdf(path: Path) -> Iterator[PageImage]:
+    import pypdfium2 as pdfium
+
+    try:
+        pdf = pdfium.PdfDocument(str(path))
+    except pdfium.PdfiumError as exc:
+        raise UnsupportedFileError(path.name) from exc
+    try:
+        for index in range(len(pdf)):
+            page = pdf[index]
+            try:
+                bitmap = page.render(scale=PDF_RENDER_DPI / 72)
+                pil = bitmap.to_pil()
+            finally:
+                page.close()
+            yield PageImage(to_array(pil), PDF_RENDER_DPI, index)
+    finally:
+        pdf.close()
+
+
+def load_pages(path: Path) -> list[PageImage]:
+    """All pages of a file as a list."""
+    return list(iter_pages(path))
+
+
+def load_page(path: Path, index: int) -> PageImage:
+    """A single page of a file."""
+    for page in iter_pages(path):
+        if page.source_index == index:
+            return page
+    raise IndexError(f"page {index} not found")
+
+
+def read_image(path: Path) -> np.ndarray:
+    """Read a stored working image (PNG) as an array."""
+    with Image.open(path) as img:
+        return to_array(img)
+
+
+def save_png(image: np.ndarray, path: Path, dpi: int | None = None) -> None:
+    """Write a page array as PNG atomically (temp file, then rename)."""
+    pil = Image.fromarray(image)
+    with atomic_path(path) as tmp:
+        if dpi:
+            pil.save(tmp, format="PNG", dpi=(dpi, dpi))
+        else:
+            pil.save(tmp, format="PNG")

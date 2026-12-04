@@ -34,3 +34,31 @@ def samples_dir() -> Path:
 def manifest(samples_dir: Path) -> list[dict[str, str]]:
     """Entries of tests/fixtures/samples/manifest.json."""
     return json.loads((samples_dir / "manifest.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="session")
+def engine():
+    """A working TesseractEngine with eng, fil and ceb, or skip the test."""
+    from app.engine.ocr.base import EngineUnavailableError
+    from app.engine.ocr.tesseract_engine import TesseractEngine
+
+    try:
+        eng = TesseractEngine()
+        eng.version()
+    except EngineUnavailableError:
+        pytest.skip("Tesseract is not installed")
+    missing = eng.check_languages("eng+fil+ceb")
+    if missing:
+        pytest.skip(f"Tesseract language data missing: {missing}")
+    return eng
+
+
+ACCURACY_REPORT = pytest.StashKey[str]()
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
+    """Print the OCR accuracy report (written by tests/accuracy) at the end of the run."""
+    report = config.stash.get(ACCURACY_REPORT, None)
+    if report:
+        terminalreporter.write_sep("=", "OCR accuracy")
+        terminalreporter.write_line(report)
