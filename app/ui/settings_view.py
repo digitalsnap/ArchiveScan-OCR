@@ -70,7 +70,9 @@ class SettingsView(QWidget):
                 ("denoise", self.tr("Remove small specks")),
                 ("contrast", self.tr("Improve faded text")),
                 ("threshold", self.tr("Convert to black and white for reading")),
-                ("detect_tables", self.tr("Find tables with ruled lines"))):
+                ("detect_tables", self.tr("Find tables with ruled lines")),
+                ("copy_pictures", self.tr(
+                    "Copy logos, seals and pictures into the Word file"))):
             box = QCheckBox(text)
             self.toggles[key] = box
             cleanup_layout.addWidget(box)

@@ -9,14 +9,27 @@
   merged or split cells, tables inside tables, rotated tables and tables that continue onto
   the next page come out as ordinary paragraphs, or as a simple grid that may need fixing.
 - **Layout is simplified.** The Word file keeps headings, paragraphs, intentional line
-  breaks (letterheads, signature blocks), ruled tables and page breaks. Fonts, exact
-  positions, columns, seals, stamps, logos, photos and signatures are not copied into the
-  Word file; the original scan is kept in the archive for that.
+  breaks (letterheads, signature blocks), ruled tables, page breaks and pictures (see
+  below). Fonts, bold and italic, exact positions and columns are not copied; the original
+  scan is kept in the archive for that.
+- **Pictures are copied as cut-outs of the scan.** Logos, seals, banners and photos are cut
+  from the cleaned page and placed in the Word file: a logo beside the letterhead lines
+  becomes a borderless table (logo | lines | logo), other pictures get a line of their own,
+  aligned left, centre or right as on the page. They are images, not editable drawings, and
+  their quality is that of the scan. Words inside a picture (a seal's lettering, a banner's
+  title) are not read as text, so they are not searchable.
+- **Anything the reader cannot read may be copied as a picture.** Handwritten signatures,
+  initials, rubber stamps, handwritten notes and smudges are not text to Tesseract, so they
+  can come out as pictures. In the review screen, right-click a picture (or select it and
+  press Delete) to remove it. Administrators can turn picture copying off in **Settings**
+  ("Copy logos, seals and pictures into the Word file"); it applies to records read after
+  the change. Very faint or very small marks (under about 0.3 inch) are not copied, and
+  logos printed on strongly coloured paper may not be found.
 - **Multi-column pages** keep Tesseract's reading order, which is usually but not always
   column by column.
 - **Accuracy figures come from synthetic samples.** The included accuracy report (about
-  99.9–100% on clean, rotated, noisy, faded, bordered, two-column and table samples) uses
-  computer-made scans. Real archive paper — yellowed, stained, carbon copies, typewriter
+  99.9–100% on clean, rotated, noisy, faded, bordered, two-column, table, letterhead-logo and
+  banner samples) uses computer-made scans. Real archive paper — yellowed, stained, carbon copies, typewriter
   text, dot-matrix print, very small fonts — will score lower. Measure with your own
   scans before relying on a number.
 - **Filipino and Cebuano models** are the standard Tesseract ones; old spellings,

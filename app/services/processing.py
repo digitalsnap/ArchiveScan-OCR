@@ -17,10 +17,10 @@ from pathlib import Path
 from app.data.db import Database
 from app.data.models import Record, RecordStatus
 from app.engine import imageio
-from app.engine.document import document_from_layout
+from app.engine.document import Picture, document_from_layout
 from app.engine.layout import PageLayout
 from app.engine.ocr.base import EngineUnavailableError, OcrEngine, OcrError
-from app.engine.pipeline import process_page
+from app.engine.pipeline import process_page, save_pictures
 from app.fsutil import remove_stale_temp_files, sha256_file
 from app.services.audit import AuditAction, write_audit
 from app.services.common import Clock, iso, new_uuid, utcnow, write_outbox
@@ -148,6 +148,7 @@ class ProcessingService:
         pages = self.documents.pages(record.id)
         verified: set[str] = set()
         layouts: list[PageLayout] = []
+        pictures: dict[tuple[int, int], Picture] = {}
         record_dir = self.documents.record_path(record)
         for n, page in enumerate(pages):
             if cancel is not None and cancel.is_set():
@@ -164,10 +165,11 @@ class ProcessingService:
             display = imageio.save_display(result.display_image,
                                            record_dir / "processed" / f"page-{page.page_no:03d}",
                                            scan.dpi)
+            pictures.update(save_pictures(result, record_dir, "processed", page.page_no))
             layouts.append(result.layout)
             self._store_page(page.id, display, result, scan.dpi, scan.low_dpi,
                              options.confidence_threshold)
-        document = document_from_layout(layouts, options.confidence_threshold)
+        document = document_from_layout(layouts, options.confidence_threshold, pictures)
         self._store_document(record, document)
         if progress:
             progress(len(pages), len(pages))

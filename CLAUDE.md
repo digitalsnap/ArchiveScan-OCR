@@ -33,7 +33,7 @@ Read this before any task.
 
 | Path | What |
 | --- | --- |
-| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/PDF), `preprocess`, `ocr/`, `layout`, `tables`, `document` (editable document model), `exporters/`, `pipeline` (+ CLI) |
+| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/PDF), `preprocess`, `ocr/`, `layout`, `tables`, `figures` (logos/pictures to copy), `document` (editable document model), `exporters/`, `pipeline` (+ CLI) |
 | `app/data/` | `db.py` (connections, migrations), `models.py`, `migrations/NNNN_*.sql` |
 | `app/services/` | Business rules; each takes a `Database`, opens its own connection per call |
 | `app/ui/` | PySide6 widgets only; talk to services, never to SQL or pytesseract |

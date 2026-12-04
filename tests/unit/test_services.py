@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from docx import Document
 from docx.enum.text import WD_COLOR_INDEX
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.data.models import RecordStatus
 from app.engine.document import Run
@@ -253,6 +253,62 @@ def test_full_flow_import_ocr_approve_export_search(real_services, samples_dir, 
     actions = {e.action for e in list_audit(services.db)}
     assert {"import", "ocr_complete", "edit", "submit", "approve", "export",
             "archive"} <= actions
+
+
+@pytest.mark.ocr
+def test_letterhead_logos_are_saved_reviewed_and_exported(real_services, samples_dir,
+                                                          tmp_path) -> None:
+    services = real_services
+    _admin, encoder, _ = make_users(services)
+    record = services.documents.import_record(
+        encoder, [_copy_sample(samples_dir, tmp_path, "logo_fil_01.png")],
+        RecordMetadata(ref_no="BRGY-2024-016", language="eng+fil"))
+    assert services.processing.process_record(record.id) == RecordStatus.NEEDS_REVIEW
+
+    content = services.documents.current_version(record.id).content
+    row = content.blocks[0]
+    assert [p.align for p in row.pictures] == ["left", "right"]
+    assert row.text.splitlines()[0] == "Republika ng Pilipinas"
+    folder = services.documents.record_path(record)
+    assert [p.path for p in row.pictures] == ["processed/page-001-picture-1.png",
+                                              "processed/page-001-picture-2.png"]
+    assert all(p.resolve(folder) for p in row.pictures)
+
+    result = services.exports.export(encoder, record.id, ("docx",))
+    docx = Document(str(result.files["docx"]))
+    assert len(docx.inline_shapes) == 2 and len(docx.tables) == 1
+    manifest = json.loads(result.manifest.read_text(encoding="utf-8"))
+    assert {"processed/page-001-picture-1.png", "processed/page-001-picture-2.png"} <= \
+        {e["path"] for e in manifest["files"]}
+
+
+def _seal_scan(tmp_path: Path) -> Path:
+    page = Image.new("L", (2000, 2600), 255)
+    draw = ImageDraw.Draw(page)
+    draw.ellipse((800, 800, 1130, 1130), outline=0, width=14)
+    draw.ellipse((900, 900, 1030, 1030), fill=0)
+    path = tmp_path / "scanner-output" / "seal.png"
+    path.parent.mkdir(exist_ok=True)
+    page.save(path, dpi=(300, 300))
+    return path
+
+
+def test_copy_pictures_setting(fake_services, tmp_path) -> None:
+    services = fake_services
+    admin, encoder, _ = make_users(services)
+
+    def pictures_after_processing() -> list:
+        record = services.documents.import_record(encoder, [_seal_scan(tmp_path)],
+                                                  RecordMetadata())
+        services.processing.process_record(record.id)
+        return services.documents.current_version(record.id).content.pictures()
+
+    (picture,) = pictures_after_processing()
+    assert picture.align == "center"
+    settings = services.settings.load()
+    settings.copy_pictures = False
+    services.settings.save(admin, settings)
+    assert pictures_after_processing() == []
 
 
 @pytest.mark.ocr

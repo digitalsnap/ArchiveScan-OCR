@@ -215,6 +215,17 @@ If you are sure no other copy is running (for example after a power cut on anoth
     </message>
 </context>
 <context>
+    <name>DocumentEditor</name>
+    <message>
+        <source>Picture copied from the scan. Right-click it to remove it from the Word file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove picture</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ExportDialog</name>
     <message>
         <source>Export</source>
@@ -1276,6 +1287,10 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Find tables with ruled lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy logos, seals and pictures into the Word file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -3,18 +3,26 @@
 It starts as the OCR layout and is then changed by the review editor. Each word run keeps a
 ``ref`` (``"<page>:<word index>"``) back to its OCR box so the editor can highlight the word
 on the scan, and a ``weak`` flag for low-confidence words that still need checking.
+
+Pictures cut from the scan (logos, seals, banners) are files in the record folder. A
+``picture`` block holds pictures on their own line; a heading or paragraph with pictures is a
+letterhead-style row with its pictures on the left and right of the text.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
-from app.engine.layout import PageLayout, Paragraph, TableBlock
+from app.engine.layout import FigureBlock, PageLayout, Paragraph, TableBlock
 
-BlockKind = Literal["heading", "paragraph", "table", "page_break"]
-SCHEMA = 1
+BlockKind = Literal["heading", "paragraph", "table", "page_break", "picture"]
+SCHEMA = 2
+SIDE_SHARE = 0.38  # a lone picture left of this share of the page width is left-aligned
 
 
 @dataclass
@@ -27,14 +35,46 @@ class Run:
 
 
 @dataclass
+class Picture:
+    """An image cut from the scan, saved in the record folder."""
+
+    path: str          # POSIX path relative to the record folder
+    width: int         # pixels
+    height: int
+    dpi: int = 300
+    align: str = "center"  # picture block: left/center/right; beside text: left/right side
+
+    @property
+    def width_inches(self) -> float:
+        """Printed width."""
+        return self.width / max(1, self.dpi)
+
+    def resolve(self, root: Path | None) -> Path | None:
+        """The picture's file inside ``root`` (never outside it), or None when missing."""
+        if root is None:
+            return None
+        base = root.resolve()
+        path = (base / self.path).resolve()
+        if base not in path.parents or not path.is_file():
+            return None
+        return path
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Picture:
+        """Rebuild from :func:`dataclasses.asdict` output, ignoring unknown keys."""
+        return cls(**{k: data[k] for k in cls.__dataclass_fields__ if k in data})
+
+
+@dataclass
 class Block:
-    """A heading, paragraph, table or page break."""
+    """A heading, paragraph, table, picture line or page break."""
 
     kind: BlockKind
     runs: list[Run] = field(default_factory=list)
     level: int = 0
     rows: list[list[str]] = field(default_factory=list)
     page: int = 0
+    pictures: list[Picture] = field(default_factory=list)
 
     @property
     def text(self) -> str:
@@ -42,6 +82,11 @@ class Block:
         if self.kind == "table":
             return "\n".join("\t".join(row) for row in self.rows)
         return "".join(run.text for run in self.runs)
+
+    @property
+    def centred(self) -> bool:
+        """True for text set line by line (letterheads) or headings: shown centred in a row."""
+        return self.kind == "heading" or any("\n" in run.text for run in self.runs)
 
 
 @dataclass
@@ -86,9 +131,15 @@ class EditableDocument:
         blocks = []
         for raw in data.get("blocks", []):
             runs = [Run(**r) for r in raw.get("runs", [])]
+            pictures = [Picture.from_dict(p) for p in raw.get("pictures", [])]
             blocks.append(Block(kind=raw["kind"], runs=runs, level=raw.get("level", 0),
-                                rows=raw.get("rows", []), page=raw.get("page", 0)))
+                                rows=raw.get("rows", []), page=raw.get("page", 0),
+                                pictures=pictures))
         return cls(blocks)
+
+    def pictures(self) -> list[Picture]:
+        """Every picture in the document, in order."""
+        return [p for block in self.blocks for p in block.pictures]
 
     @classmethod
     def from_json(cls, text: str) -> EditableDocument:
@@ -109,14 +160,53 @@ def _paragraph_runs(paragraph: Paragraph, page: int, threshold: float) -> list[R
     return runs
 
 
-def document_from_layout(pages: list[PageLayout], threshold: float) -> EditableDocument:
-    """Turn page layouts into an editable document, flagging words below ``threshold``."""
+PictureMap = Mapping[tuple[int, int], Picture]  # (page index, figure index) -> saved picture
+
+
+def _figure_blocks(block: FigureBlock, page: PageLayout, threshold: float,
+                   pictures: PictureMap) -> list[Block]:
+    """A picture line, or a letterhead row of text with its pictures at the sides."""
+    found = [(figure, pictures[(page.page_index, index)]) for index, figure in block.figures
+             if (page.page_index, index) in pictures]
+    if not block.paragraphs:
+        if not found:
+            return []
+        placed = []
+        for figure, picture in found:
+            share = figure.center[0] / max(1, page.width)
+            align = "left" if share < SIDE_SHARE else "right" if share > 1 - SIDE_SHARE \
+                else "center"
+            placed.append(dataclasses.replace(picture, align=align))
+        return [Block(kind="picture", page=page.page_index, pictures=placed)]
+    runs: list[Run] = []
+    for n, para in enumerate(block.paragraphs):
+        if n:
+            runs.append(Run("\n"))
+        runs += _paragraph_runs(para, page.page_index, threshold)
+    centre = block.text_center()
+    sides = [dataclasses.replace(picture, align="left" if figure.center[0] < centre else "right")
+             for figure, picture in found]
+    heading = all(p.kind == "heading" for p in block.paragraphs)
+    return [Block(kind="heading" if heading else "paragraph", page=page.page_index, runs=runs,
+                  level=min(p.level for p in block.paragraphs) if heading else 0,
+                  pictures=sides)]
+
+
+def document_from_layout(pages: list[PageLayout], threshold: float,
+                         pictures: PictureMap | None = None) -> EditableDocument:
+    """Turn page layouts into an editable document, flagging words below ``threshold``.
+
+    ``pictures`` holds the saved picture for each figure; figures without one are left out
+    (their text beside them is kept).
+    """
     doc = EditableDocument()
     for n, page in enumerate(pages):
         if n:
             doc.blocks.append(Block(kind="page_break", page=page.page_index))
         for block in page.blocks:
-            if isinstance(block, TableBlock):
+            if isinstance(block, FigureBlock):
+                doc.blocks += _figure_blocks(block, page, threshold, pictures or {})
+            elif isinstance(block, TableBlock):
                 doc.blocks.append(Block(kind="table", rows=block.rows_text(),
                                         page=page.page_index))
             elif block.kind == "heading":

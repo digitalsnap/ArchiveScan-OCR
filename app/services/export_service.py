@@ -80,7 +80,7 @@ class ExportService:
         docx_path = out_dir / f"{base}.docx"
         if "docx" in wanted or "doc" in wanted:
             export_docx(version.content, docx_path, meta, highlight_weak=not final,
-                        template=self.template)
+                        template=self.template, image_root=self.documents.record_path(record))
             files["docx"] = docx_path
         if "doc" in wanted:
             files["doc"] = doc_converter.convert_docx_to_doc(docx_path, out_dir / f"{base}.doc")

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from PIL import Image
 from PySide6.QtGui import QTextCursor
 
-from app.engine.document import Block, EditableDocument, Run
+from app.engine.document import Block, EditableDocument, Picture, Run
 from app.ui.document_editor import DocumentEditor
 
 pytestmark = pytest.mark.ui
@@ -93,3 +96,78 @@ def test_enter_after_heading_starts_plain_paragraph(editor, qtbot) -> None:
     assert doc.blocks[0].kind == "heading"
     assert doc.blocks[1].kind == "paragraph"
     assert doc.blocks[1].text == "Section one"
+
+
+# --------------------------------------------------------------------------- pictures
+LEFT = Picture("processed/page-001-picture-1.png", 330, 330, 300, "left")
+RIGHT = Picture("processed/page-001-picture-2.png", 330, 330, 300, "right")
+BANNER = Picture("processed/page-001-picture-3.png", 2040, 260, 300, "center")
+
+
+def _with_pictures() -> EditableDocument:
+    return EditableDocument([
+        Block("picture", pictures=[BANNER]),
+        Block("paragraph", [Run("Republika", "0:0"), Run(" "), Run("ng", "0:1"), Run("\n"),
+                            Run("Pilipinas", "0:2", weak=True)], pictures=[LEFT, RIGHT]),
+        Block("paragraph", [Run("Katibayan", "0:3")]),
+    ])
+
+
+@pytest.fixture
+def picture_editor(qtbot, tmp_path: Path) -> DocumentEditor:
+    (tmp_path / "processed").mkdir()
+    for picture in (LEFT, RIGHT):  # the banner file is missing on purpose
+        Image.new("RGB", (picture.width, picture.height), (24, 64, 128)).save(
+            tmp_path / picture.path)
+    widget = DocumentEditor()
+    qtbot.addWidget(widget)
+    widget.load(_with_pictures(), {"0:0": "Republika", "0:1": "ng", "0:2": "Pilipinas",
+                                   "0:3": "Katibayan"}, image_root=tmp_path)
+    return widget
+
+
+def _picture_positions(editor: DocumentEditor) -> list[int]:
+    count = editor.document().characterCount()
+    return [p for p in range(count) if editor.picture_at(p) == p]
+
+
+def test_pictures_round_trip_through_the_editor(picture_editor) -> None:
+    assert picture_editor.picture_count() == 3  # a missing file shows a grey box
+    doc = picture_editor.to_document()
+    assert doc == _with_pictures()
+    assert picture_editor.weak_refs() == {"0:2"}
+    assert not picture_editor.is_dirty()
+
+
+def test_text_beside_pictures_stays_editable(picture_editor) -> None:
+    assert picture_editor.select_ref("0:2")
+    picture_editor.textCursor().insertText("Pilipinas!")
+    row = picture_editor.to_document().blocks[1]
+    assert row.text == "Republika ng\nPilipinas!" and row.pictures == [LEFT, RIGHT]
+    assert not any(r.weak for r in row.runs)
+
+
+def test_removing_pictures(picture_editor) -> None:
+    banner, left, right = _picture_positions(picture_editor)
+    assert picture_editor.remove_picture(right)
+    assert picture_editor.is_dirty()
+    assert picture_editor.to_document().blocks[1].pictures == [LEFT]
+    assert picture_editor.remove_picture(left)
+    assert picture_editor.remove_picture(banner)
+    assert not picture_editor.remove_picture(banner)  # nothing there any more
+    doc = picture_editor.to_document()
+    assert [(b.kind, b.pictures) for b in doc.blocks] == [("paragraph", []), ("paragraph", [])]
+    assert doc.blocks[0].text == "Republika ng\nPilipinas"
+    picture_editor.undo()
+    assert picture_editor.picture_count() == 1
+
+
+def test_row_without_text_becomes_a_picture_line(qtbot) -> None:
+    editor = DocumentEditor()
+    qtbot.addWidget(editor)
+    editor.load(EditableDocument([Block("paragraph", [Run("Logo", "0:0")],
+                                        pictures=[LEFT, RIGHT])]), {"0:0": "Logo"})
+    assert editor.select_ref("0:0")
+    editor.textCursor().removeSelectedText()
+    (line,) = editor.to_document().blocks
+    assert line.kind == "picture" and line.pictures == [LEFT, RIGHT]

@@ -13,6 +13,9 @@ the image. No PDF step, and no internet: nothing ever leaves the computer.
 - Encoder → Reviewer workflow: save draft, submit, approve or return with a note.
 - Export `.docx` (plus optional `.txt`, and `.doc` when LibreOffice is installed) with a
   `manifest.json` of SHA-256 fingerprints. Original scans are never changed.
+- Logos, seals, banners and photos are copied into the Word file as pictures, with a
+  letterhead kept as logo | centred lines | logo. Remove any you do not want in the review
+  screen (right-click › **Remove picture**).
 - Full-text search, local user accounts with roles, an audit log that cannot be edited, and
   English or Filipino screens.
 
@@ -67,7 +70,9 @@ without use; unsaved text is saved first.
    records show the reason; click **Retry** after fixing it.
 3. **Review** — double-click a record. Press **F3** to jump to the next highlighted word,
    correct it or press **F4** to mark it as checked, then **Save draft** (Ctrl+S) and
-   **Submit for review**.
+   **Submit for review**. Pictures copied from the scan appear in the text; a signature or
+   stamp you do not want in the Word file can be removed with right-click ›
+   **Remove picture**.
 4. The Reviewer opens it, checks it, and clicks **Approve** or **Return with note**.
 5. **Export…** writes the Word file into the record's `output` folder. Until a record is
    approved, unsure words stay highlighted in yellow in the Word file; after approval the
@@ -81,7 +86,7 @@ ArchiveScan\                      (the archive folder)
 ├── archivescan.db                database: records, users, audit log, settings
 └── records\<year>\<reference>\
     ├── original\                 exact copies of the scans (read-only, never changed)
-    ├── processed\                cleaned page images used for reading
+    ├── processed\                cleaned page images, and pictures cut from them
     └── output\                   <reference>.docx / .doc / .txt and manifest.json
 ```
 
@@ -151,8 +156,8 @@ Command-line OCR of a single scan, without the database:
 .\.venv\Scripts\python.exe -m ruff check .
 ```
 
-The tests use only synthetic scans (`tools/make_samples.py` generates 20 of them, with ground
-truth, into `tests/fixtures/samples`). The accuracy report (character accuracy, CER and WER
+The tests use only synthetic scans (`tools/make_samples.py` generates 22 of them, with ground
+truth and the number of pictures each should yield, into `tests/fixtures/samples`). The accuracy report (character accuracy, CER and WER
 per scan type) is printed at the end of the run and saved to
 `tests/_output/accuracy_report.txt`. UI tests run without a screen (Qt offscreen).
 

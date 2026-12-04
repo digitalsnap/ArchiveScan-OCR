@@ -241,7 +241,8 @@ class ReviewEditor(QWidget):
         self.version_no = version.version_no if version else 0
         ocr_text = {f"{p}:{i}": w.text for p, page_words in enumerate(words)
                     for i, w in enumerate(page_words)}
-        self.editor.load(version.content if version else EditableDocument(), ocr_text)
+        self.editor.load(version.content if version else EditableDocument(), ocr_text,
+                         image_root=docs.record_path(record))
         self.editor.setPlaceholderText(self._placeholder(record))
         self.page_box.blockSignals(True)
         self.page_box.clear()

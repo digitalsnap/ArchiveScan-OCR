@@ -343,6 +343,11 @@ TRANSLATIONS: dict[str, str] = {
     "Improve faded text": "Pagandahin ang kupas na teksto",
     "Convert to black and white for reading": "Gawing itim at puti para basahin",
     "Find tables with ruled lines": "Hanapin ang mga talahanayang may linya",
+    "Copy logos, seals and pictures into the Word file":
+        "Kopyahin ang mga logo, selyo at larawan sa Word file",
+    "Picture copied from the scan. Right-click it to remove it from the Word file.":
+        "Larawang kinopya mula sa scan. I-right-click ito para alisin sa Word file.",
+    "Remove picture": "Alisin ang larawan",
     "This computer": "Ang computer na ito",
     "Browse…": "Mag-browse…",
     "Archive folder": "Archive folder",

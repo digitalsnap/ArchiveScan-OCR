@@ -33,6 +33,7 @@ class AppSettings:
     contrast: bool = True
     threshold: bool = True
     detect_tables: bool = True
+    copy_pictures: bool = True
 
     @property
     def effective_workers(self) -> int:
@@ -50,7 +51,8 @@ class AppSettings:
         return PipelineOptions(languages=languages or self.languages,
                                preprocess=self.preprocess_options(),
                                confidence_threshold=float(self.confidence_threshold),
-                               detect_tables=self.detect_tables)
+                               detect_tables=self.detect_tables,
+                               detect_figures=self.copy_pictures)
 
     def validate(self) -> None:
         """Raise ValidationError for out-of-range values."""

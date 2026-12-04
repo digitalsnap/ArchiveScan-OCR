@@ -17,7 +17,8 @@ from app.fsutil import (
     sha256_file,
 )
 
-SAMPLE_TYPES = {"clean", "rotated", "noisy", "faded", "twocolumn", "border", "table"}
+SAMPLE_TYPES = {"clean", "rotated", "noisy", "faded", "twocolumn", "border", "table", "logo",
+                "banner"}
 
 
 def test_samples_cover_every_type_and_language(manifest: list[dict[str, str]]) -> None:

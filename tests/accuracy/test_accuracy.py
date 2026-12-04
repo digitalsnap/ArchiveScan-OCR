@@ -26,11 +26,14 @@ OUTPUT = Path(__file__).resolve().parents[1] / "_output" / "accuracy_report.txt"
 
 
 def test_accuracy_per_sample_type(engine, samples_dir: Path, manifest, request) -> None:
+    pictures: dict[str, tuple[int, int]] = {}  # sample -> (expected, found)
+
     def run(entry: dict[str, str]) -> Score:
         language = LANGUAGE_FOR[entry["language"]]
         started = time.perf_counter()
         page = imageio.load_pages(samples_dir / entry["file"])[0]
         result = process_page(page, engine, PipelineOptions(languages=language))
+        pictures[entry["file"]] = (int(entry.get("pictures", "0")), len(result.figures))
         text = build_document([result], 70).plain_text()
         truth = (samples_dir / entry["truth"]).read_text(encoding="utf-8")
         return score(Path(entry["file"]).stem, entry["type"], language, truth, text,
@@ -38,6 +41,8 @@ def test_accuracy_per_sample_type(engine, samples_dir: Path, manifest, request) 
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         scores = list(pool.map(run, manifest))
+    wrong = {name: counts for name, counts in pictures.items() if counts[0] != counts[1]}
+    assert not wrong, f"pictures (expected, found): {wrong}"
 
     text = report(scores)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

@@ -1,10 +1,12 @@
-"""Rebuild reading structure from OCR words: words -> lines -> paragraphs, headings, tables."""
+"""Rebuild reading structure from OCR words: words -> lines -> paragraphs, headings, tables,
+plus the pictures (logos, banners) found on the page."""
 
 from __future__ import annotations
 
 import statistics
 from dataclasses import dataclass, field
 
+from app.engine.figures import Figure
 from app.engine.ocr.base import OcrWord
 from app.engine.tables import TableRegion
 
@@ -119,13 +121,45 @@ class TableBlock:
 
 
 @dataclass
+class FigureBlock:
+    """Pictures in one band of the page, alone or beside text.
+
+    With ``paragraphs`` it is a letterhead-style row (logo | centred lines | logo): pictures
+    left of the text's centre go on the left, the others on the right.
+    """
+
+    figures: list[tuple[int, Figure]]  # (index among the page's figures, box), left to right
+    paragraphs: list[Paragraph] = field(default_factory=list)
+
+    @property
+    def bbox(self) -> tuple[int, int, int, int]:
+        """(left, top, right, bottom) around the pictures and text."""
+        boxes = [f.bbox for _, f in self.figures] + [p.bbox for p in self.paragraphs]
+        return (min(b[0] for b in boxes), min(b[1] for b in boxes),
+                max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+    @property
+    def top(self) -> int:
+        """Top edge."""
+        return self.bbox[1]
+
+    def text_center(self) -> float:
+        """Horizontal centre of the text (of the whole band when there is none)."""
+        boxes = [p.bbox for p in self.paragraphs] or [self.bbox]
+        return (min(b[0] for b in boxes) + max(b[2] for b in boxes)) / 2
+
+
+LayoutBlock = Paragraph | TableBlock | FigureBlock
+
+
+@dataclass
 class PageLayout:
     """Reading-order blocks of one page."""
 
     page_index: int
     width: int
     height: int
-    blocks: list[Paragraph | TableBlock] = field(default_factory=list)
+    blocks: list[LayoutBlock] = field(default_factory=list)
 
 
 def group_lines(words: list[OcrWord], indices: list[int]) -> list[Line]:
@@ -252,23 +286,64 @@ def order_cell_words(items: list[tuple[int, OcrWord]]) -> list[tuple[int, OcrWor
 
 def build_page_layout(
     words: list[OcrWord], width: int, height: int, page_index: int = 0,
-    tables: list[TableRegion] | None = None,
+    tables: list[TableRegion] | None = None, figures: list[Figure] | None = None,
 ) -> PageLayout:
-    """Build the reading-order layout of one page from its OCR words."""
+    """Build the reading-order layout of one page from its OCR words (and pictures)."""
     table_blocks, flow = assign_table_words(words, tables or [])
     lines = group_lines([words[i] for i in flow], flow)
     paragraphs = group_paragraphs(lines)
     mark_headings(paragraphs)
-    blocks: list[Paragraph | TableBlock] = list(paragraphs)
+    blocks: list[LayoutBlock] = list(paragraphs)
     for table in table_blocks:
         if not any(cell for row in table.cells for cell in row):
             continue
         position = next((i for i, b in enumerate(blocks) if b.top > table.top), len(blocks))
         blocks.insert(position, table)
-    multi_column = has_columns(blocks)
+    multi_column = has_columns(blocks)  # pictures beside a letterhead are not columns
     mark_line_breaks(paragraphs, multi_column)
     ordered = blocks if multi_column else sorted(blocks, key=lambda b: (b.bbox[1], b.bbox[0]))
+    if figures:
+        ordered = place_figures(ordered, figures)
     return PageLayout(page_index=page_index, width=width, height=height, blocks=ordered)
+
+
+def place_figures(blocks: list[LayoutBlock], figures: list[Figure]) -> list[LayoutBlock]:
+    """Insert pictures into the reading order.
+
+    A picture beside text (sharing a horizontal band with it) forms a row with that text, so
+    a letterhead stays logo | lines | logo. Pictures with no text beside them that share a
+    band are kept together; each such group goes in by its top edge.
+    """
+    paragraphs = [b for b in blocks if isinstance(b, Paragraph)]
+    groups: list[FigureBlock] = []
+    for index, figure in enumerate(figures):
+        group = FigureBlock([(index, figure)],
+                            [p for p in paragraphs if _side_by_side(figure.bbox, p.bbox)])
+        for other in list(groups):
+            shares_text = any(p is q for p in group.paragraphs for q in other.paragraphs)
+            same_band = not group.paragraphs and not other.paragraphs \
+                and _side_by_side(figure.bbox, other.bbox)
+            if shares_text or same_band:
+                group.figures += other.figures
+                group.paragraphs += [q for q in other.paragraphs
+                                     if not any(q is p for p in group.paragraphs)]
+                groups.remove(other)
+        groups.append(group)
+    for group in groups:
+        group.figures.sort(key=lambda item: item[1].left)
+        group.paragraphs.sort(key=lambda p: p.top)
+
+    out: list[LayoutBlock] = []
+    for block in blocks:
+        owner = next((g for g in groups if any(p is block for p in g.paragraphs)), None)
+        if owner is None:
+            out.append(block)
+        elif not any(owner is b for b in out):
+            out.append(owner)
+    for group in sorted((g for g in groups if not g.paragraphs), key=lambda g: g.top):
+        position = next((i for i, b in enumerate(out) if b.top > group.top), len(out))
+        out.insert(position, group)
+    return out
 
 
 def _side_by_side(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
@@ -278,7 +353,7 @@ def _side_by_side(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) ->
     return overlap > 0.5 * shorter and (a[2] < b[0] or b[2] < a[0])
 
 
-def has_columns(blocks: list[Paragraph | TableBlock]) -> bool:
+def has_columns(blocks: list[LayoutBlock]) -> bool:
     """True when any two blocks sit side by side (a multi-column page)."""
     boxes = [b.bbox for b in blocks]
     return any(_side_by_side(boxes[i], boxes[j])

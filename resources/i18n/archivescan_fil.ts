@@ -216,6 +216,17 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
         </message>
     </context>
     <context>
+        <name>DocumentEditor</name>
+        <message>
+            <source>Picture copied from the scan. Right-click it to remove it from the Word file.</source>
+            <translation type="unfinished">Larawang kinopya mula sa scan. I-right-click ito para alisin sa Word file.</translation>
+        </message>
+        <message>
+            <source>Remove picture</source>
+            <translation type="unfinished">Alisin ang larawan</translation>
+        </message>
+    </context>
+    <context>
         <name>ExportDialog</name>
         <message>
             <source>Export</source>
@@ -1289,6 +1300,10 @@ Archive: {archive}</translation>
         <message>
             <source>Find tables with ruled lines</source>
             <translation type="unfinished">Hanapin ang mga talahanayang may linya</translation>
+        </message>
+        <message>
+            <source>Copy logos, seals and pictures into the Word file</source>
+            <translation type="unfinished">Kopyahin ang mga logo, selyo at larawan sa Word file</translation>
         </message>
         <message>
             <source>This computer</source>

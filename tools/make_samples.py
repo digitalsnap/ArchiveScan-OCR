@@ -7,7 +7,10 @@ Every name, place and number is invented. Output (default ``tests/fixtures/sampl
     manifest.json                      one entry per sample (type, language, font, file)
 
 Sample types: clean, rotated (about 3 degrees), noisy, faded, twocolumn, border (dark scanner
-edge) and table (simple ruled table).
+edge), table (simple ruled table), logo (letterhead with a coloured seal on each side) and
+banner (coloured band with an emblem and white lettering across the top). Seals and banners
+are invented; their lettering is not part of the ground truth because the app copies them as
+pictures, and ``pictures`` in the manifest says how many the app should find.
 
 Run:  python tools/make_samples.py [--out DIR]
 """
@@ -268,12 +271,13 @@ def line_h(font: ImageFont.FreeTypeFont) -> int:
     return round(font.size * 1.35)
 
 
-def render(doc: Doc, fonts: Fonts, columns: int = 1) -> tuple[Image.Image, list[str]]:
+def render(doc: Doc, fonts: Fonts, columns: int = 1,
+           top: int = MARGIN) -> tuple[Image.Image, list[str]]:
     """Render a document to a white grayscale page; return the image and ground-truth lines."""
     canvas = Image.new("L", (PAGE_W, 3508), 255)
     draw = ImageDraw.Draw(canvas)
     truth: list[str] = []
-    y = MARGIN
+    y = top
     text_w = PAGE_W - 2 * MARGIN
 
     for line in doc.header:
@@ -406,6 +410,81 @@ def add_border(img: Image.Image) -> Image.Image:
     return Image.fromarray(out)
 
 
+SEAL_SIZE = 330      # about 1.1 inch
+BANNER_H = 260
+BLUE = (24, 64, 128)
+LIGHT_BLUE = (52, 100, 170)
+GREEN = (20, 110, 60)
+GOLD = (212, 160, 23)
+RED = (190, 40, 40)
+
+
+def draw_seal(size: int, ring: tuple[int, int, int], accent: tuple[int, int, int],
+              label: str) -> Image.Image:
+    """An invented round seal: two rings, lettering around the edge and a star emblem."""
+    seal = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(seal)
+    stroke = max(4, size // 28)
+    draw.ellipse((stroke // 2, stroke // 2, size - stroke // 2, size - stroke // 2),
+                 outline=ring, width=stroke)
+    inner = round(size * 0.19)
+    draw.ellipse((inner, inner, size - inner, size - inner), outline=ring,
+                 width=max(3, stroke * 2 // 3))
+    font = find_font("sans_bold", max(10, size // 12))
+    centre = size / 2
+    radius = centre - size * 0.1
+    spread = 300.0
+    for i, char in enumerate(label):
+        angle = -90 - spread / 2 + i * spread / max(1, len(label) - 1)
+        tile = Image.new("RGBA", (font.size * 2, font.size * 2), (0, 0, 0, 0))
+        ImageDraw.Draw(tile).text((font.size, font.size), char, font=font, fill=ring,
+                                  anchor="mm")
+        tile = tile.rotate(-(angle + 90), resample=Image.Resampling.BICUBIC)
+        x = centre + radius * np.cos(np.radians(angle)) - tile.width / 2
+        y = centre + radius * np.sin(np.radians(angle)) - tile.height / 2
+        seal.alpha_composite(tile, (round(x), round(y)))
+    points = []
+    for i in range(10):  # five-pointed star
+        r = size * (0.2 if i % 2 == 0 else 0.085)
+        a = np.radians(-90 + i * 36)
+        points.append((centre + r * np.cos(a), centre - size * 0.04 + r * np.sin(a)))
+    draw.polygon(points, fill=accent)
+    base = centre + size * 0.16
+    draw.polygon([(centre - size * 0.2, base), (centre, base - size * 0.1),
+                  (centre + size * 0.2, base)], fill=ring)
+    return seal
+
+
+def add_letterhead_seals(page: Image.Image) -> Image.Image:
+    """Colour page with a seal left and right of the centred header lines."""
+    rgb = page.convert("RGBA")
+    left = draw_seal(SEAL_SIZE, BLUE, GOLD, "BAYAN NG SAN ISIDRO * 1901 *")
+    right = draw_seal(SEAL_SIZE, GREEN, RED, "NUEVA ESPERANZA * PILIPINAS *")
+    rgb.alpha_composite(left, (MARGIN, MARGIN + 6))
+    rgb.alpha_composite(right, (PAGE_W - MARGIN - SEAL_SIZE, MARGIN + 6))
+    return rgb.convert("RGB")
+
+
+def add_banner(page: Image.Image, title: str) -> Image.Image:
+    """Colour page with a blue banner (emblem, white lettering, gold rule) across the top."""
+    width = PAGE_W - 2 * MARGIN
+    band = Image.new("RGBA", (width, BANNER_H), (*BLUE, 255))
+    draw = ImageDraw.Draw(band)
+    for i in range(5):  # light diagonal stripes towards the right
+        x = width - 520 + i * 90
+        draw.polygon([(x, 0), (x + 40, 0), (x - 60, BANNER_H), (x - 100, BANNER_H)],
+                     fill=(*LIGHT_BLUE, 255))
+    draw.rectangle((0, BANNER_H - 16, width, BANNER_H), fill=(*GOLD, 255))
+    emblem = draw_seal(BANNER_H - 50, (255, 255, 255), GOLD, "SAN ISIDRO * NUEVA ESPERANZA *")
+    band.alpha_composite(emblem, (36, 17))
+    font = find_font("sans_bold", pt(20))
+    x = (width - font.getlength(title)) / 2 + BANNER_H / 3
+    draw.text((x, (BANNER_H - 16) / 2), title, font=font, fill=(255, 255, 255), anchor="lm")
+    rgb = page.convert("RGBA")
+    rgb.alpha_composite(band, (MARGIN, MARGIN))
+    return rgb.convert("RGB")
+
+
 @dataclass
 class Spec:
     """One sample to produce."""
@@ -417,6 +496,7 @@ class Spec:
     doc_kind: int = 0
     body_pt: float = 12
     angle: float = 0.0
+    pictures: int = 0
 
 
 SPECS: list[Spec] = [
@@ -440,6 +520,8 @@ SPECS: list[Spec] = [
     Spec("border", "fil", "sans", "png", 0),
     Spec("table", "eng", "sans", "png"),
     Spec("table", "fil", "serif", "png"),
+    Spec("logo", "fil", "sans", "png", 0, pictures=2),
+    Spec("banner", "eng", "serif", "png", 1, pictures=1),
 ]
 
 
@@ -466,9 +548,15 @@ def generate(out_dir: Path = DEFAULT_OUT) -> list[dict[str, str]]:
         rng = random.Random(1000 + index)
         nrng = np.random.default_rng(2000 + index)
         doc = build_doc(spec, rng)
+        top = MARGIN + BANNER_H + 70 if spec.kind == "banner" else MARGIN
         page, truth = render(doc, make_fonts(spec.family, spec.body_pt),
-                             columns=2 if spec.kind == "twocolumn" else 1)
-        if spec.kind == "rotated":
+                             columns=2 if spec.kind == "twocolumn" else 1, top=top)
+        if spec.kind == "logo":
+            page = add_letterhead_seals(page)
+        elif spec.kind == "banner":
+            title = "MUNICIPALITY OF SAN ISIDRO" if spec.lang == "eng" else "BAYAN NG SAN ISIDRO"
+            page = add_banner(page, title)
+        elif spec.kind == "rotated":
             page = rotate(page, spec.angle)
         elif spec.kind == "noisy":
             page = add_noise(page, nrng)
@@ -487,7 +575,7 @@ def generate(out_dir: Path = DEFAULT_OUT) -> list[dict[str, str]]:
         (out_dir / f"{stem}.txt").write_text("\n".join(truth) + "\n", encoding="utf-8")
         manifest.append({"file": image_path.name, "truth": f"{stem}.txt", "type": spec.kind,
                          "language": spec.lang, "font": spec.family,
-                         "angle": str(spec.angle)})
+                         "angle": str(spec.angle), "pictures": str(spec.pictures)})
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return manifest
 
