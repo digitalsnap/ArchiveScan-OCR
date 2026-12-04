@@ -152,17 +152,57 @@ def load_pages(path: Path) -> list[PageImage]:
 
 
 def load_page(path: Path, index: int) -> PageImage:
-    """A single page of a file."""
-    for page in iter_pages(path):
-        if page.source_index == index:
-            return page
-    raise IndexError(f"page {index} not found")
+    """A single page of a file, decoding only that page."""
+    suffix = path.suffix.lower()
+    if suffix in PDF_EXTENSIONS:
+        import pypdfium2 as pdfium
+
+        try:
+            pdf = pdfium.PdfDocument(str(path))
+        except pdfium.PdfiumError as exc:
+            raise UnsupportedFileError(path.name) from exc
+        try:
+            if not 0 <= index < len(pdf):
+                raise IndexError(f"page {index} not found")
+            page = pdf[index]
+            try:
+                pil = page.render(scale=PDF_RENDER_DPI / 72).to_pil()
+            finally:
+                page.close()
+            return PageImage(to_array(pil), PDF_RENDER_DPI, index)
+        finally:
+            pdf.close()
+    if suffix not in IMAGE_EXTENSIONS:
+        raise UnsupportedFileError(path.name)
+    try:
+        with Image.open(path) as img:
+            dpi = image_dpi(img)
+            img.seek(index)
+            frame = ImageOps.exif_transpose(img) if index == 0 else img
+            return PageImage(to_array(frame), image_dpi(img) or dpi, index)
+    except EOFError as exc:
+        raise IndexError(f"page {index} not found") from exc
+    except (OSError, ValueError, SyntaxError) as exc:
+        raise UnsupportedFileError(path.name) from exc
 
 
 def read_image(path: Path) -> np.ndarray:
     """Read a stored working image (PNG) as an array."""
     with Image.open(path) as img:
         return to_array(img)
+
+
+def save_display(image: np.ndarray, stem: Path, dpi: int | None = None) -> Path:
+    """Save a review image: PNG for grayscale, JPEG (quality 90) for colour to save space."""
+    if image.ndim == 2:
+        path = stem.with_suffix(".png")
+        save_png(image, path, dpi)
+        return path
+    path = stem.with_suffix(".jpg")
+    with atomic_path(path) as tmp:
+        Image.fromarray(image).save(tmp, format="JPEG", quality=90,
+                                    dpi=(dpi, dpi) if dpi else (300, 300))
+    return path
 
 
 def save_png(image: np.ndarray, path: Path, dpi: int | None = None) -> None:

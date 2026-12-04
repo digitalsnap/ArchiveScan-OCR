@@ -53,6 +53,43 @@ def engine():
     return eng
 
 
+@pytest.fixture
+def make_services(tmp_path: Path):
+    """Factory: open a fresh archive in tmp_path with a given engine factory."""
+    from app.services.container import open_archive
+
+    def factory(engine_factory, name: str = "archive"):
+        return open_archive(tmp_path / name, engine_factory=engine_factory)
+
+    return factory
+
+
+@pytest.fixture
+def fake_services(make_services):
+    """Services on a fresh archive with the deterministic FakeEngine."""
+    from tests.fakes import FakeEngine
+
+    return make_services(FakeEngine)
+
+
+@pytest.fixture
+def real_services(make_services, engine):
+    """Services on a fresh archive with the real Tesseract engine."""
+    return make_services(lambda: engine)
+
+
+def make_users(services):
+    """(admin, encoder, reviewer) accounts on an archive."""
+    from app.data.models import Role
+
+    admin = services.auth.create_first_admin("admin", "Records Administrator", "Admin#2024pass")
+    encoder = services.auth.create_user(admin, "encoder1", "Encoder One", Role.ENCODER,
+                                        "Encoder#2024")
+    reviewer = services.auth.create_user(admin, "reviewer1", "Reviewer One", Role.REVIEWER,
+                                         "Reviewer#2024")
+    return admin, encoder, reviewer
+
+
 ACCURACY_REPORT = pytest.StashKey[str]()
 
 
