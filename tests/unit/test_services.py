@@ -312,10 +312,12 @@ def test_copy_pictures_setting(fake_services, tmp_path) -> None:
 
 
 @pytest.mark.ocr
-def test_export_doc_needs_libreoffice(real_services, samples_dir, tmp_path, monkeypatch):
+def test_export_doc_needs_word_or_libreoffice(real_services, samples_dir, tmp_path,
+                                              monkeypatch):
     from app.engine.exporters import doc_converter
 
     monkeypatch.setattr(doc_converter, "find_libreoffice", lambda: None)
+    monkeypatch.setattr(doc_converter, "find_word", lambda: None)
     _, encoder, _ = make_users(real_services)
     record = real_services.documents.import_record(
         encoder, [_copy_sample(samples_dir, tmp_path, "clean_eng_01.png")], RecordMetadata())

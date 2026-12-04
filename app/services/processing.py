@@ -75,16 +75,25 @@ class ProcessingService:
             return self._engine
 
     def pending_ids(self) -> list[int]:
-        """Records waiting for OCR, oldest first."""
+        """Records waiting for OCR, first in first out (``queued_at``, then id)."""
         with self.db.read() as conn:
             rows = conn.execute("SELECT id FROM records WHERE status = 'imported'"
-                                " AND deleted_at IS NULL ORDER BY id")
+                                " AND deleted_at IS NULL ORDER BY queued_at, id")
             return [int(r[0]) for r in rows]
 
     def recover_interrupted(self) -> list[int]:
-        """Re-queue records left in ``processing`` by a crash; clear half-written temp files."""
+        """Re-queue records left in ``processing`` by a crash; clear half-written temp files.
+
+        Records whose automatic correction was cut off go back to ``queued`` with their
+        original ``queued_at``, so they keep their place in line.
+        """
         stamp = iso(self.clock())
         with self.db.transaction() as conn:
+            for row in conn.execute("SELECT uuid, ref_no FROM records WHERE ai_state = 'running'"
+                                    " AND deleted_at IS NULL").fetchall():
+                write_audit(conn, None, AuditAction.RECOVER, "record", row["uuid"],
+                            {"ref_no": row["ref_no"], "stage": "correction"}, at=stamp)
+            conn.execute("UPDATE records SET ai_state = 'queued' WHERE ai_state = 'running'")
             rows = conn.execute("SELECT id, uuid, ref_no, version FROM records"
                                 " WHERE status = 'processing' AND deleted_at IS NULL").fetchall()
             for row in rows:
@@ -195,6 +204,9 @@ class ProcessingService:
     def _store_document(self, record: Record, document) -> None:
         stamp = iso(self.clock())
         vid = new_uuid()
+        # Queue rule 1: OCR never waits for correction. It only puts the record in the
+        # correction line (same transaction) and returns.
+        ai_state = "queued" if self.settings.load().auto_correct else "none"
         with self.db.transaction() as conn:
             current = conn.execute("SELECT MAX(version_no) FROM versions WHERE record_id = ?",
                                    (record.id,)).fetchone()[0] or 0
@@ -205,8 +217,9 @@ class ProcessingService:
             write_outbox(conn, "version", vid, 1, "insert",
                          {"record_uuid": record.uuid, "version_no": current + 1}, stamp)
             conn.execute("UPDATE records SET status = 'needs_review', error = NULL,"
+                         " ai_state = ?, ai_note = NULL, ai_attempts = 0,"
                          " version = version + 1, updated_at = ? WHERE id = ?",
-                         (stamp, record.id))
+                         (ai_state, stamp, record.id))
             self.documents._reindex(conn, record.id)
             write_audit(conn, None, AuditAction.OCR_COMPLETE, "record", record.uuid,
                         {"ref_no": record.ref_no, "version_no": current + 1,

@@ -24,6 +24,17 @@ class RecordStatus(StrEnum):
     FAILED = "failed"
 
 
+class AiState(StrEnum):
+    """Automatic correction stage of a record (after OCR, before approval)."""
+
+    NONE = "none"
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
 EDITABLE_STATUSES = frozenset({RecordStatus.NEEDS_REVIEW, RecordStatus.RETURNED})
 FINAL_STATUSES = frozenset({RecordStatus.APPROVED, RecordStatus.ARCHIVED})
 HAS_TEXT_STATUSES = EDITABLE_STATUSES | FINAL_STATUSES
@@ -108,6 +119,14 @@ class Record:
     updated_at: str
     deleted_at: str | None = None
     page_count: int = 0
+    queued_at: str | None = None
+    ai_state: AiState = AiState.NONE
+    ai_note: str | None = None
+
+    @property
+    def correcting(self) -> bool:
+        """True while automatic correction is waiting for or working on this record."""
+        return self.ai_state in (AiState.QUEUED, AiState.RUNNING)
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Record:
@@ -123,7 +142,10 @@ class Record:
                    submitted_by=row["submitted_by"], approved_at=row["approved_at"],
                    approved_by=row["approved_by"], created_at=row["created_at"],
                    updated_at=row["updated_at"], deleted_at=row["deleted_at"],
-                   page_count=row["page_count"] if "page_count" in keys else 0)
+                   page_count=row["page_count"] if "page_count" in keys else 0,
+                   queued_at=row["queued_at"] if "queued_at" in keys else None,
+                   ai_state=AiState(row["ai_state"]) if "ai_state" in keys else AiState.NONE,
+                   ai_note=row["ai_note"] if "ai_note" in keys else None)
 
     def to_payload(self) -> dict[str, Any]:
         """Metadata snapshot for the outbox (no document text)."""

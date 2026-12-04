@@ -143,6 +143,10 @@ If you are sure no other copy is running (for example after a power cut on anoth
         <source>Settings changed</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Corrected automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AuditTab</name>
@@ -217,6 +221,10 @@ If you are sure no other copy is running (for example after a power cut on anoth
 <context>
     <name>DocumentEditor</name>
     <message>
+        <source>Changed automatically. The scan was read as: {reading}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Picture copied from the scan. Right-click it to remove it from the Word file.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -244,7 +252,7 @@ If you are sure no other copy is running (for example after a power cut on anoth
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The .doc option needs LibreOffice, which is not installed on this computer.</source>
+        <source>The .doc option needs Microsoft Word or LibreOffice, and neither is installed on this computer.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -516,6 +524,10 @@ Records will be stored in:
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Correcting {n} record(s) automatically…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Password changed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -644,7 +656,7 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Saving as .doc needs LibreOffice, which is not installed on this computer. Use .docx instead.</source>
+        <source>Saving as .doc needs Microsoft Word or LibreOffice, and neither is installed on this computer. Use .docx instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -677,6 +689,42 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>The archive folder could not be opened: {path}. Check that the drive is connected, or choose another folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Processor cores for the language model must be between 0 (automatic) and {maximum}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language model is switched off in Settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Energy saver is on, so the language model is not used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The AI correction pack is not installed on this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer has less than 6 GB of memory, so the language model is not used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Less than 1.5 GB of memory is free, so the language model is not started. Close other programs to free memory.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language model was too slow on this computer, so it is off until ArchiveScan OCR is restarted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language model could not be started on this computer. Ask your Administrator to reinstall ArchiveScan OCR with the AI correction pack.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language model stopped working several times, so it is off until ArchiveScan OCR is restarted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -954,6 +1002,14 @@ Archive: {archive}</source>
         <source>waiting</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>correcting automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>waiting for automatic correction</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ResetPasswordDialog</name>
@@ -1002,6 +1058,18 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Mark as checked (F4)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words automatic correction changed are shaded purple with a dotted line. Point at one to see what the scan was read as. Change any word that is still wrong before you approve.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next change (F6)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1069,11 +1137,27 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>{n} word(s) changed automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Returned by the reviewer: {note}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This record is approved, so the text is locked. A Reviewer can reopen it to make changes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic correction will check this record soon. If you save changes first, it is left as you saved it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checked by automatic correction and sent for approval on {when}. Look over the shaded changes and any words still marked, fix what is wrong, then approve.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic correction could not finish, so this record was sent for approval as it was read on {when}. Check the marked words, then approve.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1090,6 +1174,10 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>No words left to check.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No automatic changes in this text.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1137,7 +1225,11 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The .docx file was saved, but LibreOffice could not convert it to .doc. Try again, or use the .docx file.</source>
+        <source>Making the old Word (.doc) file. This can take a minute.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The .docx file was saved, but it could not be converted to .doc. Try again, or use the .docx file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1294,6 +1386,34 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Automatic correction (all computers using this archive)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct unsure words automatically after reading, then send records for approval</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use the language model when more than one word fits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic uses all processor cores but one, at most 4. Fewer cores leave the computer quicker for other work, but correction takes longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Processor cores for the language model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language model needs the AI correction pack and is not used on computers with less than 6 GB of memory. Switching automatic correction off applies to records read after that. The approver sees every automatic change before approving.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This computer</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1388,6 +1508,14 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Automatic correction</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>.doc export</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1408,6 +1536,10 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Test language model speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Refresh</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1420,7 +1552,59 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>LibreOffice is not installed, so .doc export is switched off.</source>
+        <source>{total} GB in total, {free} GB free now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switched off in Settings. Records are sent for review as they were read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On, using the word lists only. {reason}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On. Language model {name}, using {n} processor core(s).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>About {seconds} seconds per word.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records are being corrected right now. Try again when the Work queue has finished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starting the language model and asking it a few questions. On older computers this takes a minute…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language model took longer than 30 seconds to answer, which is too slow for this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Started in {load} seconds, then about {seconds} seconds per word, using {n} processor core(s).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That is too slow: on this computer the language model switches itself off and leaves those words for the approver.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Microsoft Word: {path}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>LibreOffice, if Word fails: {path}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>LibreOffice: {path}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Neither Microsoft Word nor LibreOffice is installed, so .doc export is switched off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

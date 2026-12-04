@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
     sys.path.insert(0, str(ROOT))
 
-    from PySide6.QtCore import QTimer
+    from PySide6.QtCore import QCoreApplication, QTimer
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication, QWidget
 
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     from app.services.container import open_archive
     from app.services.document_service import RecordMetadata
     from app.services.job_manager import JobManager
-    from app.ui.common import UiContext
+    from app.ui.common import UiContext, WaitDialog
     from app.ui.dialogs import (
         ChangePasswordDialog,
         ExportDialog,
@@ -150,6 +150,11 @@ def main(argv: list[str] | None = None) -> int:
              "13-export")
         shot(NoteDialog(parent=window), "14-return-note")
         shot(ChangePasswordDialog(services.auth, admin, parent=window), "15-change-password")
+        shot(WaitDialog(QCoreApplication.translate("ReviewEditor", "Export"),
+                        QCoreApplication.translate(
+                            "ReviewEditor",
+                            "Making the old Word (.doc) file. This can take a minute."),
+                        window), "16-export-wait")
         QTimer.singleShot(0, app.quit)
         window.close()
         jobs.shutdown()

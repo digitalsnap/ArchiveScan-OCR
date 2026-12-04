@@ -468,6 +468,18 @@
           "#F2EEE3"
         ]
       },
+      "ai-change": {
+        "role": "status",
+        "displayName": "AI Change",
+        "canonical": "#DDCFF4",
+        "oklch": "oklch(87.7% 0.052 302.5)"
+      },
+      "ai-change-line": {
+        "role": "status",
+        "displayName": "AI Change Line",
+        "canonical": "#6A4FA3",
+        "oklch": "oklch(49.6% 0.131 296.1)"
+      },
       "tab-imported": {
         "role": "status",
         "displayName": "Imported Tab (slate)",
@@ -922,6 +934,14 @@
       "description": "Amber warning and brick reviewer's note, each a soft fill with a 1 px edge.",
       "html": "<div class=\"ds-banner ds-banner-warn\">This record is not approved yet: words that still need checking are highlighted in yellow.</div><div class=\"ds-banner ds-banner-note\">Returned by the reviewer: Please check the date in the second paragraph.</div>",
       "css": ".ds-banner { font-family: 'Segoe UI', sans-serif; font-size: 10pt; border-radius: 3px; padding: 6px 10px; margin-bottom: 8px; max-width: 520px; } .ds-banner-warn { background: #FCF3DC; border: 1px solid #E2C26E; color: #5E3F00; } .ds-banner-note { background: #FBEAE6; border: 1px solid #E3A89C; color: #7A2414; }"
+    },
+    {
+      "name": "Wait window",
+      "kind": "dialog",
+      "refersTo": "kraft",
+      "description": "Shown only while slow background work runs (.doc export through Word): one sentence and a moving bar, no buttons. Kraft Ink segment on a Pale Manila track.",
+      "html": "<div class=\"ds-wait\"><p>Making the old Word (.doc) file. This can take a minute.</p><div class=\"ds-wait-bar\"><span></span></div></div>",
+      "css": ".ds-wait { font-family: 'Segoe UI', sans-serif; font-size: 10pt; color: #2B2418; background: #FFFFFF; padding: 10px 12px; width: 380px; } .ds-wait p { margin: 0 0 8px; } .ds-wait-bar { height: 8px; background: #F4EEDC; border: 1px solid #D8C89A; border-radius: 4px; position: relative; overflow: hidden; } .ds-wait-bar span { position: absolute; left: 35%; width: 45%; top: 0; bottom: 0; background: #3A2E1C; border-radius: 3px; }"
     }
   ],
   "narrative": {

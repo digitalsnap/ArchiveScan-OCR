@@ -1,13 +1,15 @@
-"""Shared UI helpers: the session context, status badges, confirmations, busy cursor."""
+"""Shared UI helpers: the session context, status badges, confirmations, busy cursor,
+and a wait window for slower work done in the background."""
 
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Iterator
+import threading
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, QUrl
+from PySide6.QtCore import QEventLoop, QObject, QRectF, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QColor,
     QDesktopServices,
@@ -16,7 +18,15 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
 )
-from PySide6.QtWidgets import QLabel, QMessageBox, QTableView, QWidget
+from PySide6.QtWidgets import (
+    QDialog,
+    QLabel,
+    QMessageBox,
+    QProgressBar,
+    QTableView,
+    QVBoxLayout,
+    QWidget,
+)
 
 from app.config import BootstrapConfig
 from app.data.models import RecordStatus, User
@@ -131,6 +141,64 @@ def busy() -> Iterator[None]:
         yield
     finally:
         QGuiApplication.restoreOverrideCursor()
+
+
+class WaitDialog(QDialog):
+    """Small window with a moving bar; it cannot be closed while the work runs."""
+
+    def __init__(self, title: str, text: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
+        self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+        layout = QVBoxLayout(self)
+        label = QLabel(text)
+        label.setWordWrap(True)
+        layout.addWidget(label)
+        bar = QProgressBar()
+        bar.setRange(0, 0)  # no known length: the bar keeps moving
+        bar.setTextVisible(False)
+        layout.addWidget(bar)
+        self.setMinimumWidth(380)
+
+    def reject(self) -> None:  # Esc does not close it
+        """Ignored: the window closes itself when the work is done."""
+
+
+class _Finished(QObject):
+    done = Signal()
+
+
+def run_with_wait[T](parent: QWidget | None, title: str, text: str,
+                     work: Callable[[], T]) -> T:
+    """Run ``work`` in a background thread behind a ``WaitDialog`` and return its result.
+
+    The window keeps repainting (Windows does not mark it "Not Responding") and other
+    windows take no clicks until the work is done. Errors from ``work`` are raised here.
+    """
+    outcome: dict[str, object] = {}
+    finished = _Finished()
+    loop = QEventLoop()
+    finished.done.connect(loop.quit, Qt.ConnectionType.QueuedConnection)
+
+    def target() -> None:
+        try:
+            outcome["result"] = work()
+        except BaseException as exc:  # handed to the GUI thread below
+            outcome["error"] = exc
+        finally:
+            finished.done.emit()
+
+    dialog = WaitDialog(title, text, parent)
+    dialog.show()
+    threading.Thread(target=target, name="ui-wait", daemon=True).start()
+    loop.exec()
+    dialog.accept()
+    dialog.deleteLater()
+    if "error" in outcome:
+        raise outcome["error"]  # type: ignore[misc]
+    return outcome["result"]  # type: ignore[return-value]
 
 
 def open_folder(path: Path) -> None:

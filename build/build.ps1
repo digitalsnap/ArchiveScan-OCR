@@ -48,6 +48,19 @@ foreach ($lang in "eng", "fil", "ceb", "osd") {
 }
 & (Join-Path $vendor "tesseract.exe") --version | Select-Object -First 1
 
+Step "Checking the optional AI correction pack"
+$aiPack = Join-Path $root "vendor\ai"
+$hasAi = (Test-Path (Join-Path $aiPack "runtime\llama.dll")) -and
+    [bool](Get-ChildItem (Join-Path $aiPack "model") -Filter "*.gguf" -ErrorAction SilentlyContinue)
+if ($hasAi) {
+    & $py -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('llama_cpp') is None)"
+    if ($LASTEXITCODE -ne 0) {
+        throw "vendor\ai is filled but llama-cpp-python is not installed. Run: .venv\Scripts\python -m pip install -e .[ai] --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu"
+    }
+    Write-Host "vendor\ai is filled: the installer gets the AI correction component"
+}
+else { Write-Host "vendor\ai is empty: building without AI correction (tools\populate_ai.ps1 fills it)" }
+
 Step "Preparing resources"
 & $py tools\i18n.py release; Check "Compiling translations"
 if (-not (Test-Path "resources\icons\archivescan.ico")) { & $py tools\make_icon.py; Check "Icon" }
@@ -71,10 +84,20 @@ Step "Self-test of the built program"
 $testHome = Join-Path $env:TEMP "archivescan-build-selftest"
 if (Test-Path $testHome) { Remove-Item -Recurse -Force $testHome }
 $env:ARCHIVESCAN_HOME = $testHome
-$proc = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru
+$testArgs = @("--self-test")
+if ($hasAi) { $testArgs += "--ai-probe" }  # starts the language model once (about a minute)
+$proc = Start-Process -FilePath $exe -ArgumentList $testArgs -Wait -PassThru
 Remove-Item Env:ARCHIVESCAN_HOME
-Get-Content (Join-Path $testHome "logs\self-test.json")
+$reportPath = Join-Path $testHome "logs\self-test.json"
+Get-Content $reportPath
 if ($proc.ExitCode -ne 0) { throw "The built program failed its self-test (exit code $($proc.ExitCode))" }
+$report = Get-Content $reportPath -Raw | ConvertFrom-Json
+if (-not ($report.ai.word_lists -gt 100000)) {
+    throw "The built program could not read the word lists for automatic correction"
+}
+if ($hasAi -and -not ($report.ai.installed -and $report.ai.probe.ok)) {
+    throw "The built program could not start the language model through its helper process"
+}
 $size = (Get-ChildItem "dist\ArchiveScanOCR" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("Program folder: {0:N0} MB" -f $size)
 

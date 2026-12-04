@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
+import json
 import os
 import subprocess
 import sys
@@ -13,12 +15,18 @@ from docx import Document
 from PIL import Image, ImageDraw
 from PySide6.QtWidgets import QDialog, QMessageBox
 
-from app.config import BootstrapConfig
-from app.data.models import RecordStatus, Role
+from app.config import AiPack, BootstrapConfig, find_ai_pack
+from app.data.models import AiState, RecordStatus, Role
+from app.engine.correct.lexicon import Lexicon
+from app.engine.correct.model_helper import ModelHelper
+from app.engine.exporters import doc_converter
 from app.services.audit import list_audit
 from app.services.auth_service import IDLE_TIMEOUT
+from app.services.correction import CorrectionService, speed_test
 from app.services.document_service import RecordMetadata
 from app.services.job_manager import JobManager
+from app.sysinfo import GIB, Memory
+from app.ui.admin_view import SystemTab
 from app.ui.common import UiContext
 from app.ui.dialogs import ChangePasswordDialog, ExportDialog, FirstRunDialog, LoginDialog
 from app.ui.import_view import ImportView
@@ -26,6 +34,7 @@ from app.ui.main_window import MainWindow
 from app.ui.review_editor import ReviewEditor
 from app.ui.search_view import SearchView
 from app.ui.settings_view import SettingsView
+from tests import fakes
 from tests.conftest import make_users
 
 pytestmark = pytest.mark.ui
@@ -231,6 +240,17 @@ def test_review_edit_approve_and_export(session, qtbot, tmp_path, monkeypatch) -
     assert "KATIBAYAN" in text
     assert (docx.parent / "manifest.json").is_file()
 
+    def fake_doc(_docx: Path, out: Path) -> Path:
+        out.write_bytes(b"doc")
+        return out
+
+    # .doc goes through the wait window; Word itself is tested in tests/unit/test_exporters.py
+    monkeypatch.setattr(doc_converter, "available", lambda: True)
+    monkeypatch.setattr(doc_converter, "convert_docx_to_doc", fake_doc)
+    monkeypatch.setattr(ExportDialog, "formats", lambda self: ("docx", "doc"))
+    reviewer_view.export()
+    assert (docx.parent / "ORD-page.doc").read_bytes() == b"doc"
+
 
 def test_return_with_note_shows_banner(session, qtbot, tmp_path, monkeypatch) -> None:
     services, _jobs, users, context = session
@@ -241,6 +261,31 @@ def test_return_with_note_shows_banner(session, qtbot, tmp_path, monkeypatch) ->
     view.open_record(record_id)
     assert "Check the date." in view.banner.text() and not view.banner.isHidden()
     assert view.save_button.isEnabled() and view.submit_button.isEnabled()
+
+
+def test_review_shows_automatic_changes(session, qtbot, tmp_path, monkeypatch) -> None:
+    services, _jobs, users, context = session
+    monkeypatch.setattr(fakes, "FAKE_TEXT", [*fakes.FAKE_TEXT[:-1], ("Katibayau", 52.0)])
+    record_id = _read_record(services, tmp_path, users["encoder"])
+    window = MainWindow(context(users["reviewer"]))
+    qtbot.addWidget(window)
+    window.open_record(record_id)
+    view = window.review
+    assert "Automatic correction will check this record soon" in view.banner.text()
+    assert view.changes_bar.isHidden()
+
+    correction = CorrectionService(services.db, services.documents, lexicon_factory=lambda:
+                                   Lexicon(["Republic", "of", "the", "Philippines", "Katibayan"]))
+    record = correction.claim_next()
+    assert record is not None and correction.run(record) == AiState.DONE
+    window._on_correction_finished(record_id, "done")  # the open, unchanged record reloads
+    assert "sent for approval" in view.banner.text()
+    assert not view.changes_bar.isHidden()
+    assert view.changes_label.text() == "1 word(s) changed automatically"
+    view.next_change()
+    assert view.editor.textCursor().selectedText() == "Katibayan"
+    assert "Katibayau" in view.editor.textCursor().charFormat().toolTip()
+    assert view.approve_button.isEnabled()
 
 
 def test_word_click_in_text_highlights_scan(session, qtbot, tmp_path) -> None:
@@ -287,6 +332,40 @@ def test_admin_screen_lists_users_and_audit(session, qtbot, monkeypatch) -> None
     assert admin.audit.table.rowCount() >= 4
     admin.tabs.setCurrentWidget(admin.system)
     assert "fake" in admin.system.labels["engine"].text()
+    assert "GB in total" in admin.system.labels["memory"].text()
+
+
+def test_system_tab_explains_the_language_model(session, qtbot, monkeypatch,
+                                                tmp_path) -> None:
+    services, jobs, users, context = session
+    monkeypatch.setattr(jobs.gate, "pack_finder", lambda: None)
+    monkeypatch.setattr(jobs.gate, "memory", lambda: Memory(8 * GIB, 5 * GIB))
+    view = SystemTab(context(users["admin"]))
+    qtbot.addWidget(view)
+    text = view.labels["correction"].text()
+    assert text.startswith("On, using the word lists only.") and "not installed" in text
+    assert not view.speed_button.isEnabled()
+
+    services.settings.save(users["admin"], dataclasses.replace(services.settings.load(),
+                                                               auto_correct=False))
+    view.refresh()
+    assert view.labels["correction"].text().startswith("Switched off in Settings.")
+
+    pack = AiPack(tmp_path, tmp_path / "model.gguf")  # the fake helper answers instead
+    monkeypatch.setattr(jobs.gate, "pack_finder", lambda: pack)
+
+    def fake_helper(runtime, model, threads):
+        return ModelHelper(runtime, model, threads, command=lambda *_: (
+            [sys.executable, "-m", "tests.fake_model_helper", "last"], ROOT))
+
+    monkeypatch.setattr("app.ui.admin_view.speed_test",
+                        lambda pack, threads: speed_test(pack, threads, fake_helper))
+    shown: list[str] = []
+    monkeypatch.setattr(QMessageBox, "information", lambda _p, _t, text: shown.append(text))
+    view.refresh()
+    assert view.speed_button.isEnabled()
+    view.test_model_speed()
+    assert shown and shown[-1].startswith("Started in ")
 
 
 def test_settings_save_applies_energy_saver(session, qtbot) -> None:
@@ -301,6 +380,22 @@ def test_settings_save_applies_energy_saver(session, qtbot) -> None:
     saved = services.settings.load()
     assert (saved.energy_saver, saved.confidence_threshold, saved.deskew) == (True, 65, False)
     assert jobs.workers == 1
+
+
+def test_settings_switch_automatic_correction(session, qtbot) -> None:
+    services, _jobs, users, context = session
+    view = SettingsView(context(users["admin"]))
+    qtbot.addWidget(view)
+    assert view.auto_correct.isChecked() and view.ai_model.isChecked()
+    assert view.ai_cores.text() == "Automatic"
+    view.ai_cores.setValue(2)
+    view.ai_model.setChecked(False)
+    assert not view.ai_cores.isEnabled()
+    view.auto_correct.setChecked(False)
+    assert not view.ai_model.isEnabled()
+    assert view.save()
+    saved = services.settings.load()
+    assert (saved.auto_correct, saved.ai_model, saved.ai_cores) == (False, False, 2)
 
 
 # --------------------------------------------------------------------------- application
@@ -365,3 +460,7 @@ def test_self_test_command_reports_working_install(engine, tmp_path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert '"ocr_ready": true' in result.stdout
     assert '"ocr_probe": "ARCHIVE SCAN 2024"' in result.stdout
+    assert '"pdf": true' in result.stdout and '"word_bridge": true' in result.stdout
+    ai = json.loads(result.stdout)["ai"]
+    assert ai["word_lists"] > 100000  # read from the bundled Tesseract language files
+    assert ai["installed"] == (find_ai_pack() is not None) and "probe" not in ai

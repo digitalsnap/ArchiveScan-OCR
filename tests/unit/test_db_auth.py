@@ -47,8 +47,8 @@ def test_migration_creates_schema_in_wal_mode(db: Database) -> None:
         names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
     assert names >= TABLES
     assert db.journal_mode() == "wal"
-    assert db.schema_version() == 1
-    assert db.migrate() == 1  # idempotent
+    assert db.schema_version() == 2
+    assert db.migrate() == 2  # idempotent
     assert db.integrity_ok()
 
 

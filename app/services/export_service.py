@@ -45,8 +45,8 @@ class ExportService:
 
     @staticmethod
     def available_formats() -> dict[str, bool]:
-        """Which formats can be produced on this PC (.doc needs LibreOffice)."""
-        return {"docx": True, "doc": doc_converter.libreoffice_available(), "txt": True}
+        """Which formats can be produced on this PC (.doc needs Microsoft Word or LibreOffice)."""
+        return {"docx": True, "doc": doc_converter.available(), "txt": True}
 
     def output_dir(self, record: Record) -> Path:
         """Folder that receives the output files."""
@@ -57,8 +57,8 @@ class ExportService:
         """Write the requested formats from the record's current version."""
         require(actor, Permission.EXPORT)
         wanted = tuple(dict.fromkeys(f for f in formats if f in FORMATS)) or ("docx",)
-        if "doc" in wanted and not doc_converter.libreoffice_available():
-            raise ValidationError("libreoffice_missing")
+        if "doc" in wanted and not doc_converter.available():
+            raise ValidationError("doc_converter_missing")
         record = self.documents.get_record(record_id)
         if record.status not in HAS_TEXT_STATUSES:
             raise InvalidStateError(status=str(record.status))

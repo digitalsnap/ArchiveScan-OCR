@@ -287,7 +287,7 @@ class ResetPasswordDialog(QDialog):
 
 
 class ExportDialog(QDialog):
-    """Choose output formats. .docx is always written; .doc needs LibreOffice."""
+    """Choose output formats. .docx is always written; .doc needs Word or LibreOffice."""
 
     def __init__(self, available: dict[str, bool], final: bool,
                  parent: QWidget | None = None) -> None:
@@ -303,8 +303,8 @@ class ExportDialog(QDialog):
         for box in (self.docx, self.doc, self.txt):
             layout.addWidget(box)
         if not available.get("doc", False):
-            missing = QLabel(self.tr("The .doc option needs LibreOffice, which is not "
-                                     "installed on this computer."))
+            missing = QLabel(self.tr("The .doc option needs Microsoft Word or LibreOffice, "
+                                     "and neither is installed on this computer."))
             missing.setObjectName("hint")
             missing.setWordWrap(True)
             layout.addWidget(missing)

@@ -22,6 +22,7 @@ from app.data.models import (
     EDITABLE_STATUSES,
     FINAL_STATUSES,
     HAS_TEXT_STATUSES,
+    AiState,
     Page,
     Record,
     RecordStatus,
@@ -31,6 +32,7 @@ from app.engine.exporters.doc_converter import DocConversionError
 from app.engine.ocr.base import OcrWord
 from app.services.auth_service import Permission
 from app.services.errors import ServiceError
+from app.services.export_service import ExportResult
 from app.ui.common import (
     StatusLabel,
     UiContext,
@@ -39,6 +41,7 @@ from app.ui.common import (
     hint,
     open_folder,
     page_title,
+    run_with_wait,
     set_badge,
 )
 from app.ui.dialogs import ExportDialog, NoteDialog, make_primary
@@ -88,6 +91,9 @@ class ReviewEditor(QWidget):
         QShortcut(QKeySequence.StandardKey.Save, self, activated=self.save_draft)
         QShortcut(QKeySequence(Qt.Key.Key_F3), self, activated=self.next_weak)
         QShortcut(QKeySequence(Qt.Key.Key_F4), self, activated=self.mark_checked)
+        QShortcut(QKeySequence(Qt.Key.Key_F6), self, activated=self.next_change)
+        QShortcut(QKeySequence(Qt.Modifier.SHIFT | Qt.Key.Key_F6), self,
+                  activated=self.previous_change)
 
     # ----------------------------------------------------------------- layout
     def _build_content(self) -> QWidget:
@@ -160,6 +166,23 @@ class ReviewEditor(QWidget):
         bar.addWidget(self.next_weak_button)
         bar.addWidget(self.checked_button)
         layout.addLayout(bar)
+        self.changes_bar = QWidget()
+        changes = QHBoxLayout(self.changes_bar)
+        changes.setContentsMargins(0, 0, 0, 0)
+        self.changes_label = QLabel()
+        self.changes_label.setToolTip(self.tr(
+            "Words automatic correction changed are shaded purple with a dotted line. Point "
+            "at one to see what the scan was read as. Change any word that is still wrong "
+            "before you approve."))
+        changes.addWidget(self.changes_label, 1)
+        self.previous_change_button = QPushButton(self.tr("Previous change"))
+        self.previous_change_button.clicked.connect(lambda: self.previous_change())
+        self.next_change_button = QPushButton(self.tr("Next change (F6)"))
+        self.next_change_button.clicked.connect(lambda: self.next_change())
+        changes.addWidget(self.previous_change_button)
+        changes.addWidget(self.next_change_button)
+        self.changes_bar.hide()
+        layout.addWidget(self.changes_bar)
         self.editor = DocumentEditor()
         self.editor.word_activated.connect(self._on_text_word)
         self.editor.document().modificationChanged.connect(self._update_title_dirty)
@@ -314,6 +337,9 @@ class ReviewEditor(QWidget):
                                 else self.tr("No words left to check"))
         self.next_weak_button.setEnabled(weak > 0)
         self.checked_button.setEnabled(editable and weak > 0)
+        changed = self.editor.ai_count()
+        self.changes_label.setText(self.tr("{n} word(s) changed automatically").format(n=changed))
+        self.changes_bar.setVisible(changed > 0)
         self.save_button.setEnabled(editable)
         self.submit_button.setEnabled(status in EDITABLE_STATUSES and can(Permission.SUBMIT))
         review = status == RecordStatus.NEEDS_REVIEW and can(Permission.APPROVE)
@@ -337,6 +363,22 @@ class ReviewEditor(QWidget):
         elif record.status in FINAL_STATUSES:
             text, style = self.tr("This record is approved, so the text is locked. A Reviewer "
                                   "can reopen it to make changes."), "hint"
+        elif record.status == RecordStatus.NEEDS_REVIEW and record.correcting:
+            text, style = self.tr("Automatic correction will check this record soon. If you "
+                                  "save changes first, it is left as you saved it."), "hint"
+        elif record.status == RecordStatus.NEEDS_REVIEW and record.submitted_at \
+                and record.submitted_by is None and record.ai_state == AiState.DONE:
+            text = self.tr("Checked by automatic correction and sent for approval on {when}. "
+                           "Look over the shaded changes and any words still marked, fix "
+                           "what is wrong, then approve.").format(
+                when=local_time(record.submitted_at))
+            style = "hint"
+        elif record.status == RecordStatus.NEEDS_REVIEW and record.submitted_at \
+                and record.submitted_by is None and record.ai_state == AiState.FAILED:
+            text = self.tr("Automatic correction could not finish, so this record was sent for "
+                           "approval as it was read on {when}. Check the marked words, then "
+                           "approve.").format(when=local_time(record.submitted_at))
+            style = "hint"
         elif record.status == RecordStatus.NEEDS_REVIEW and record.submitted_at:
             text = self.tr("Submitted for review on {when}.").format(
                 when=local_time(record.submitted_at))
@@ -368,6 +410,16 @@ class ReviewEditor(QWidget):
         """Jump to the next word that needs checking."""
         if self.record and not self.editor.next_weak():
             self.status_message.emit(self.tr("No words left to check."))
+
+    def next_change(self) -> None:
+        """Jump to the next word automatic correction changed."""
+        if self.record and not self.editor.next_ai():
+            self.status_message.emit(self.tr("No automatic changes in this text."))
+
+    def previous_change(self) -> None:
+        """Jump to the previous word automatic correction changed."""
+        if self.record and not self.editor.next_ai(backward=True):
+            self.status_message.emit(self.tr("No automatic changes in this text."))
 
     def mark_checked(self) -> None:
         """Accept the selected weak word(s) as correct."""
@@ -497,15 +549,24 @@ class ReviewEditor(QWidget):
                               final=self.record.status in FINAL_STATUSES, parent=self)
         if dialog.exec() != ExportDialog.DialogCode.Accepted:
             return
+        user, record_id, formats = self.ctx.user, self.record.id, dialog.formats()
+
+        def work() -> ExportResult:
+            return exports.export(user, record_id, formats)
+
         try:
-            with busy():
-                result = exports.export(self.ctx.user, self.record.id, dialog.formats())
+            if "doc" in formats:  # Word or LibreOffice takes a while to start
+                result = run_with_wait(self, self.tr("Export"), self.tr(
+                    "Making the old Word (.doc) file. This can take a minute."), work)
+            else:
+                with busy():
+                    result = work()
         except (ServiceError, OSError) as exc:
             show_error(self, exc)
             return
         except DocConversionError:
             QMessageBox.warning(self, self.tr("Export"), self.tr(
-                "The .docx file was saved, but LibreOffice could not convert it to .doc. "
+                "The .docx file was saved, but it could not be converted to .doc. "
                 "Try again, or use the .docx file."))
             return
         self.record = result.record

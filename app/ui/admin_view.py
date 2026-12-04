@@ -22,14 +22,26 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app import APP_NAME, __version__, config
+from app import APP_NAME, __version__, config, sysinfo
 from app.data.models import User
+from app.engine.correct.base import ChooserStopped
+from app.engine.correct.model_helper import SLOW_AVERAGE_S
 from app.engine.exporters import doc_converter
 from app.services.audit import AuditAction, list_audit
+from app.services.correction import SpeedResult, speed_test
 from app.services.errors import ServiceError
-from app.ui.common import UiContext, busy, confirm, hint, open_folder, page_title, ruled_table
+from app.ui.common import (
+    UiContext,
+    busy,
+    confirm,
+    hint,
+    open_folder,
+    page_title,
+    ruled_table,
+    run_with_wait,
+)
 from app.ui.dialogs import ResetPasswordDialog, UserDialog, make_primary
-from app.ui.messages import local_time, role_label, show_error
+from app.ui.messages import local_time, message_for, role_label, show_error
 
 ACTION_LABELS = {
     AuditAction.IMPORT: QT_TRANSLATE_NOOP("Audit", "Imported"),
@@ -56,6 +68,7 @@ ACTION_LABELS = {
     AuditAction.PASSWORD_CHANGE: QT_TRANSLATE_NOOP("Audit", "Password changed"),
     AuditAction.PASSWORD_RESET: QT_TRANSLATE_NOOP("Audit", "Password reset"),
     AuditAction.SETTINGS_CHANGE: QT_TRANSLATE_NOOP("Audit", "Settings changed"),
+    AuditAction.AI_CORRECT: QT_TRANSLATE_NOOP("Audit", "Corrected automatically"),
 }
 
 
@@ -258,6 +271,8 @@ class SystemTab(QWidget):
         for key, title in (("app", self.tr("Program")), ("archive", self.tr("Archive folder")),
                            ("database", self.tr("Database")), ("engine", self.tr("Text reading")),
                            ("languages", self.tr("Languages")),
+                           ("correction", self.tr("Automatic correction")),
+                           ("memory", self.tr("Memory")),
                            ("libreoffice", self.tr(".doc export")),
                            ("logs", self.tr("Log folder"))):
             label = QLabel()
@@ -270,10 +285,13 @@ class SystemTab(QWidget):
                             lambda: open_folder(ctx.services.archive_root)),
                            (self.tr("Open log folder"), lambda: open_folder(config.log_dir())),
                            (self.tr("Check database"), self.check_database),
+                           (self.tr("Test language model speed"), self.test_model_speed),
                            (self.tr("Refresh"), self.refresh)):
             button = QPushButton(text)
             button.clicked.connect(slot)
             bar.addWidget(button)
+            if slot == self.test_model_speed:
+                self.speed_button = button
         bar.addStretch(1)
         layout.addLayout(bar)
         layout.addStretch(1)
@@ -295,10 +313,86 @@ class SystemTab(QWidget):
         except Exception:  # engine missing: already reported above
             languages = "-"
         self.labels["languages"].setText(languages)
-        soffice = doc_converter.find_libreoffice()
-        self.labels["libreoffice"].setText(str(soffice) if soffice else self.tr(
-            "LibreOffice is not installed, so .doc export is switched off."))
+        self.labels["correction"].setText(self._correction_text())
+        gate = self.ctx.jobs.gate
+        memory = gate.memory()
+        self.labels["memory"].setText(self.tr("{total} GB in total, {free} GB free now").format(
+            total=f"{memory.total / sysinfo.GIB:.1f}",
+            free=f"{memory.available / sysinfo.GIB:.1f}"))
+        self.speed_button.setEnabled(gate.pack_finder() is not None)
+        self.labels["libreoffice"].setText(self._doc_export_text())
         self.labels["logs"].setText(str(config.log_dir()))
+
+    def _correction_text(self) -> str:
+        """Whether unsure words are corrected, and whether the language model helps."""
+        if not self.ctx.services.settings.load().auto_correct:
+            return self.tr("Switched off in Settings. Records are sent for review as they "
+                           "were read.")
+        status = self.ctx.jobs.gate.status()
+        if not status.usable:
+            return self.tr("On, using the word lists only. {reason}").format(
+                reason=message_for(status.reason or "model_missing"))
+        text = self.tr("On. Language model {name}, using {n} processor core(s).").format(
+            name=status.name, n=status.threads)
+        if status.average_seconds:
+            text += " " + self.tr("About {seconds} seconds per word.").format(
+                seconds=f"{status.average_seconds:.1f}")
+        return text
+
+    def test_model_speed(self) -> None:
+        """Start the language model once and time a few synthetic questions."""
+        title = self.tr("Test language model speed")
+        gate = self.ctx.jobs.gate
+        pack = gate.pack_finder()
+        memory = gate.memory()
+        problem = None
+        if pack is None:
+            problem = message_for("model_missing")
+        elif self.ctx.jobs.correction_count():
+            problem = self.tr("Records are being corrected right now. Try again when the "
+                              "Work queue has finished.")
+        elif memory.available and memory.available < sysinfo.MODEL_MIN_FREE_RAM:
+            problem = message_for("low_memory")
+        if problem or pack is None:
+            QMessageBox.information(self, title, problem or "")
+            return
+        threads = sysinfo.model_threads(self.ctx.services.settings.load().ai_cores)
+        try:
+            result: SpeedResult = run_with_wait(
+                self, title, self.tr("Starting the language model and asking it a few "
+                                     "questions. On older computers this takes a minute…"),
+                lambda: speed_test(pack, threads))
+        except ChooserStopped as exc:
+            QMessageBox.warning(self, title, self.tr(
+                "The language model took longer than 30 seconds to answer, which is too slow "
+                "for this computer.") if exc.code == "model_timeout"
+                else message_for("model_missing" if exc.code == "model_missing"
+                                 else "model_load_failed"))
+            return
+        text = self.tr("Started in {load} seconds, then about {seconds} seconds per word, "
+                       "using {n} processor core(s).").format(
+            load=f"{result.load_seconds:.0f}", seconds=f"{result.seconds_per_word:.1f}",
+            n=threads)
+        if result.seconds_per_word > SLOW_AVERAGE_S:
+            text += " " + self.tr("That is too slow: on this computer the language model "
+                                  "switches itself off and leaves those words for the "
+                                  "approver.")
+        QMessageBox.information(self, title, text)
+        self.refresh()
+
+    def _doc_export_text(self) -> str:
+        """Which program makes .doc files on this PC."""
+        word = doc_converter.find_word() if doc_converter.word_available() else None
+        soffice = doc_converter.find_libreoffice()
+        lines = []
+        if word:
+            lines.append(self.tr("Microsoft Word: {path}").format(path=word))
+        if soffice:
+            lines.append((self.tr("LibreOffice, if Word fails: {path}") if word else
+                          self.tr("LibreOffice: {path}")).format(path=soffice))
+        return "\n".join(lines) or self.tr(
+            "Neither Microsoft Word nor LibreOffice is installed, so .doc export is "
+            "switched off.")
 
     def check_database(self) -> None:
         """Run SQLite's integrity check."""

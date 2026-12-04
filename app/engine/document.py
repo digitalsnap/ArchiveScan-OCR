@@ -2,7 +2,8 @@
 
 It starts as the OCR layout and is then changed by the review editor. Each word run keeps a
 ``ref`` (``"<page>:<word index>"``) back to its OCR box so the editor can highlight the word
-on the scan, and a ``weak`` flag for low-confidence words that still need checking.
+on the scan, and a ``weak`` flag for low-confidence words that still need checking. A word
+changed by automatic correction keeps the OCR reading in ``ai_from`` until it is approved.
 
 Pictures cut from the scan (logos, seals, banners) are files in the record folder. A
 ``picture`` block holds pictures on their own line; a heading or paragraph with pictures is a
@@ -22,7 +23,7 @@ from app.engine.geometry import BlockSpacing, PageSetup, block_spacing, page_set
 from app.engine.layout import FigureBlock, PageLayout, Paragraph, TableBlock
 
 BlockKind = Literal["heading", "paragraph", "table", "page_break", "picture"]
-SCHEMA = 3
+SCHEMA = 4  # 4: Run.ai_from
 SIDE_SHARE = 0.38  # a lone picture left of this share of the page width is left-aligned
 
 
@@ -33,6 +34,7 @@ class Run:
     text: str
     ref: str | None = None
     weak: bool = False
+    ai_from: str | None = None  # the OCR reading, when automatic correction changed the word
 
 
 @dataclass
@@ -132,6 +134,10 @@ class EditableDocument:
         """Number of runs still flagged as low-confidence."""
         return sum(1 for b in self.blocks for r in b.runs if r.weak)
 
+    def ai_count(self) -> int:
+        """Number of words changed by automatic correction (still marked)."""
+        return sum(1 for b in self.blocks for r in b.runs if r.ai_from is not None)
+
     def clear_weak(self) -> None:
         """Mark every run as checked (used when a record is approved)."""
         for block in self.blocks:
@@ -152,7 +158,8 @@ class EditableDocument:
         """Rebuild from :meth:`to_dict` output."""
         blocks = []
         for raw in data.get("blocks", []):
-            runs = [Run(**r) for r in raw.get("runs", [])]
+            runs = [Run(**{k: r[k] for k in Run.__dataclass_fields__ if k in r})
+                    for r in raw.get("runs", [])]
             pictures = [Picture.from_dict(p) for p in raw.get("pictures", [])]
             blocks.append(Block(kind=raw["kind"], runs=runs, level=raw.get("level", 0),
                                 rows=raw.get("rows", []), page=raw.get("page", 0),

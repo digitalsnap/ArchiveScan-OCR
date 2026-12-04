@@ -21,9 +21,12 @@ Read this before any task.
    `app.fsutil.atomic_path` (temp name, then `os.replace`); records left in
    `processing` are re-queued on start (`ProcessingService.recover_interrupted`).
 3. **UI never blocks.** OCR runs in `JobManager`'s `QThreadPool` (2 workers, 1 in
-   energy-saver mode). Never call the engine from the GUI thread.
+   energy-saver mode), then automatic correction on one `JobManager` thread. Never call
+   the engine or the language model from the GUI thread.
 4. **One engine interface.** UI and services use `app.engine.ocr.base.OcrEngine`.
-   Only `app/engine/ocr/tesseract_engine.py` imports `pytesseract`.
+   Only `app/engine/ocr/tesseract_engine.py` imports `pytesseract`. Likewise only
+   `app/engine/correct/llama_corrector.py` imports `llama_cpp`, and it runs only inside
+   the helper process (`--ai-worker`), never in the program's own process.
 5. **Audit everything.** Imports, edits, status changes, exports, deletions and user
    admin go through `app.services.audit.write_audit` in the same transaction. The
    `audit_log` table is append-only (triggers block UPDATE/DELETE).
@@ -45,12 +48,12 @@ Read this before any task.
 
 | Path | What |
 | --- | --- |
-| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/PDF), `preprocess`, `ocr/`, `layout`, `tables`, `figures` (logos/pictures to copy), `document` (editable document model), `exporters/`, `pipeline` (+ CLI) |
+| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/PDF), `preprocess`, `ocr/`, `layout`, `tables`, `figures` (logos/pictures to copy), `document` (editable document model), `exporters/`, `correct/` (automatic correction: word lists, dictionary rule, guard rails, language-model helper), `pipeline` (+ CLI) |
 | `app/data/` | `db.py` (connections, migrations), `models.py`, `migrations/NNNN_*.sql` |
 | `app/services/` | Business rules; each takes a `Database`, opens its own connection per call |
 | `app/ui/` | PySide6 widgets only; talk to services, never to SQL or pytesseract |
 | `resources/` | icons, `i18n/` (`.ts` source + compiled `.qm`), `lgu_template.docx` |
-| `tools/` | `make_samples.py`, `populate_vendor.ps1`, `make_template.py`, `make_icon.py`, `i18n.py` + `i18n_fil.py` |
+| `tools/` | `make_samples.py`, `populate_vendor.ps1`, `populate_ai.ps1` (optional AI pack into `vendor\ai`, pinned SHA-256), `make_template.py`, `make_icon.py`, `i18n.py` + `i18n_fil.py` |
 | `build/` | `archivescan.spec`, `installer.iss`, `build.ps1` |
 
 ## Conventions

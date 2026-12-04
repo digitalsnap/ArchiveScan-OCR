@@ -2,8 +2,8 @@
 
 ``tools/i18n.py fill`` copies these into resources/i18n/archivescan_fil.ts marked
 ``unfinished``. Keep every ``{placeholder}`` exactly as in the English text; entries whose
-placeholders differ are skipped. Product names (ArchiveScan OCR, LibreOffice, Tesseract) and
-office names that are already Filipino stay as they are.
+placeholders differ are skipped. Product names (ArchiveScan OCR, Microsoft Word, LibreOffice,
+Tesseract) and office names that are already Filipino stay as they are.
 """
 
 TRANSLATIONS: dict[str, str] = {
@@ -277,10 +277,12 @@ TRANSLATIONS: dict[str, str] = {
         "Buksang muli ang rekord para mabago ang teksto? Kailangan itong aprubahan muli.",
     "Reopened for review.": "Binuksang muli para suriin.",
     "Details saved.": "Na-save ang detalye.",
-    "The .docx file was saved, but LibreOffice could not convert it to .doc. Try again, or "
-    "use the .docx file.":
-        "Na-save ang .docx, pero hindi ito na-convert ng LibreOffice sa .doc. Subukang muli, "
-        "o gamitin ang .docx.",
+    "The .docx file was saved, but it could not be converted to .doc. Try again, or use the "
+    ".docx file.":
+        "Na-save ang .docx, pero hindi ito na-convert sa .doc. Subukang muli, o gamitin ang "
+        ".docx.",
+    "Making the old Word (.doc) file. This can take a minute.":
+        "Ginagawa ang lumang Word (.doc) file. Maaaring abutin ito ng isang minuto.",
     "Export finished": "Tapos na ang pag-export",
     "Saved in the record's output folder:\n\n{files}":
         "Na-save sa output folder ng rekord:\n\n{files}",
@@ -295,8 +297,10 @@ TRANSLATIONS: dict[str, str] = {
     "Word document (.docx)": "Word document (.docx)",
     "Plain text (.txt)": "Payak na teksto (.txt)",
     "Old Word format (.doc)": "Lumang Word format (.doc)",
-    "The .doc option needs LibreOffice, which is not installed on this computer.":
-        "Kailangan ng LibreOffice para sa .doc, at wala ito sa computer na ito.",
+    "The .doc option needs Microsoft Word or LibreOffice, and neither is installed on this "
+    "computer.":
+        "Kailangan ng Microsoft Word o LibreOffice para sa .doc, at wala ang alinman sa "
+        "computer na ito.",
     "This record is approved: the file is final and has no highlights.":
         "Aprubado ang rekord: pinal na ang file at walang highlight.",
     "This record is not approved yet: words that still need checking are highlighted in "
@@ -371,8 +375,11 @@ TRANSLATIONS: dict[str, str] = {
     "Check database": "Suriin ang database",
     "schema version {v}, journal {mode}": "bersyon ng schema {v}, journal {mode}",
     "Not working: {problem}": "Hindi gumagana: {problem}",
-    "LibreOffice is not installed, so .doc export is switched off.":
-        "Walang LibreOffice, kaya naka-off ang pag-export sa .doc.",
+    "Microsoft Word: {path}": "Microsoft Word: {path}",
+    "LibreOffice, if Word fails: {path}": "LibreOffice, kung pumalya ang Word: {path}",
+    "LibreOffice: {path}": "LibreOffice: {path}",
+    "Neither Microsoft Word nor LibreOffice is installed, so .doc export is switched off.":
+        "Walang Microsoft Word o LibreOffice, kaya naka-off ang pag-export sa .doc.",
     "check passed": "pumasa ang pagsusuri",
     "The database check found a problem. Close ArchiveScan OCR, make a copy of the whole "
     "archive folder, and ask your IT support for help.":
@@ -442,10 +449,10 @@ TRANSLATIONS: dict[str, str] = {
         "Hindi mabuksan ang isang scan. Maaaring sira ang file; i-scan muli ang pahina.",
     "Write a short note so the encoder knows what to fix.":
         "Sumulat ng maikling tala para malaman ng encoder ang aayusin.",
-    "Saving as .doc needs LibreOffice, which is not installed on this computer. Use .docx "
-    "instead.":
-        "Kailangan ng LibreOffice para mag-save bilang .doc, at wala ito sa computer na ito. "
-        "Gamitin na lang ang .docx.",
+    "Saving as .doc needs Microsoft Word or LibreOffice, and neither is installed on this "
+    "computer. Use .docx instead.":
+        "Kailangan ng Microsoft Word o LibreOffice para mag-save bilang .doc, at wala ang "
+        "alinman sa computer na ito. Gamitin na lang ang .docx.",
     "The confidence threshold must be between 0 and 100.":
         "Dapat nasa pagitan ng 0 at 100 ang threshold ng kumpiyansa.",
     "The number of workers must be between 1 and {maximum}.":
@@ -477,4 +484,115 @@ TRANSLATIONS: dict[str, str] = {
     "Administrator (Help > Open log folder).":
         "May nangyaring mali. Subukang muli. Kung maulit, ipadala ang log file sa "
         "Administrator (Tulong > Buksan ang folder ng log).",
+
+    # --- automatic correction (0.4.0)
+    "Corrected automatically": "Awtomatikong itinama",
+    "Changed automatically. The scan was read as: {reading}":
+        "Awtomatikong binago. Ganito ang pagkabasa sa scan: {reading}",
+    "Correcting {n} record(s) automatically…": "Awtomatikong itinatama ang {n} rekord…",
+    "Processor cores for the language model must be between 0 (automatic) and {maximum}.":
+        "Ang bilang ng processor core para sa language model ay dapat mula 0 (awtomatiko) "
+        "hanggang {maximum}.",
+    "The language model is switched off in Settings.":
+        "Naka-off ang language model sa Mga setting.",
+    "Energy saver is on, so the language model is not used.":
+        "Naka-on ang Energy saver, kaya hindi ginagamit ang language model.",
+    "The AI correction pack is not installed on this computer.":
+        "Hindi naka-install sa computer na ito ang AI correction pack.",
+    "This computer has less than 6 GB of memory, so the language model is not used.":
+        "Wala pang 6 GB ang memory ng computer na ito, kaya hindi ginagamit ang language "
+        "model.",
+    "Less than 1.5 GB of memory is free, so the language model is not started. Close other "
+    "programs to free memory.":
+        "Wala pang 1.5 GB na bakanteng memory, kaya hindi pinapatakbo ang language model. "
+        "Isara ang ibang programa para lumuwag ang memory.",
+    "The language model was too slow on this computer, so it is off until ArchiveScan OCR "
+    "is restarted.":
+        "Masyadong mabagal ang language model sa computer na ito, kaya naka-off ito hanggang "
+        "muling buksan ang ArchiveScan OCR.",
+    "The language model could not be started on this computer. Ask your Administrator to "
+    "reinstall ArchiveScan OCR with the AI correction pack.":
+        "Hindi mapatakbo ang language model sa computer na ito. Hilingin sa Administrator na "
+        "i-install muli ang ArchiveScan OCR kasama ang AI correction pack.",
+    "The language model stopped working several times, so it is off until ArchiveScan OCR "
+    "is restarted.":
+        "Ilang beses nang huminto ang language model, kaya naka-off ito hanggang muling "
+        "buksan ang ArchiveScan OCR.",
+    "correcting automatically": "awtomatikong itinatama",
+    "waiting for automatic correction": "naghihintay ng awtomatikong pagtatama",
+    "Words automatic correction changed are shaded purple with a dotted line. Point at one "
+    "to see what the scan was read as. Change any word that is still wrong before you "
+    "approve.":
+        "Kulay-lila na may tuldok-tuldok na guhit ang mga salitang binago ng awtomatikong "
+        "pagtatama. Ituro ang isa para makita kung paano ito nabasa sa scan. Palitan ang "
+        "anumang salitang mali pa bago mag-apruba.",
+    "Previous change": "Naunang pagbabago",
+    "Next change (F6)": "Susunod na pagbabago (F6)",
+    "{n} word(s) changed automatically": "{n} salitang awtomatikong binago",
+    "Automatic correction will check this record soon. If you save changes first, it is "
+    "left as you saved it.":
+        "Susuriin ng awtomatikong pagtatama ang rekord na ito sa lalong madaling panahon. "
+        "Kung mauna kang mag-save ng pagbabago, iiwan ito ayon sa iyong pagkaka-save.",
+    "Checked by automatic correction and sent for approval on {when}. Look over the shaded "
+    "changes and any words still marked, fix what is wrong, then approve.":
+        "Sinuri ng awtomatikong pagtatama at ipinasa para aprubahan noong {when}. Tingnan "
+        "ang mga may kulay na pagbabago at ang mga salitang may marka pa, itama ang mali, "
+        "saka aprubahan.",
+    "Automatic correction could not finish, so this record was sent for approval as it was "
+    "read on {when}. Check the marked words, then approve.":
+        "Hindi natapos ang awtomatikong pagtatama, kaya ipinasa ang rekord na ito para "
+        "aprubahan ayon sa pagkabasa noong {when}. Suriin ang mga salitang may marka, saka "
+        "aprubahan.",
+    "No automatic changes in this text.": "Walang awtomatikong pagbabago sa tekstong ito.",
+    "Automatic correction (all computers using this archive)":
+        "Awtomatikong pagtatama (lahat ng computer na gumagamit ng archive na ito)",
+    "Correct unsure words automatically after reading, then send records for approval":
+        "Awtomatikong itama ang mga di-tiyak na salita pagkatapos basahin, saka ipasa ang "
+        "rekord para aprubahan",
+    "Use the language model when more than one word fits":
+        "Gamitin ang language model kapag higit sa isang salita ang puwede",
+    "Automatic": "Awtomatiko",
+    "Automatic uses all processor cores but one, at most 4. Fewer cores leave the computer "
+    "quicker for other work, but correction takes longer.":
+        "Ang Awtomatiko ay gumagamit ng lahat ng processor core maliban sa isa, hanggang 4. "
+        "Kapag mas kaunti, mas mabilis ang computer sa ibang gawain pero mas matagal ang "
+        "pagtatama.",
+    "Processor cores for the language model": "Processor core para sa language model",
+    "The language model needs the AI correction pack and is not used on computers with less "
+    "than 6 GB of memory. Switching automatic correction off applies to records read after "
+    "that. The approver sees every automatic change before approving.":
+        "Kailangan ng language model ang AI correction pack at hindi ito ginagamit sa mga "
+        "computer na wala pang 6 GB ang memory. Kapag ini-off ang awtomatikong pagtatama, "
+        "sa mga rekord na babasahin pagkatapos lamang ito epektibo. Nakikita ng mag-aapruba "
+        "ang bawat awtomatikong pagbabago bago mag-apruba.",
+    "Automatic correction": "Awtomatikong pagtatama",
+    "Memory": "Memory",
+    "Test language model speed": "Subukan ang bilis ng language model",
+    "{total} GB in total, {free} GB free now": "{total} GB lahat, {free} GB ang bakante ngayon",
+    "Switched off in Settings. Records are sent for review as they were read.":
+        "Naka-off sa Mga setting. Ipinapasa ang mga rekord para suriin ayon sa pagkabasa.",
+    "On, using the word lists only. {reason}":
+        "Naka-on, gamit lamang ang mga listahan ng salita. {reason}",
+    "On. Language model {name}, using {n} processor core(s).":
+        "Naka-on. Language model {name}, gamit ang {n} processor core.",
+    "About {seconds} seconds per word.": "Mga {seconds} segundo bawat salita.",
+    "Records are being corrected right now. Try again when the Work queue has finished.":
+        "May mga rekord na itinatama ngayon. Subukang muli kapag tapos na ang Pila ng "
+        "trabaho.",
+    "Starting the language model and asking it a few questions. On older computers this "
+    "takes a minute…":
+        "Pinapatakbo ang language model at tinatanong ito ng ilang tanong. Sa mas lumang "
+        "computer, mga isang minuto ito…",
+    "The language model took longer than 30 seconds to answer, which is too slow for this "
+    "computer.":
+        "Mahigit 30 segundo bago sumagot ang language model, kaya masyado itong mabagal "
+        "para sa computer na ito.",
+    "Started in {load} seconds, then about {seconds} seconds per word, using {n} processor "
+    "core(s).":
+        "Tumakbo sa loob ng {load} segundo, saka mga {seconds} segundo bawat salita, gamit "
+        "ang {n} processor core.",
+    "That is too slow: on this computer the language model switches itself off and leaves "
+    "those words for the approver.":
+        "Masyadong mabagal iyan: sa computer na ito, kusang mag-o-off ang language model at "
+        "iiwan ang mga salitang iyon sa mag-aapruba.",
 }

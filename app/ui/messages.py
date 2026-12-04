@@ -75,9 +75,9 @@ MESSAGES: dict[str, str] = {
         "again."),
     "note_required": QT_TRANSLATE_NOOP(
         "Messages", "Write a short note so the encoder knows what to fix."),
-    "libreoffice_missing": QT_TRANSLATE_NOOP(
-        "Messages", "Saving as .doc needs LibreOffice, which is not installed on this "
-        "computer. Use .docx instead."),
+    "doc_converter_missing": QT_TRANSLATE_NOOP(
+        "Messages", "Saving as .doc needs Microsoft Word or LibreOffice, and neither is "
+        "installed on this computer. Use .docx instead."),
     "threshold_range": QT_TRANSLATE_NOOP(
         "Messages", "The confidence threshold must be between 0 and 100."),
     "workers_range": QT_TRANSLATE_NOOP(
@@ -100,6 +100,30 @@ MESSAGES: dict[str, str] = {
     "archive_unavailable": QT_TRANSLATE_NOOP(
         "Messages", "The archive folder could not be opened: {path}. Check that the drive "
         "is connected, or choose another folder."),
+    "ai_cores_range": QT_TRANSLATE_NOOP(
+        "Messages", "Processor cores for the language model must be between 0 (automatic) "
+        "and {maximum}."),
+    "model_disabled": QT_TRANSLATE_NOOP(
+        "Messages", "The language model is switched off in Settings."),
+    "energy_saver": QT_TRANSLATE_NOOP(
+        "Messages", "Energy saver is on, so the language model is not used."),
+    "model_missing": QT_TRANSLATE_NOOP(
+        "Messages", "The AI correction pack is not installed on this computer."),
+    "low_memory_pc": QT_TRANSLATE_NOOP(
+        "Messages", "This computer has less than 6 GB of memory, so the language model is "
+        "not used."),
+    "low_memory": QT_TRANSLATE_NOOP(
+        "Messages", "Less than 1.5 GB of memory is free, so the language model is not "
+        "started. Close other programs to free memory."),
+    "model_slow": QT_TRANSLATE_NOOP(
+        "Messages", "The language model was too slow on this computer, so it is off until "
+        "ArchiveScan OCR is restarted."),
+    "model_load_failed": QT_TRANSLATE_NOOP(
+        "Messages", "The language model could not be started on this computer. Ask your "
+        "Administrator to reinstall ArchiveScan OCR with the AI correction pack."),
+    "model_failed": QT_TRANSLATE_NOOP(
+        "Messages", "The language model stopped working several times, so it is off until "
+        "ArchiveScan OCR is restarted."),
     "unexpected": QT_TRANSLATE_NOOP(
         "Messages", "Something went wrong. Try again. If it happens again, send the log "
         "file to your Administrator (Help > Open log folder)."),

@@ -17,6 +17,7 @@ class AuditAction:
     IMPORT = "import"
     OCR_COMPLETE = "ocr_complete"
     OCR_FAILED = "ocr_failed"
+    AI_CORRECT = "ai_correct"
     RETRY = "retry"
     RECOVER = "recover"
     METADATA = "metadata_edit"

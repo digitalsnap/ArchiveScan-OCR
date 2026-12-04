@@ -10,8 +10,16 @@ the image. No PDF step, and no internet: nothing ever leaves the computer.
   improve faded text.
 - Review screen: scan on the left, text on the right. Words the reader was unsure of are
   highlighted; click a word on either side to find it on the other.
+- Automatic correction: after reading, unsure words that the word lists can put right are
+  corrected (for example `Departrnent` → `Department`, `2O16` → `2016`) and the record is
+  sent for approval. With the optional AI correction pack, a small language model that runs
+  on the PC picks the right word when more than one fits. Every change is shaded for the
+  approver, who fixes anything still wrong and approves.
+- Records are read and corrected strictly in the order they were imported (first in,
+  first out); a record that keeps failing goes to the back of the line, never blocking it.
 - Encoder → Reviewer workflow: save draft, submit, approve or return with a note.
-- Export `.docx` (plus optional `.txt`, and `.doc` when LibreOffice is installed) with a
+- Export `.docx` (plus optional `.txt`, and `.doc` when Microsoft Word or LibreOffice is
+  installed) with a
   `manifest.json` of SHA-256 fingerprints. Original scans are never changed.
 - Logos, seals, banners and photos are copied into the Word file as pictures, with a
   letterhead kept as logo | centred lines | logo. Remove any you do not want in the review
@@ -36,15 +44,24 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for what it does not do yet.
 2. IT staff can install silently on many PCs:
 
    ```powershell
-   .\ArchiveScanOCR-Setup-0.2.0.exe /VERYSILENT /NORESTART
+   .\ArchiveScanOCR-Setup-0.4.0.exe /VERYSILENT /NORESTART
    ```
 
    Add `/TASKS="desktopicon"` for a desktop shortcut, or `/CURRENTUSER` to install without
-   administrator rights.
+   administrator rights. Choose the AI correction pack with `/COMPONENTS="program,ai"`, or
+   leave it out with `/COMPONENTS="program"`.
 
 The installer includes the text reader (Tesseract) and its English, Filipino and Cebuano
-language files. Nothing else needs to be installed. LibreOffice is optional and only needed
-for the old `.doc` format.
+language files. Nothing else needs to be installed. The old `.doc` format is made by
+Microsoft Word when the PC has it, otherwise by LibreOffice; neither is bundled.
+
+**AI correction pack (optional, about 1.1 GB).** The installer offers it as a component,
+ticked when the PC has 8 GB of memory or more. It runs fully offline. It needs a 64-bit
+PC with at least 6 GB of memory (8 GB recommended) and works on old processors too, only
+more slowly. Without it, automatic correction still fixes the words the word lists are sure
+of; the rest stay highlighted for the approver. Administrators can switch it off, or limit
+the processor cores it uses, in **Settings**; **Users and audit log › System** shows
+whether this PC uses it and has a speed test.
 
 ### First start
 
@@ -69,17 +86,24 @@ without use; unsaved text is saved first.
 1. **Import scans** — add files or a folder (or drag them in), fill in the reference number,
    title, type, office, date and language, then click **Import and start reading**. Scans
    below 250 DPI get a warning; re-scan at 300 DPI if you can.
-2. **Work queue** — records are read in the background while you keep working. Failed
-   records show the reason; click **Retry** after fixing it.
-3. **Review** — double-click a record. Press **F3** to jump to the next highlighted word,
+2. **Work queue** — records are read in the background while you keep working, oldest
+   first. Failed records show the reason; click **Retry** after fixing it (the record goes
+   to the back of the line). After reading, automatic correction checks each record (the
+   Progress column says *waiting for automatic correction*) and sends it for approval.
+   Turn this off in **Settings** to keep the manual flow below.
+3. **Review** — double-click a record. Words changed automatically are shaded purple with
+   a dotted line; point at one to see what the scan was read as, and press **F6**
+   (Shift+F6 for the previous one) to step through them. Press **F3** to jump to the next
+   highlighted word,
    correct it or press **F4** to mark it as checked, then **Save draft** (Ctrl+S) and
    **Submit for review**. Pictures copied from the scan appear in the text; a signature or
    stamp you do not want in the Word file can be removed with right-click ›
    **Remove picture**.
-4. The Reviewer opens it, checks it, and clicks **Approve** or **Return with note**.
+4. The Reviewer opens it, checks it (including the automatic changes), fixes anything
+   still wrong, and clicks **Approve** or **Return with note**.
 5. **Export…** writes the Word file into the record's `output` folder. Until a record is
-   approved, unsure words stay highlighted in yellow in the Word file; after approval the
-   file is clean and the record is filed as *Archived*.
+   approved, unsure words stay highlighted in yellow and automatic changes shaded purple in
+   the Word file; after approval the file is clean and the record is filed as *Archived*.
 6. **Search** finds records by reference number, title, office, tags or any word in the text.
 
 ### Where files are kept
@@ -137,12 +161,24 @@ Conventions and architecture: [CLAUDE.md](CLAUDE.md).
    powershell -ExecutionPolicy Bypass -File tools\populate_vendor.ps1
    ```
 
+4. Optional, for the AI correction pack: install the model bindings from the CPU wheel
+   index (no compiler needed) and fill `vendor\ai` with the llama.cpp CPU runtime and the
+   Qwen2.5 1.5B model (both checked against pinned SHA-256 values; about 1.1 GB):
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m pip install -e ".[ai]" --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+   powershell -ExecutionPolicy Bypass -File tools\populate_ai.ps1 -Download
+   ```
+
+   Without it everything works; automatic correction uses the word lists only.
+
 ### Run
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.main                        # the desktop app
 .\.venv\Scripts\python.exe -m app.main --archive D:\TestArchive   # use another archive folder
 .\.venv\Scripts\python.exe -m app.main --self-test            # check Qt, database, Tesseract
+.\.venv\Scripts\python.exe -m app.main --self-test --ai-probe # ... and start the language model once
 ```
 
 Command-line OCR of a single scan, without the database:
@@ -163,6 +199,8 @@ The tests use only synthetic scans (`tools/make_samples.py` generates 22 of them
 truth and the number of pictures each should yield, into `tests/fixtures/samples`). The accuracy report (character accuracy, CER and WER
 per scan type) is printed at the end of the run and saved to
 `tests/_output/accuracy_report.txt`. UI tests run without a screen (Qt offscreen).
+`tests/unit/test_correct_model.py` asks the real language model a few questions; it is
+skipped when `vendor\ai` is empty.
 
 ### Translations
 
@@ -188,5 +226,10 @@ the one-folder program with PyInstaller (`build\archivescan.spec`), runs the bui
 
 - `dist\ArchiveScanOCR\ArchiveScanOCR.exe` — the program folder (also usable portably)
 - `dist\installer\ArchiveScanOCR-Setup-<version>.exe` — the installer
+
+When `vendor\ai` is filled, the program folder includes the AI correction pack, the
+self-test also starts the language model through the built program, and the installer
+offers the pack as the "AI correction" component. When it is empty, the build leaves the
+component out.
 
 Use `-SkipTests` to build faster, or `-SkipInstaller` to stop after the program folder.

@@ -266,6 +266,7 @@ class MainWindow(QMainWindow):
         self.review.record_changed.connect(self._on_record_changed)
         jobs = self.ctx.jobs
         jobs.job_finished.connect(self._on_job_finished)
+        jobs.correction_finished.connect(self._on_correction_finished)
         jobs.queue_changed.connect(self._update_queue_label)
 
     # ----------------------------------------------------------------- navigation
@@ -318,12 +319,22 @@ class MainWindow(QMainWindow):
             self.show_message(self.tr("A record could not be read. See the Work queue."))
         self._update_queue_label()
 
+    def _on_correction_finished(self, record_id: int, _state: str) -> None:
+        review = self.review
+        if review.record and review.record.id == record_id and not review.editor.is_dirty():
+            review.reload()
+        self.queue.schedule_refresh()
+
     def _update_queue_label(self) -> None:
         busy = len(self.ctx.jobs.active_ids())
+        correcting = self.ctx.jobs.correction_count()
         waiting = self.ctx.services.documents.status_counts()[RecordStatus.NEEDS_REVIEW]
         need_review = self.tr("{n} record(s) need review").format(n=waiting)
         if busy:
             self.queue_label.setText(self.tr("Reading {n} record(s)…").format(n=busy))
+        elif correcting:
+            self.queue_label.setText(
+                self.tr("Correcting {n} record(s) automatically…").format(n=correcting))
         else:
             self.queue_label.setText(need_review)
         for row in range(self.nav.count()):

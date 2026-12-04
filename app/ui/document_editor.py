@@ -3,7 +3,8 @@
 Each word keeps its OCR reference (``"page:index"``) and weak flag as custom character
 properties, so a click in the text can highlight the word on the scan and the edited text can
 be turned back into an :class:`EditableDocument`. A weak word stops being weak as soon as its
-text is changed or the user marks it as checked.
+text is changed or the user marks it as checked. A word automatic correction changed keeps
+what the scan was read as (shown in its tooltip) until the user changes that word.
 
 Pictures cut from the scan are inline images: a picture line is a paragraph of images, and a
 letterhead row is a borderless three-cell table (pictures | text | pictures). They can be
@@ -38,7 +39,7 @@ from PySide6.QtWidgets import QTextEdit, QWidget
 
 from app.engine.document import Block, EditableDocument, Picture, Run
 from app.engine.geometry import PageSetup
-from app.ui.theme import RULE, WEAK_BG
+from app.ui.theme import AI_MARK_BG, AI_MARK_LINE, RULE, WEAK_BG
 
 _USER = QTextFormat.Property.UserProperty.value
 REF = _USER + 1
@@ -55,6 +56,8 @@ INDENT = _USER + 11
 FIRST_INDENT = _USER + 12
 ALIGNMENT = _USER + 13
 COLUMN_WIDTHS = _USER + 14  # table property: column widths in points, comma-separated
+AI_FROM = _USER + 15       # word changed automatically: what the scan was read as
+AI_TEXT = _USER + 16       # ... and the word it was changed to (the mark goes when edited)
 OBJECT = "￼"          # character Qt uses for an inline image
 SCREEN_DPI = 96
 LINE_PICTURE_PX = 620      # widest picture on its own line
@@ -195,13 +198,25 @@ class DocumentEditor(QTextEdit):
         _set_spacing(fmt, block)
         return fmt
 
-    @staticmethod
-    def _insert_runs(cursor: QTextCursor, block: Block) -> None:
+    def _insert_runs(self, cursor: QTextCursor, block: Block) -> None:
         heading = block.level if block.kind == "heading" else 0
         for run in block.runs:
             text = run.text.replace("\r\n", "\n").replace("\n", LINE_BREAK).replace(OBJECT, "")
             if text:
-                cursor.insertText(text, _char_format(run.ref, run.weak, heading))
+                fmt = _char_format(run.ref, run.weak, heading)
+                if run.ai_from and run.ref and not run.weak:
+                    self._mark_ai_change(fmt, run.ai_from, text)
+                cursor.insertText(text, fmt)
+
+    def _mark_ai_change(self, fmt: QTextCharFormat, reading: str, text: str) -> None:
+        """Lavender with a dotted underline; the tooltip says what the scan was read as."""
+        fmt.setProperty(AI_FROM, reading)
+        fmt.setProperty(AI_TEXT, text)
+        fmt.setBackground(QColor(AI_MARK_BG))
+        fmt.setUnderlineStyle(QTextCharFormat.UnderlineStyle.DotLine)
+        fmt.setUnderlineColor(QColor(AI_MARK_LINE))
+        fmt.setToolTip(self.tr("Changed automatically. The scan was read as: {reading}")
+                       .format(reading=reading.strip()))
 
     def _insert_text_block(self, cursor: QTextCursor, block: Block, first: bool) -> None:
         self._new_block(cursor, first, self._text_format(block))
@@ -459,10 +474,12 @@ class DocumentEditor(QTextEdit):
             ref = _ref_of(fmt)
             weak = fmt.boolProperty(WEAK) and ref is not None \
                 and text == self._ocr_text.get(ref)
+            ai_from = fmt.stringProperty(AI_FROM) if fmt.hasProperty(AI_FROM) and ref \
+                and fragment.text() == fmt.stringProperty(AI_TEXT) else None
             if runs and runs[-1].ref == ref and runs[-1].weak == weak and ref is None:
                 runs[-1].text += text
             else:
-                runs.append(Run(text, ref, weak))
+                runs.append(Run(text, ref, weak, ai_from=ai_from or None))
         return runs, pictures
 
     @staticmethod
@@ -502,13 +519,39 @@ class DocumentEditor(QTextEdit):
         """Words still marked for checking."""
         return sum(1 for f in self._fragments() if f.charFormat().boolProperty(WEAK))
 
+    def ai_count(self) -> int:
+        """Words automatic correction changed that nobody has edited since."""
+        return sum(1 for f in self._fragments() if f.charFormat().hasProperty(AI_FROM))
+
+    def next_ai(self, backward: bool = False) -> bool:
+        """Select the next (or previous) word automatic correction changed, wrapping around."""
+        changed = [(f.position(), f.length()) for f in self._fragments()
+                   if f.charFormat().hasProperty(AI_FROM)]
+        if not changed:
+            return False
+        cursor = self.textCursor()
+        if backward:
+            here = cursor.selectionStart()
+            start, length = next(((s, n) for s, n in reversed(changed) if s < here), changed[-1])
+        else:
+            here = cursor.selectionEnd()
+            start, length = next(((s, n) for s, n in changed if s >= here), changed[0])
+        self._select(start, length)
+        return True
+
     def _set_checked(self, start: int, length: int) -> None:
+        """Take the to-check and changed-automatically marks off a word."""
         cursor = QTextCursor(self.document())
         cursor.setPosition(start)
         cursor.setPosition(start + length, QTextCursor.MoveMode.KeepAnchor)
         fmt = cursor.charFormat()
         fmt.setProperty(WEAK, False)
         fmt.clearBackground()
+        if fmt.hasProperty(AI_FROM):
+            fmt.clearProperty(AI_FROM)
+            fmt.clearProperty(AI_TEXT)
+            fmt.setUnderlineStyle(QTextCharFormat.UnderlineStyle.NoUnderline)
+            fmt.clearProperty(QTextFormat.Property.TextToolTip)
         self._updating = True
         try:
             cursor.setCharFormat(fmt)
@@ -516,14 +559,21 @@ class DocumentEditor(QTextEdit):
             self._updating = False
 
     def _on_contents_change(self, position: int, _removed: int, added: int) -> None:
-        """Drop the highlight from weak words the user has corrected."""
-        if self._loading or self._updating or added == 0:
+        """Drop the highlight from weak words the user has corrected, and the automatic
+        change mark from words the user has changed (typing or deleting)."""
+        if self._loading or self._updating:
             return
         end = position + added
-        changed = [(f.position(), f.length()) for f in self._fragments()
-                   if f.position() <= end and f.position() + f.length() >= position
-                   and f.charFormat().boolProperty(WEAK)
-                   and f.text() != self._ocr_text.get(_ref_of(f.charFormat()) or "")]
+        changed = []
+        for f in self._fragments():
+            if f.position() > end or f.position() + f.length() < position:
+                continue
+            fmt = f.charFormat()
+            corrected = added and fmt.boolProperty(WEAK) \
+                and f.text() != self._ocr_text.get(_ref_of(fmt) or "")
+            edited = fmt.hasProperty(AI_FROM) and f.text() != fmt.stringProperty(AI_TEXT)
+            if corrected or edited:
+                changed.append((f.position(), f.length()))
         for start, length in changed:
             self._set_checked(start, length)
 

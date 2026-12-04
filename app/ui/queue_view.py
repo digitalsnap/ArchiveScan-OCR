@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.data.models import Record, RecordStatus
+from app.data.models import AiState, Record, RecordStatus
 from app.services.auth_service import Permission
 from app.services.errors import ServiceError
 from app.ui import theme
@@ -121,6 +121,10 @@ class RecordTableModel(QAbstractTableModel):
                                                                  total=total)
         if record.status == RecordStatus.IMPORTED:
             return self.tr("waiting")
+        if record.ai_state == AiState.RUNNING:
+            return self.tr("correcting automatically")
+        if record.ai_state == AiState.QUEUED:
+            return self.tr("waiting for automatic correction")
         return ""
 
     def _note(self, record: Record) -> str:

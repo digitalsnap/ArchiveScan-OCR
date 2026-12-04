@@ -31,6 +31,8 @@ colors:
   scrollbar: "#D6CBB0"
   desk: "#E4E0D7"
   weak-word: "#FBE7A8"
+  ai-change: "#DDCFF4"
+  ai-change-line: "#6A4FA3"
   tab-imported: "#8A94A3"
   tab-processing: "#6F95C2"
   tab-needs-review: "#D9A021"
@@ -253,7 +255,7 @@ components:
 
 ArchiveScan OCR is a Windows desktop app built with PySide6 (Qt Widgets, Fusion style, one application stylesheet in `app/ui/theme.py`). It should look like the office's own records room, kept in order. The screen list is a manila folder rail with a folder edge down its right side. The screen you are on is a white tab pulled out through a gap in that edge and joined to the work area. The work itself sits on white bond paper. Every record carries a coloured file tab followed by its status in words, and its reference number sits on a typed label strip. Staff should be able to see at a glance which folders need them.
 
-The look is calm, warm and dense enough for day-long work at 1366×768. Colours have fixed jobs and are never used for decoration. Ink-navy marks the one main action on a screen or dialog. One blue marks "where you are now". Status hues appear only in file tabs and status words, and never without the words. Everything is flat: depth comes from tabs, edges and rules, never from shadows. Nothing animates, so states change instantly.
+The look is calm, warm and dense enough for day-long work at 1366×768. Colours have fixed jobs and are never used for decoration. Ink-navy marks the one main action on a screen or dialog. One blue marks "where you are now". Status hues appear only in file tabs and status words, and never without the words. Everything is flat: depth comes from tabs, edges and rules, never from shadows. Nothing animates, so states change instantly. The one exception is the wait window's moving bar, which shows that slow background work is still going.
 
 This world replaces an older, undocumented slate-and-navy look. The direction refused a slate rail, a grey background, and status pills floating in white panels. Do not drift back to them.
 
@@ -296,7 +298,7 @@ The palette is warm paper and folder stock, with one navy ink for pressing and o
 
 ### Neutral
 - **Bond White** (bond-white): windows, dialogs, the work area, tables, fields, tick boxes and default buttons.
-- **Kraft Ink** (kraft): page titles, group-box titles, the brand name, rail text, the 2 px rule under table headings, and the arrow, tick and dot images.
+- **Kraft Ink** (kraft): page titles, group-box titles, the brand name, rail text, the 2 px rule under table headings, the arrow, tick and dot images, and the moving segment of the wait bar.
 - **Body Ink** (ink): all body and cell text, and tooltip backgrounds.
 - **Muted Ink** (muted): hint lines, table column headings and placeholder text in fields (6:1 contrast on white).
 - **Rail Muted** (rail-muted): disabled text on manila (5:1).
@@ -325,6 +327,17 @@ Each status has two colours. The **tab** colour fills the file tab. The **text**
 Needs-review amber also marks words still to check, and the review count on the rail:
 - On the scan, unsure words get a see-through amber box (the tab amber at alpha 80/255).
 - In the text, unsure words get the **Weak Word** (weak-word) background.
+
+Words that automatic correction changed get their own mark, so the approver can tell them
+from words still to check:
+- **AI Change** (ai-change) lavender background with a dotted **AI Change Line**
+  (ai-change-line) underline in the text. The underline is the mark that does not rely on
+  colour. Body Ink on AI Change is 10:1; the line is 4.4:1 against the lavender.
+- The tooltip says what the scan was read as. Editing the word takes the mark off.
+- Exports before approval shade the same words with the same pair; approved exports have
+  no marks.
+- Not used anywhere else, and never on the scan (clicking the word outlines it there in
+  Current Blue, as for any word).
 
 The "Remove from list" danger button uses text-returned.
 
@@ -491,6 +504,12 @@ Banners are one-line or wrapped labels with a 1 px edge, 3 px corners and paddin
 - **Menus:** white with a Control Edge outline. Items have padding of 6 / 28 / 6 / 12 px and turn Current Fill when highlighted.
 - **Status bar:** Pale Manila with a Manila Rule top line. Labels use Status Bar Ink with padding of 2 × 10 px.
 - **Tooltips:** Body Ink background with white text and padding of 4 × 8 px.
+
+### Wait window
+- Shown only while slow work runs in the background, today the old Word (.doc) export, which waits for Microsoft Word to start.
+- A white dialog, at least 380 px wide, with one wrapped sentence saying what is being made, and a moving bar below it. It has no buttons and cannot be closed; it closes itself when the work is done. Other windows take no clicks meanwhile.
+- **Bar:** 8 px tall, Pale Manila track with a Manila Rule edge and 4 px corners. A Kraft Ink segment with 3 px corners slides along it. Never Ink Navy (that is the One Press colour) and never Current Blue (that means "where you are").
+- Quick work (.docx and .txt export, saving) keeps the hourglass cursor instead, so the window never flashes up for a moment.
 
 ### Review pair: scan view and text editor
 - **Scan:**

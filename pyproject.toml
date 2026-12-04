@@ -29,6 +29,13 @@ dev = [
     "pyinstaller>=6.6",
 ]
 
+# Optional AI correction pack: Python bindings for the language model in vendor\ai. Install
+# from the CPU wheel index so pip does not try to compile llama.cpp:
+#   pip install -e .[ai] --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+ai = [
+    "llama-cpp-python==0.3.38",
+]
+
 [project.scripts]
 archivescan = "app.main:main"
 

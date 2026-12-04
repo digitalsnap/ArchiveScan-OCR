@@ -213,3 +213,34 @@ def test_measured_spacing_and_margins_survive_the_editor(qtbot, tmp_path: Path) 
     edited = editor.to_document().blocks[3]
     assert edited.text == "Ito'y ay"
     assert (edited.first_indent, edited.alignment, edited.space_before) == (36.0, "justify", 12.5)
+
+
+def test_automatic_changes_are_marked_kept_and_dropped_when_edited(qtbot) -> None:
+    widget = DocumentEditor()
+    qtbot.addWidget(widget)
+    doc = _sample()
+    doc.blocks[1].runs[2] = Run("ng", "0:3", ai_from="nq")
+    doc.blocks[4].runs[2] = Run("ito", "1:1", ai_from="it0")
+    widget.load(doc, {**OCR_TEXT, "0:3": "nq", "1:1": "it0"})
+    assert widget.ai_count() == 2
+    kept = [(r.text, r.ai_from) for b in widget.to_document().blocks for r in b.runs
+            if r.ai_from]
+    assert kept == [("ng", "nq"), ("ito", "it0")]
+
+    widget.moveCursor(QTextCursor.MoveOperation.Start)
+    assert widget.next_ai() and widget.textCursor().selectedText() == "ng"
+    assert "nq" in widget.textCursor().charFormat().toolTip()
+    assert widget.next_ai() and widget.textCursor().selectedText() == "ito"
+    assert widget.next_ai() and widget.textCursor().selectedText() == "ng"  # wraps around
+    assert widget.next_ai(backward=True) and widget.textCursor().selectedText() == "ito"
+
+    assert widget.select_ref("0:3")
+    widget.textCursor().insertText("nang")  # the person changed it: no longer the AI's word
+    assert widget.ai_count() == 1
+    assert widget.select_ref("1:1")
+    cursor = widget.textCursor()
+    cursor.clearSelection()
+    cursor.deletePreviousChar()  # deleting a letter counts too
+    assert widget.ai_count() == 0
+    assert not any(r.ai_from for b in widget.to_document().blocks for r in b.runs)
+    assert not widget.next_ai()

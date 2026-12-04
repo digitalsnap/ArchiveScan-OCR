@@ -22,7 +22,7 @@ from docx import Document as new_docx
 from docx.document import Document as DocxDocument
 from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX, WD_LINE_SPACING
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX, WD_LINE_SPACING, WD_UNDERLINE
 from docx.image.exceptions import UnrecognizedImageError
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -30,6 +30,7 @@ from docx.section import Section
 from docx.shared import Emu, Inches, Pt
 from docx.table import Table
 from docx.text.paragraph import Paragraph as DocxParagraph
+from docx.text.run import Run as DocxRun
 
 from app.engine.document import Block, EditableDocument, Picture
 from app.engine.geometry import PageSetup
@@ -38,6 +39,8 @@ from app.fsutil import atomic_path
 log = logging.getLogger(__name__)
 
 _XML_INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1fï¿¾ï¿¿]")
+AI_MARK_FILL = "DDCFF4"  # the review screen's mark (app.ui.theme.AI_MARK_BG)
+AI_MARK_LINE = "6A4FA3"  # app.ui.theme.AI_MARK_LINE
 ALIGNMENT = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
              "right": WD_ALIGN_PARAGRAPH.RIGHT, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY}
 SIDE_SHARE = 0.25     # a picture beside text takes at most this share of the text width
@@ -84,15 +87,36 @@ def _style_or_default(doc: DocxDocument, name: str, fallback: str = "Normal") ->
     return name if name in names else fallback
 
 
+def _mark_ai_change(run: DocxRun) -> None:
+    """Shade a word automatic correction changed and give it a dotted underline."""
+    run.font.underline = WD_UNDERLINE.DOTTED
+    rpr = run._r.get_or_add_rPr()
+    rpr.find(qn("w:u")).set(qn("w:color"), AI_MARK_LINE)
+    shading = OxmlElement("w:shd")
+    shading.set(qn("w:val"), "clear")
+    shading.set(qn("w:color"), "auto")
+    shading.set(qn("w:fill"), AI_MARK_FILL)
+    rpr.insert_element_before(shading, "w:fitText", "w:vertAlign", "w:rtl", "w:cs", "w:em",
+                              "w:lang", "w:eastAsianLayout", "w:specVanish", "w:oMath")
+
+
 def _add_runs(paragraph: DocxParagraph, block: Block, highlight_weak: bool) -> None:
-    """Add the block's runs, merging neighbours with the same highlight state."""
-    for weak, group in groupby(block.runs, key=lambda r: highlight_weak and r.weak):
+    """Add the block's runs, merging neighbours with the same mark. Before approval, words to
+    check are highlighted yellow and words automatic correction changed are shaded."""
+    def mark(run) -> str:
+        if not highlight_weak:
+            return ""
+        return "weak" if run.weak else "ai" if run.ai_from else ""
+
+    for kind, group in groupby(block.runs, key=mark):
         text = clean_text("".join(r.text for r in group))
         if not text:
             continue
         run = paragraph.add_run(text)
-        if weak:
+        if kind == "weak":
             run.font.highlight_color = WD_COLOR_INDEX.YELLOW
+        elif kind == "ai":
+            _mark_ai_change(run)
 
 
 def _set_properties(doc: DocxDocument, meta: DocxMetadata) -> None:

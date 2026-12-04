@@ -6,8 +6,11 @@
 #
 # Bundles Tesseract and its tessdata from vendor\tesseract (see vendor\README.md for how to
 # fill it) into _internal\tesseract, where app.config.find_tesseract() looks first.
+# When vendor\ai is filled (tools\populate_ai.ps1), the optional AI correction pack goes to
+# _internal\ai, where app.config.find_ai_pack() looks; the installer makes it a component.
 
 import re
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, collect_data_files
@@ -60,9 +63,17 @@ datas = [
     (str(ROOT / "app" / "data" / "migrations" / "*.sql"), "app/data/migrations"),
     (str(VENDOR), "tesseract"),
 ]
+AI_PACK = ROOT / "vendor" / "ai"
+HAS_AI = any((AI_PACK / "model").glob("*.gguf")) and all(
+    (AI_PACK / "runtime" / name).is_file() for name in ("llama.dll", "ggml.dll", "ggml-base.dll"))
+if HAS_AI:
+    datas.append((str(AI_PACK), "ai"))
+else:
+    print("vendor\\ai is not filled: building without the AI correction pack")
 datas += collect_data_files("docx")
 binaries = []
-hiddenimports = ["app.engine.ocr.tesseract_engine", "app.engine.exporters.doc_converter"]
+hiddenimports = ["app.engine.ocr.tesseract_engine", "app.engine.exporters.doc_converter",
+                 "app.engine.correct.llama_corrector"]
 for package in ("pypdfium2", "pypdfium2_raw"):
     pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
     datas += pkg_datas
@@ -76,23 +87,28 @@ a = Analysis(
     datas=datas,
     hiddenimports=hiddenimports,
     excludes=["tkinter", "matplotlib", "pandas", "IPython", "pytest", "pytestqt", "jiwer",
+              "llama_cpp.server",
               "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
               "PySide6.QtMultimedia", "PySide6.QtQuick", "PySide6.QtQml"],
     noarchive=False,
 )
 DROP_NAMES = {"opengl32sw.dll"}  # software OpenGL: not needed by a widgets-only app
 VENDOR_RESOLVED = VENDOR.resolve()
+AI_RESOLVED = AI_PACK.resolve()
 
 
 def _keep(entry) -> bool:
     """Drop unused DLLs, and the top-level copies PyInstaller makes of tesseract.exe's own
-    DLLs (they already sit next to tesseract.exe in the tesseract folder)."""
+    DLLs and of the AI runtime's (they already sit in their own folders)."""
     dest, src = entry[0], entry[1]
     name = Path(dest).name.lower()
     if name in DROP_NAMES or name.startswith("opencv_videoio_ffmpeg"):
         return False
+    if Path(dest).parts[:2] == ("llama_cpp", "lib"):
+        return False  # the wheel's own runtime: one CPU variant only; _internal\ai has all
     try:
-        inside_vendor = VENDOR_RESOLVED in Path(src).resolve().parents
+        parents = Path(src).resolve().parents
+        inside_vendor = VENDOR_RESOLVED in parents or AI_RESOLVED in parents
     except (OSError, TypeError):
         inside_vendor = False
     return not (inside_vendor and len(Path(dest).parts) == 1)
@@ -100,6 +116,15 @@ def _keep(entry) -> bool:
 
 a.binaries = [entry for entry in a.binaries if _keep(entry)]
 a.datas = [entry for entry in a.datas if _keep(entry)]
+# Python's ctypes (used by pypdfium2 for PDF scans and for the Word .doc export) needs
+# Python's own libffi-8.dll at the top level. Tesseract ships a libffi-8.dll too; PyInstaller
+# can pick that copy for ctypes, and _keep() then drops it, which broke ctypes in 0.1.0-0.2.0.
+# Always bundle Python's copy.
+PYTHON_LIBFFI = Path(sys.base_prefix) / "DLLs" / "libffi-8.dll"
+if not PYTHON_LIBFFI.is_file():
+    raise SystemExit(f"Python's libffi-8.dll was not found at {PYTHON_LIBFFI}")
+a.binaries = [entry for entry in a.binaries if entry[0].lower() != "libffi-8.dll"]
+a.binaries.append(("libffi-8.dll", str(PYTHON_LIBFFI), "BINARY"))
 pyz = PYZ(a.pure)
 
 exe = EXE(

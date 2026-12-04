@@ -9,6 +9,8 @@ Colours have fixed jobs and are not reused for decoration:
   word being checked on the scan.
 * Status colours (``app.ui.messages``) only in status tabs, badges and status text, always
   next to the status in words.
+* ``WEAK_BG`` (yellow) only on words the reader was unsure of, and ``AI_MARK_BG`` (lavender,
+  always with a dotted ``AI_MARK_LINE`` underline) only on words automatic correction changed.
 """
 
 from __future__ import annotations
@@ -43,6 +45,8 @@ CURRENT_FILL = "#EAF1FB"
 REVIEW_AMBER = "#D9A021"    # the "needs review" count on the rail
 DESK = "#E4E0D7"            # behind the scan: warm, but neutral enough to judge the paper
 WEAK_BG = "#FBE7A8"         # words the reader was unsure of
+AI_MARK_BG = "#DDCFF4"      # words automatic correction changed (ink on it: 10:1)
+AI_MARK_LINE = "#6A4FA3"    # their dotted underline, the mark that does not rely on colour
 HIGHLIGHT = CURRENT         # the word being checked on the scan
 
 STYLESHEET = f"""
@@ -194,6 +198,12 @@ QStatusBar::item {{ border: none; }}
 QStatusBar QLabel {{ color: #4E4229; padding: 2px 10px; }}
 
 QToolTip {{ background: {INK}; color: white; border: none; padding: 4px 8px; }}
+
+QProgressBar {{
+    background: {MANILA_PALE}; border: 1px solid {MANILA_RULE}; border-radius: 4px;
+    min-height: 8px; max-height: 8px;
+}}
+QProgressBar::chunk {{ background: {KRAFT}; border-radius: 3px; }}
 
 QTextEdit#documentEditor {{
     background: {PAPER}; font-size: 11.5pt; border: 1px solid {RULE};

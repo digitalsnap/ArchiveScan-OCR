@@ -16,6 +16,7 @@ from app.services.common import iso, utcnow
 from app.services.errors import ValidationError
 
 MAX_WORKERS = 8
+MAX_AI_CORES = 4
 
 
 @dataclass
@@ -34,6 +35,9 @@ class AppSettings:
     threshold: bool = True
     detect_tables: bool = True
     copy_pictures: bool = True
+    auto_correct: bool = True   # correct unsure words after OCR, then send for approval
+    ai_model: bool = True       # language model chooses when several dictionary words fit
+    ai_cores: int = 0           # processor cores for the language model; 0 = automatic
 
     @property
     def effective_workers(self) -> int:
@@ -60,6 +64,8 @@ class AppSettings:
             raise ValidationError("threshold_range")
         if not 1 <= self.workers <= MAX_WORKERS:
             raise ValidationError("workers_range", maximum=MAX_WORKERS)
+        if not 0 <= self.ai_cores <= MAX_AI_CORES:
+            raise ValidationError("ai_cores_range", maximum=MAX_AI_CORES)
         codes = [c for c in self.languages.split("+") if c]
         if not codes or any(not c.isalpha() for c in codes):
             raise ValidationError("languages_invalid")

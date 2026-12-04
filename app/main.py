@@ -20,7 +20,7 @@ from PySide6.QtCore import QLockFile, QObject, QTimer, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 
-from app import APP_NAME, __version__, config
+from app import APP_NAME, __version__, config, sysinfo
 from app.config import BootstrapConfig
 from app.data.db import MigrationError
 from app.data.models import User
@@ -96,8 +96,10 @@ def ocr_probe(engine: OcrEngine) -> str:
     return " ".join(word.text for word in result.ocr.words)
 
 
-def run_self_test(engine_factory: Callable[[], OcrEngine] = default_engine) -> dict[str, object]:
-    """Check the bundled parts without touching the real archive."""
+def run_self_test(engine_factory: Callable[[], OcrEngine] = default_engine,
+                  ai_probe: bool = False) -> dict[str, object]:
+    """Check the bundled parts without touching the real archive. ``ok`` does not depend on
+    the optional AI correction pack; ``ai_probe`` also starts the language model once."""
     report: dict[str, object] = {"app": f"{APP_NAME} {__version__}", "ok": True}
     report["qt_platform"] = QApplication.platformName()
     report["template"] = (config.resources_dir() / "lgu_template.docx").is_file()
@@ -115,15 +117,64 @@ def run_self_test(engine_factory: Callable[[], OcrEngine] = default_engine) -> d
                 text = ocr_probe(services.processing.engine)
                 report["ocr_probe"] = text
                 report["ocr_ready"] = PROBE_TEXT.split()[0] in text.upper()
+            report["ai"] = ai_self_test(services, ai_probe)
         except Exception as exc:  # report, do not crash
             report["error"] = f"{type(exc).__name__}: {exc}"
             report["ocr_ready"] = False
-    from app.engine.exporters.doc_converter import libreoffice_available
+    report["pdf"] = pdf_probe()
+    from app.engine.exporters import doc_converter
 
-    report["libreoffice"] = libreoffice_available()
+    report["word_bridge"] = doc_converter.word_bridge_available()
+    report["word"] = doc_converter.word_available()
+    report["libreoffice"] = doc_converter.libreoffice_available()
     report["ok"] = bool(report["template"]) and bool(report["ui_images"]) \
+        and bool(report["pdf"]) and bool(report["word_bridge"]) \
         and bool(report.get("ocr_ready")) and "error" not in report
     return report
+
+
+def ai_self_test(services: Services, probe: bool) -> dict[str, object]:
+    """The optional AI correction pack: installed, usable here, word lists, and (``probe``)
+    whether the language model really starts and answers through the helper process."""
+    from app.engine.correct.base import ChooserStopped
+    from app.services.correction import ModelGate, speed_test
+
+    status = ModelGate(services.settings).status()
+    report: dict[str, object] = {"installed": status.installed, "usable": status.usable,
+                                 "reason": status.reason, "model": status.name}
+    try:
+        report["word_lists"] = len(services.correction.lexicon())
+    except Exception as exc:  # report, do not crash
+        report["word_lists_error"] = f"{type(exc).__name__}: {exc}"
+    pack = config.find_ai_pack()
+    if probe and pack is not None:
+        try:
+            result = speed_test(pack, sysinfo.model_threads(0))
+            report["probe"] = {"ok": result.answers_ok,
+                               "load_seconds": round(result.load_seconds, 1),
+                               "seconds_per_word": round(result.seconds_per_word, 2)}
+        except ChooserStopped as exc:
+            report["probe"] = {"ok": False, "error": exc.code}
+    return report
+
+
+def pdf_probe() -> bool:
+    """Make a one-page PDF and read it back the way an import does (pypdfium2 and ctypes)."""
+    try:
+        import pypdfium2 as pdfium
+
+        from app.engine.imageio import load_pages
+
+        with tempfile.TemporaryDirectory(prefix="archivescan-pdf-") as tmp:
+            path = Path(tmp) / "probe.pdf"
+            pdf = pdfium.PdfDocument.new()
+            pdf.new_page(200, 100)
+            pdf.save(str(path))
+            pdf.close()
+            return len(load_pages(path)) == 1
+    except Exception:  # missing DLL, broken bundle: the report says False
+        log.exception("PDF self-test failed")
+        return False
 
 
 class AppController(QObject):
@@ -148,7 +199,8 @@ class AppController(QObject):
             return False
         self.services = services
         settings = services.settings.load()
-        self.jobs = JobManager(services.processing, settings.effective_workers, parent=self)
+        self.jobs = JobManager(services.processing, settings.effective_workers,
+                               correction=services.correction, parent=self)
         recovered = self.jobs.resume_interrupted()
         if recovered:
             log.info("Resumed %d record(s) interrupted at the last shutdown", len(recovered))
@@ -282,8 +334,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="archivescan", description=APP_NAME)
     parser.add_argument("--self-test", action="store_true",
                         help="check the installation and exit (0 = everything works)")
+    parser.add_argument("--ai-probe", action="store_true",
+                        help="with --self-test: also start the language model once")
     parser.add_argument("--archive", help="use this archive folder instead of the saved one")
+    parser.add_argument("--word-to-doc", nargs=2, metavar=("DOCX", "DOC"),
+                        help=argparse.SUPPRESS)  # helper process for the .doc export
+    parser.add_argument("--ai-worker", nargs=3, metavar=("RUNTIME", "MODEL", "THREADS"),
+                        help=argparse.SUPPRESS)  # helper process for the language model
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if args.word_to_doc:  # no window and no log: the export that started it reports problems
+        from app.engine.exporters.doc_converter import word_helper
+
+        return word_helper(Path(args.word_to_doc[0]), Path(args.word_to_doc[1]))
+    if args.ai_worker:  # no window and no log: answers questions on its pipes only
+        from app.engine.correct.llama_corrector import serve
+
+        runtime, model, threads = args.ai_worker
+        return serve(Path(runtime), Path(model), int(threads) if threads.isdigit() else 1)
 
     log_path = setup_logging()
     log.info("%s %s starting", APP_NAME, __version__)
@@ -293,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication([sys.argv[0] if sys.argv else APP_NAME])
 
     if args.self_test:
-        report = run_self_test()
+        report = run_self_test(ai_probe=args.ai_probe)
         text = json.dumps(report, indent=2, ensure_ascii=False)
         (log_path.parent / "self-test.json").write_text(text, encoding="utf-8")
         if sys.stdout is not None:

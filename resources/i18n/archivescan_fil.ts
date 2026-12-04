@@ -144,6 +144,10 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
             <source>Settings changed</source>
             <translation type="unfinished">Binago ang mga setting</translation>
         </message>
+        <message>
+            <source>Corrected automatically</source>
+            <translation type="unfinished">Awtomatikong itinama</translation>
+        </message>
     </context>
     <context>
         <name>AuditTab</name>
@@ -218,6 +222,10 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
     <context>
         <name>DocumentEditor</name>
         <message>
+            <source>Changed automatically. The scan was read as: {reading}</source>
+            <translation type="unfinished">Awtomatikong binago. Ganito ang pagkabasa sa scan: {reading}</translation>
+        </message>
+        <message>
             <source>Picture copied from the scan. Right-click it to remove it from the Word file.</source>
             <translation type="unfinished">Larawang kinopya mula sa scan. I-right-click ito para alisin sa Word file.</translation>
         </message>
@@ -245,8 +253,8 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
             <translation type="unfinished">Lumang Word format (.doc)</translation>
         </message>
         <message>
-            <source>The .doc option needs LibreOffice, which is not installed on this computer.</source>
-            <translation type="unfinished">Kailangan ng LibreOffice para sa .doc, at wala ito sa computer na ito.</translation>
+            <source>The .doc option needs Microsoft Word or LibreOffice, and neither is installed on this computer.</source>
+            <translation type="unfinished">Kailangan ng Microsoft Word o LibreOffice para sa .doc, at wala ang alinman sa computer na ito.</translation>
         </message>
         <message>
             <source>This record is approved: the file is final and has no highlights.</source>
@@ -521,6 +529,10 @@ Dito itatago ang mga rekord:
             <translation type="unfinished">{n} rekord ang kailangang suriin</translation>
         </message>
         <message>
+            <source>Correcting {n} record(s) automatically…</source>
+            <translation type="unfinished">Awtomatikong itinatama ang {n} rekord…</translation>
+        </message>
+        <message>
             <source>Password changed.</source>
             <translation type="unfinished">Napalitan na ang password.</translation>
         </message>
@@ -654,8 +666,8 @@ Archive: {archive}</translation>
             <translation type="unfinished">Sumulat ng maikling tala para malaman ng encoder ang aayusin.</translation>
         </message>
         <message>
-            <source>Saving as .doc needs LibreOffice, which is not installed on this computer. Use .docx instead.</source>
-            <translation type="unfinished">Kailangan ng LibreOffice para mag-save bilang .doc, at wala ito sa computer na ito. Gamitin na lang ang .docx.</translation>
+            <source>Saving as .doc needs Microsoft Word or LibreOffice, and neither is installed on this computer. Use .docx instead.</source>
+            <translation type="unfinished">Kailangan ng Microsoft Word o LibreOffice para mag-save bilang .doc, at wala ang alinman sa computer na ito. Gamitin na lang ang .docx.</translation>
         </message>
         <message>
             <source>The confidence threshold must be between 0 and 100.</source>
@@ -688,6 +700,42 @@ Archive: {archive}</translation>
         <message>
             <source>The archive folder could not be opened: {path}. Check that the drive is connected, or choose another folder.</source>
             <translation type="unfinished">Hindi mabuksan ang archive folder: {path}. Tiyaking nakakabit ang drive, o pumili ng ibang folder.</translation>
+        </message>
+        <message>
+            <source>Processor cores for the language model must be between 0 (automatic) and {maximum}.</source>
+            <translation type="unfinished">Ang bilang ng processor core para sa language model ay dapat mula 0 (awtomatiko) hanggang {maximum}.</translation>
+        </message>
+        <message>
+            <source>The language model is switched off in Settings.</source>
+            <translation type="unfinished">Naka-off ang language model sa Mga setting.</translation>
+        </message>
+        <message>
+            <source>Energy saver is on, so the language model is not used.</source>
+            <translation type="unfinished">Naka-on ang Energy saver, kaya hindi ginagamit ang language model.</translation>
+        </message>
+        <message>
+            <source>The AI correction pack is not installed on this computer.</source>
+            <translation type="unfinished">Hindi naka-install sa computer na ito ang AI correction pack.</translation>
+        </message>
+        <message>
+            <source>This computer has less than 6 GB of memory, so the language model is not used.</source>
+            <translation type="unfinished">Wala pang 6 GB ang memory ng computer na ito, kaya hindi ginagamit ang language model.</translation>
+        </message>
+        <message>
+            <source>Less than 1.5 GB of memory is free, so the language model is not started. Close other programs to free memory.</source>
+            <translation type="unfinished">Wala pang 1.5 GB na bakanteng memory, kaya hindi pinapatakbo ang language model. Isara ang ibang programa para lumuwag ang memory.</translation>
+        </message>
+        <message>
+            <source>The language model was too slow on this computer, so it is off until ArchiveScan OCR is restarted.</source>
+            <translation type="unfinished">Masyadong mabagal ang language model sa computer na ito, kaya naka-off ito hanggang muling buksan ang ArchiveScan OCR.</translation>
+        </message>
+        <message>
+            <source>The language model could not be started on this computer. Ask your Administrator to reinstall ArchiveScan OCR with the AI correction pack.</source>
+            <translation type="unfinished">Hindi mapatakbo ang language model sa computer na ito. Hilingin sa Administrator na i-install muli ang ArchiveScan OCR kasama ang AI correction pack.</translation>
+        </message>
+        <message>
+            <source>The language model stopped working several times, so it is off until ArchiveScan OCR is restarted.</source>
+            <translation type="unfinished">Ilang beses nang huminto ang language model, kaya naka-off ito hanggang muling buksan ang ArchiveScan OCR.</translation>
         </message>
         <message>
             <source>Something went wrong. Try again. If it happens again, send the log file to your Administrator (Help &gt; Open log folder).</source>
@@ -964,6 +1012,14 @@ Archive: {archive}</translation>
             <source>waiting</source>
             <translation type="unfinished">naghihintay</translation>
         </message>
+        <message>
+            <source>correcting automatically</source>
+            <translation type="unfinished">awtomatikong itinatama</translation>
+        </message>
+        <message>
+            <source>waiting for automatic correction</source>
+            <translation type="unfinished">naghihintay ng awtomatikong pagtatama</translation>
+        </message>
     </context>
     <context>
         <name>ResetPasswordDialog</name>
@@ -1013,6 +1069,18 @@ Archive: {archive}</translation>
         <message>
             <source>Mark as checked (F4)</source>
             <translation type="unfinished">Markahang nasuri (F4)</translation>
+        </message>
+        <message>
+            <source>Words automatic correction changed are shaded purple with a dotted line. Point at one to see what the scan was read as. Change any word that is still wrong before you approve.</source>
+            <translation type="unfinished">Kulay-lila na may tuldok-tuldok na guhit ang mga salitang binago ng awtomatikong pagtatama. Ituro ang isa para makita kung paano ito nabasa sa scan. Palitan ang anumang salitang mali pa bago mag-apruba.</translation>
+        </message>
+        <message>
+            <source>Previous change</source>
+            <translation type="unfinished">Naunang pagbabago</translation>
+        </message>
+        <message>
+            <source>Next change (F6)</source>
+            <translation type="unfinished">Susunod na pagbabago (F6)</translation>
         </message>
         <message>
             <source>Record details</source>
@@ -1079,12 +1147,28 @@ Archive: {archive}</translation>
             <translation type="unfinished">Wala nang salitang susuriin</translation>
         </message>
         <message>
+            <source>{n} word(s) changed automatically</source>
+            <translation type="unfinished">{n} salitang awtomatikong binago</translation>
+        </message>
+        <message>
             <source>Returned by the reviewer: {note}</source>
             <translation type="unfinished">Ibinalik ng tagasuri: {note}</translation>
         </message>
         <message>
             <source>This record is approved, so the text is locked. A Reviewer can reopen it to make changes.</source>
             <translation type="unfinished">Aprubado na ang rekord kaya naka-lock ang teksto. Maaari itong buksang muli ng Tagasuri para baguhin.</translation>
+        </message>
+        <message>
+            <source>Automatic correction will check this record soon. If you save changes first, it is left as you saved it.</source>
+            <translation type="unfinished">Susuriin ng awtomatikong pagtatama ang rekord na ito sa lalong madaling panahon. Kung mauna kang mag-save ng pagbabago, iiwan ito ayon sa iyong pagkaka-save.</translation>
+        </message>
+        <message>
+            <source>Checked by automatic correction and sent for approval on {when}. Look over the shaded changes and any words still marked, fix what is wrong, then approve.</source>
+            <translation type="unfinished">Sinuri ng awtomatikong pagtatama at ipinasa para aprubahan noong {when}. Tingnan ang mga may kulay na pagbabago at ang mga salitang may marka pa, itama ang mali, saka aprubahan.</translation>
+        </message>
+        <message>
+            <source>Automatic correction could not finish, so this record was sent for approval as it was read on {when}. Check the marked words, then approve.</source>
+            <translation type="unfinished">Hindi natapos ang awtomatikong pagtatama, kaya ipinasa ang rekord na ito para aprubahan ayon sa pagkabasa noong {when}. Suriin ang mga salitang may marka, saka aprubahan.</translation>
         </message>
         <message>
             <source>Submitted for review on {when}.</source>
@@ -1101,6 +1185,10 @@ Archive: {archive}</translation>
         <message>
             <source>No words left to check.</source>
             <translation type="unfinished">Wala nang salitang susuriin.</translation>
+        </message>
+        <message>
+            <source>No automatic changes in this text.</source>
+            <translation type="unfinished">Walang awtomatikong pagbabago sa tekstong ito.</translation>
         </message>
         <message>
             <source>Saved.</source>
@@ -1147,8 +1235,12 @@ Archive: {archive}</translation>
             <translation type="unfinished">I-export</translation>
         </message>
         <message>
-            <source>The .docx file was saved, but LibreOffice could not convert it to .doc. Try again, or use the .docx file.</source>
-            <translation type="unfinished">Na-save ang .docx, pero hindi ito na-convert ng LibreOffice sa .doc. Subukang muli, o gamitin ang .docx.</translation>
+            <source>Making the old Word (.doc) file. This can take a minute.</source>
+            <translation type="unfinished">Ginagawa ang lumang Word (.doc) file. Maaaring abutin ito ng isang minuto.</translation>
+        </message>
+        <message>
+            <source>The .docx file was saved, but it could not be converted to .doc. Try again, or use the .docx file.</source>
+            <translation type="unfinished">Na-save ang .docx, pero hindi ito na-convert sa .doc. Subukang muli, o gamitin ang .docx.</translation>
         </message>
         <message>
             <source>Export finished</source>
@@ -1306,6 +1398,34 @@ Archive: {archive}</translation>
             <translation type="unfinished">Kopyahin ang mga logo, selyo at larawan sa Word file</translation>
         </message>
         <message>
+            <source>Automatic correction (all computers using this archive)</source>
+            <translation type="unfinished">Awtomatikong pagtatama (lahat ng computer na gumagamit ng archive na ito)</translation>
+        </message>
+        <message>
+            <source>Correct unsure words automatically after reading, then send records for approval</source>
+            <translation type="unfinished">Awtomatikong itama ang mga di-tiyak na salita pagkatapos basahin, saka ipasa ang rekord para aprubahan</translation>
+        </message>
+        <message>
+            <source>Use the language model when more than one word fits</source>
+            <translation type="unfinished">Gamitin ang language model kapag higit sa isang salita ang puwede</translation>
+        </message>
+        <message>
+            <source>Automatic</source>
+            <translation type="unfinished">Awtomatiko</translation>
+        </message>
+        <message>
+            <source>Automatic uses all processor cores but one, at most 4. Fewer cores leave the computer quicker for other work, but correction takes longer.</source>
+            <translation type="unfinished">Ang Awtomatiko ay gumagamit ng lahat ng processor core maliban sa isa, hanggang 4. Kapag mas kaunti, mas mabilis ang computer sa ibang gawain pero mas matagal ang pagtatama.</translation>
+        </message>
+        <message>
+            <source>Processor cores for the language model</source>
+            <translation type="unfinished">Processor core para sa language model</translation>
+        </message>
+        <message>
+            <source>The language model needs the AI correction pack and is not used on computers with less than 6 GB of memory. Switching automatic correction off applies to records read after that. The approver sees every automatic change before approving.</source>
+            <translation type="unfinished">Kailangan ng language model ang AI correction pack at hindi ito ginagamit sa mga computer na wala pang 6 GB ang memory. Kapag ini-off ang awtomatikong pagtatama, sa mga rekord na babasahin pagkatapos lamang ito epektibo. Nakikita ng mag-aapruba ang bawat awtomatikong pagbabago bago mag-apruba.</translation>
+        </message>
+        <message>
             <source>This computer</source>
             <translation type="unfinished">Ang computer na ito</translation>
         </message>
@@ -1400,6 +1520,14 @@ Archive: {archive}</translation>
             <translation type="unfinished">Mga wika</translation>
         </message>
         <message>
+            <source>Automatic correction</source>
+            <translation type="unfinished">Awtomatikong pagtatama</translation>
+        </message>
+        <message>
+            <source>Memory</source>
+            <translation type="unfinished">Memory</translation>
+        </message>
+        <message>
             <source>.doc export</source>
             <translation type="unfinished">Pag-export sa .doc</translation>
         </message>
@@ -1420,6 +1548,10 @@ Archive: {archive}</translation>
             <translation type="unfinished">Suriin ang database</translation>
         </message>
         <message>
+            <source>Test language model speed</source>
+            <translation type="unfinished">Subukan ang bilis ng language model</translation>
+        </message>
+        <message>
             <source>Refresh</source>
             <translation type="unfinished">I-refresh</translation>
         </message>
@@ -1432,8 +1564,60 @@ Archive: {archive}</translation>
             <translation type="unfinished">Hindi gumagana: {problem}</translation>
         </message>
         <message>
-            <source>LibreOffice is not installed, so .doc export is switched off.</source>
-            <translation type="unfinished">Walang LibreOffice, kaya naka-off ang pag-export sa .doc.</translation>
+            <source>{total} GB in total, {free} GB free now</source>
+            <translation type="unfinished">{total} GB lahat, {free} GB ang bakante ngayon</translation>
+        </message>
+        <message>
+            <source>Switched off in Settings. Records are sent for review as they were read.</source>
+            <translation type="unfinished">Naka-off sa Mga setting. Ipinapasa ang mga rekord para suriin ayon sa pagkabasa.</translation>
+        </message>
+        <message>
+            <source>On, using the word lists only. {reason}</source>
+            <translation type="unfinished">Naka-on, gamit lamang ang mga listahan ng salita. {reason}</translation>
+        </message>
+        <message>
+            <source>On. Language model {name}, using {n} processor core(s).</source>
+            <translation type="unfinished">Naka-on. Language model {name}, gamit ang {n} processor core.</translation>
+        </message>
+        <message>
+            <source>About {seconds} seconds per word.</source>
+            <translation type="unfinished">Mga {seconds} segundo bawat salita.</translation>
+        </message>
+        <message>
+            <source>Records are being corrected right now. Try again when the Work queue has finished.</source>
+            <translation type="unfinished">May mga rekord na itinatama ngayon. Subukang muli kapag tapos na ang Pila ng trabaho.</translation>
+        </message>
+        <message>
+            <source>Starting the language model and asking it a few questions. On older computers this takes a minute…</source>
+            <translation type="unfinished">Pinapatakbo ang language model at tinatanong ito ng ilang tanong. Sa mas lumang computer, mga isang minuto ito…</translation>
+        </message>
+        <message>
+            <source>The language model took longer than 30 seconds to answer, which is too slow for this computer.</source>
+            <translation type="unfinished">Mahigit 30 segundo bago sumagot ang language model, kaya masyado itong mabagal para sa computer na ito.</translation>
+        </message>
+        <message>
+            <source>Started in {load} seconds, then about {seconds} seconds per word, using {n} processor core(s).</source>
+            <translation type="unfinished">Tumakbo sa loob ng {load} segundo, saka mga {seconds} segundo bawat salita, gamit ang {n} processor core.</translation>
+        </message>
+        <message>
+            <source>That is too slow: on this computer the language model switches itself off and leaves those words for the approver.</source>
+            <translation type="unfinished">Masyadong mabagal iyan: sa computer na ito, kusang mag-o-off ang language model at iiwan ang mga salitang iyon sa mag-aapruba.</translation>
+        </message>
+        <message>
+            <source>Microsoft Word: {path}</source>
+            <translation type="unfinished">Microsoft Word: {path}</translation>
+        </message>
+        <message>
+            <source>LibreOffice, if Word fails: {path}</source>
+            <translation type="unfinished">LibreOffice, kung pumalya ang Word: {path}</translation>
+        </message>
+        <message>
+            <source>LibreOffice: {path}</source>
+            <translation type="unfinished">LibreOffice: {path}</translation>
+        </message>
+        <message>
+            <source>Neither Microsoft Word nor LibreOffice is installed, so .doc export is switched off.</source>
+            <translation type="unfinished">Walang Microsoft Word o LibreOffice, kaya naka-off ang pag-export sa .doc.</translation>
         </message>
         <message>
             <source>check passed</source>

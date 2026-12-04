@@ -1,4 +1,4 @@
-# Known limitations (v0.2.0)
+# Known limitations (v0.4.0)
 
 ## Reading text
 
@@ -45,6 +45,36 @@
 - **PDF resolution is assumed.** PDF pages are rendered at 300 DPI, so a low-resolution
   scan saved inside a PDF does not trigger the "below 250 DPI" warning.
 
+## Automatic correction
+
+- **The approver is responsible for the text.** Automatic correction only changes words the
+  reader was unsure of, one word at a time, to a word in its word lists that looks almost
+  the same (for numbers, only look-alike digits such as O→0 or l→1). It never adds or
+  removes words, never changes layout and never looks at the scan. It can still pick the
+  wrong word, so every change is shaded for the approver.
+- **Most unsure words are left for a person.** On real scans most highlighted words are
+  already right, or are punctuation, names, or text too damaged to guess. On synthetic
+  misreadings the word lists fixed about 6 in 10 (130 of 215) and broke none. On the real
+  reader's output for the test scans, 1 of 34 wrong words was fixed and none of the 46
+  unsure-but-right words was changed. Names of people and places that are not in the word
+  lists are only fixed when the same name appears correctly elsewhere in the record or in
+  approved records.
+- **The language model often keeps what was read.** When several words fit, the small
+  model (Qwen2.5 1.5B, 4-bit) frequently answers with the OCR reading. That is safe (the
+  word stays highlighted) but means fewer fixes. Larger models were too slow for the
+  target PCs.
+- **Speed depends on the processor.** Measured per question: about 0.6 s on processors
+  with AVX2, about 1.4 s with AVX only, and about 5 s on processors without AVX. Starting
+  the model reads about 1 GB from disk, so the first record after a while takes longer.
+  The model uses about 1.1–1.4 GB of memory while it runs and is closed after 5 idle
+  minutes. It is switched off for the session if it averages over 8 s per question, and it
+  is never used on PCs with under 6 GB of memory, in energy-saver mode, or when less than
+  1.5 GB is free.
+- **Settings apply to new records.** Switching automatic correction off applies to records
+  read after that; records already waiting in line are still corrected. A record someone
+  saves before its turn is skipped and stays as that person saved it.
+- **Records read before 0.4.0** are not corrected automatically.
+
 ## Program
 
 - **No sync, web portal or online accounts (SaaS).** Out of scope for this version. The
@@ -59,8 +89,12 @@
   them are marked *unfinished* until a native speaker reviews them in Qt Linguist. Qt's own
   standard buttons (for example Yes/No/Cancel) stay in English. Cebuano, Hiligaynon and other
   languages are not offered for the screens (Cebuano is supported for reading text).
-- **The `.doc` format needs LibreOffice** installed on the PC; otherwise the option is
-  greyed out with an explanation. `.docx` always works.
+- **The `.doc` format needs Microsoft Word or LibreOffice** installed on the PC; otherwise
+  the option is greyed out with an explanation. `.docx` always works. Making a `.doc` with
+  Word takes about 10 seconds because Word starts hidden each time. If Word is stuck on a
+  hidden message (for example an unactivated copy of Office), the export gives up after
+  3 minutes and that hidden Word stays open until the PC restarts or it is ended in Task
+  Manager.
 - **Importing copies files on the main window.** Large batches (hundreds of pages) show a
   busy cursor for a few seconds while the originals are copied and fingerprinted; reading
   itself always runs in the background.

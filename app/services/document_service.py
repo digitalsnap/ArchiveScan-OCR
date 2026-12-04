@@ -31,7 +31,7 @@ from app.engine.document import EditableDocument
 from app.fsutil import atomic_path, safe_name, sha256_file
 from app.services.audit import AuditAction, write_audit
 from app.services.auth_service import Permission, require
-from app.services.common import Clock, iso, new_uuid, utcnow, write_outbox
+from app.services.common import Clock, iso, new_uuid, queue_stamp, utcnow, write_outbox
 from app.services.errors import (
     ConflictError,
     InvalidStateError,
@@ -201,10 +201,11 @@ class DocumentService:
         with self.db.transaction() as conn:
             cur = conn.execute(
                 "INSERT INTO records (uuid, ref_no, title, doc_type, office, doc_date, tags,"
-                " language, status, record_dir, created_by, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'imported', ?, ?, ?, ?)",
+                " language, status, record_dir, created_by, created_at, updated_at, queued_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'imported', ?, ?, ?, ?, ?)",
                 (rec_uuid, meta.ref_no, meta.title, meta.doc_type, meta.office, meta.doc_date,
-                 join_tags(meta.tags), meta.language, record_dir, actor.id, stamp, stamp))
+                 join_tags(meta.tags), meta.language, record_dir, actor.id, stamp, stamp,
+                 queue_stamp(now)))
             record_id = int(cur.lastrowid)
             page_no = 0
             low = 0
@@ -378,6 +379,12 @@ class DocumentService:
                      "delete" if updated.deleted_at else "update", updated.to_payload(), stamp)
         return updated
 
+    @staticmethod
+    def _take_over_from_ai(conn: sqlite3.Connection, record_id: int) -> None:
+        """A person acted on the record first: automatic correction leaves it alone."""
+        conn.execute("UPDATE records SET ai_state = 'skipped', ai_note = 'person'"
+                     " WHERE id = ? AND ai_state = 'queued'", (record_id,))
+
     def update_metadata(self, actor: User, record_id: int, meta: RecordMetadata) -> Record:
         """Change descriptive fields. Approved/archived records need a reviewer."""
         require(actor, Permission.EDIT)
@@ -419,6 +426,7 @@ class DocumentService:
                                    (record_id,)).fetchone()[0] or 0
             if current != base_version_no:
                 raise ConflictError(current=current)
+            self._take_over_from_ai(conn, record_id)
             vid = new_uuid()
             text = document.plain_text()
             conn.execute(
@@ -437,6 +445,7 @@ class DocumentService:
         require(actor, Permission.SUBMIT)
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
+            self._take_over_from_ai(conn, record_id)
             return self._bump(conn, record, EDITABLE_STATUSES,
                               {"status": str(RecordStatus.NEEDS_REVIEW),
                                "submitted_at": iso(self.clock()), "submitted_by": actor.id},
@@ -447,6 +456,7 @@ class DocumentService:
         require(actor, Permission.APPROVE)
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
+            self._take_over_from_ai(conn, record_id)
             return self._bump(conn, record, [RecordStatus.NEEDS_REVIEW],
                               {"status": str(RecordStatus.APPROVED), "status_note": None,
                                "approved_at": iso(self.clock()), "approved_by": actor.id},
@@ -459,6 +469,7 @@ class DocumentService:
             raise ValidationError("note_required")
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
+            self._take_over_from_ai(conn, record_id)
             return self._bump(conn, record, [RecordStatus.NEEDS_REVIEW],
                               {"status": str(RecordStatus.RETURNED), "status_note": note.strip(),
                                "submitted_at": None, "submitted_by": None},
@@ -484,7 +495,8 @@ class DocumentService:
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
             return self._bump(conn, record, [RecordStatus.FAILED],
-                              {"status": str(RecordStatus.IMPORTED), "error": None},
+                              {"status": str(RecordStatus.IMPORTED), "error": None,
+                               "queued_at": queue_stamp(self.clock())},  # back of the line
                               actor, AuditAction.RETRY)
 
     def delete_record(self, actor: User, record_id: int) -> Record:
@@ -492,6 +504,7 @@ class DocumentService:
         require(actor, Permission.DELETE)
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
+            self._take_over_from_ai(conn, record_id)
             allowed = [s for s in RecordStatus if s != RecordStatus.PROCESSING]
             return self._bump(conn, record, allowed, {"deleted_at": iso(self.clock())},
                               actor, AuditAction.DELETE)

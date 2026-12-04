@@ -23,6 +23,14 @@ def iso(moment: dt.datetime) -> str:
     return moment.astimezone(dt.UTC).isoformat(timespec="seconds")
 
 
+def queue_stamp(moment: dt.datetime) -> str:
+    """UTC ISO-8601 with microseconds: the first-in-first-out key of the queues.
+
+    Sorts correctly against older seconds-only values ("...:00+00:00" < "...:00.5+00:00").
+    """
+    return moment.astimezone(dt.UTC).isoformat(timespec="microseconds")
+
+
 def parse_iso(value: str) -> dt.datetime:
     """Inverse of :func:`iso`."""
     return dt.datetime.fromisoformat(value)

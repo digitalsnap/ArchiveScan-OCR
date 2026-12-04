@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -63,6 +64,22 @@ def test_docx_has_structure_properties_and_highlights(tmp_path, document, meta) 
     assert "Document date: 2024-03-01" in props.comments
     assert _highlighted(out) == ["Juan"]
     assert not list(tmp_path.glob(f"{TMP_MARKER}*"))
+
+
+def test_automatic_changes_are_shaded_until_approved(tmp_path, meta) -> None:
+    doc = EditableDocument([Block("paragraph", [Run("Bayan", "0:0"), Run(" "),
+                                                Run("ng", "0:1", ai_from="nq"), Run(" "),
+                                                Run("Esperansa", "0:2", True)])])
+    out = export_docx(doc, tmp_path / "ai.docx", meta, template=TEMPLATE)
+    runs = Document(str(out)).paragraphs[0].runs
+    shaded = [r.text for r in runs if r._r.rPr is not None and "w:shd" in r._r.rPr.xml]
+    assert shaded == ["ng"]
+    changed = next(r for r in runs if r.text == "ng")._r.rPr.xml
+    assert 'w:val="dotted"' in changed and "6A4FA3" in changed and "DDCFF4" in changed
+    assert _highlighted(out) == ["Esperansa"]
+    final = export_docx(doc, tmp_path / "final.docx", meta, highlight_weak=False,
+                        template=TEMPLATE)
+    assert "w:shd" not in Document(str(final)).paragraphs[0]._p.xml
 
 
 def test_kept_line_breaks_become_word_line_breaks(tmp_path, meta) -> None:
@@ -166,16 +183,97 @@ def test_txt_export_uses_crlf_and_page_markers(tmp_path, document) -> None:
     assert "--- Page 2 ---" in text and "Parañaque" in text
 
 
-def test_doc_conversion_reports_missing_libreoffice(tmp_path, monkeypatch, document, meta):
+OLE2_HEADER = bytes.fromhex("D0CF11E0A1B11AE1")  # every Word 97-2003 .doc starts with it
+
+
+def test_doc_conversion_reports_missing_word_and_libreoffice(tmp_path, monkeypatch, document,
+                                                             meta) -> None:
     monkeypatch.setattr(doc_converter, "find_libreoffice", lambda: None)
-    assert not doc_converter.libreoffice_available()
+    monkeypatch.setattr(doc_converter, "find_word", lambda: None)
+    assert not doc_converter.available()
     docx = export_docx(document, tmp_path / "x.docx", meta, template=TEMPLATE)
     with pytest.raises(doc_converter.DocConversionError):
         doc_converter.convert_docx_to_doc(docx, tmp_path / "x.doc")
 
 
+@pytest.mark.parametrize(("word", "word_fails", "libreoffice", "expected"), [
+    (True, False, True, ["word"]),
+    (True, True, True, ["word", "libreoffice"]),
+    (False, False, True, ["libreoffice"]),
+    (True, True, False, ["word", "error"]),
+])
+def test_doc_conversion_uses_word_first(tmp_path, monkeypatch, word, word_fails, libreoffice,
+                                        expected) -> None:
+    used: list[str] = []
+
+    def fake_word(_docx: Path, out: Path) -> Path:
+        used.append("word")
+        if word_fails:
+            raise doc_converter.DocConversionError("Microsoft Word did not finish in time")
+        return out
+
+    def fake_libreoffice(_docx: Path, out: Path, _soffice: Path) -> Path:
+        used.append("libreoffice")
+        return out
+
+    monkeypatch.setattr(doc_converter, "find_word",
+                        lambda: tmp_path / "WINWORD.EXE" if word else None)
+    monkeypatch.setattr(doc_converter, "word_bridge_available", lambda: True)
+    monkeypatch.setattr(doc_converter, "find_libreoffice",
+                        lambda: tmp_path / "soffice.exe" if libreoffice else None)
+    monkeypatch.setattr(doc_converter, "convert_with_word", fake_word)
+    monkeypatch.setattr(doc_converter, "convert_with_libreoffice", fake_libreoffice)
+    assert doc_converter.available()
+    try:
+        doc_converter.convert_docx_to_doc(tmp_path / "x.docx", tmp_path / "x.doc")
+    except doc_converter.DocConversionError:
+        used.append("error")
+    assert used == expected
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ('"C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE" /Automation',
+     "C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE"),
+    ("C:\\Program Files\\Microsoft Office\\Root\\Office16\\WINWORD.EXE /Automation",
+     "C:\\Program Files\\Microsoft Office\\Root\\Office16\\WINWORD.EXE"),
+    ("C:\\PROGRA~1\\MICROS~1\\Office14\\WINWORD.EXE /automation",
+     "C:\\PROGRA~1\\MICROS~1\\Office14\\WINWORD.EXE"),
+    ("", None),
+])
+def test_word_path_from_registry_command(command, expected) -> None:
+    exe = doc_converter._command_exe(command)
+    assert (str(exe) if exe else None) == expected
+
+
+@pytest.mark.parametrize(("script", "timeout", "problem"), [
+    ("import sys; sys.exit(11)", 60, "could not open the .docx"),
+    ("import sys; sys.exit(0)", 60, "did not save the .doc"),  # no file made
+    ("import time; time.sleep(30)", 1, "did not finish in time"),
+])
+def test_word_helper_problems_become_conversion_errors(tmp_path, monkeypatch, script, timeout,
+                                                       problem) -> None:
+    monkeypatch.setattr(doc_converter, "_helper_command",
+                        lambda _src, _out: ([sys.executable, "-c", script], None))
+    docx = tmp_path / "x.docx"
+    docx.write_bytes(b"PK")
+    with pytest.raises(doc_converter.DocConversionError, match=problem):
+        doc_converter.convert_with_word(docx, tmp_path / "x.doc", timeout=timeout)
+    assert not (tmp_path / "x.doc").exists()
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not doc_converter.word_available(), reason="Microsoft Word not installed")
+def test_doc_conversion_with_word(tmp_path, document, meta) -> None:
+    docx = export_docx(document, tmp_path / "x.docx", meta, template=TEMPLATE)
+    out = doc_converter.convert_with_word(docx, tmp_path / "x.doc")
+    data = out.read_bytes()
+    assert data[:8] == OLE2_HEADER
+    assert b"CERTIFICATION" in data or "CERTIFICATION".encode("utf-16-le") in data
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["x.doc", "x.docx"]  # no lock files
+
+
 @pytest.mark.skipif(not doc_converter.libreoffice_available(), reason="LibreOffice not installed")
 def test_doc_conversion_with_libreoffice(tmp_path, document, meta) -> None:
     docx = export_docx(document, tmp_path / "x.docx", meta, template=TEMPLATE)
-    out = doc_converter.convert_docx_to_doc(docx, tmp_path / "x.doc")
-    assert out.read_bytes()[:8] == bytes.fromhex("D0CF11E0A1B11AE1")  # OLE2 header
+    out = doc_converter.convert_with_libreoffice(docx, tmp_path / "x.doc")
+    assert out.read_bytes()[:8] == OLE2_HEADER

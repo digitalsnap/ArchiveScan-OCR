@@ -10,18 +10,20 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
 from app.services.errors import ServiceError
-from app.services.settings_service import MAX_WORKERS, AppSettings
+from app.services.settings_service import MAX_AI_CORES, MAX_WORKERS, AppSettings
 from app.ui.common import UiContext, hint, page_title
 from app.ui.dialogs import make_primary
 from app.ui.messages import show_error
@@ -38,8 +40,11 @@ class SettingsView(QWidget):
     def __init__(self, ctx: UiContext, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.ctx = ctx
-        layout = QVBoxLayout(self)
-        layout.addWidget(page_title(self.tr("Settings")))
+        outer = QVBoxLayout(self)
+        outer.addWidget(page_title(self.tr("Settings")))
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 8, 0)
 
         reading = QGroupBox(self.tr("Reading text (all computers using this archive)"))
         form = QFormLayout(reading)
@@ -78,6 +83,29 @@ class SettingsView(QWidget):
             cleanup_layout.addWidget(box)
         layout.addWidget(cleanup)
 
+        correction = QGroupBox(self.tr("Automatic correction (all computers using this archive)"))
+        correction_form = QFormLayout(correction)
+        self.auto_correct = QCheckBox(self.tr(
+            "Correct unsure words automatically after reading, then send records for approval"))
+        self.ai_model = QCheckBox(self.tr("Use the language model when more than one word fits"))
+        self.ai_cores = QSpinBox()
+        self.ai_cores.setRange(0, MAX_AI_CORES)
+        self.ai_cores.setSpecialValueText(self.tr("Automatic"))
+        self.ai_cores.setToolTip(self.tr(
+            "Automatic uses all processor cores but one, at most 4. Fewer cores leave the "
+            "computer quicker for other work, but correction takes longer."))
+        self.auto_correct.toggled.connect(self._update_correction)
+        self.ai_model.toggled.connect(self._update_correction)
+        correction_form.addRow("", self.auto_correct)
+        correction_form.addRow("", self.ai_model)
+        correction_form.addRow(self.tr("Processor cores for the language model"), self.ai_cores)
+        correction_form.addRow("", hint(self.tr(
+            "The language model needs the AI correction pack and is not used on computers "
+            "with less than 6 GB of memory. Switching automatic correction off applies to "
+            "records read after that. The approver sees every automatic change before "
+            "approving.")))
+        layout.addWidget(correction)
+
         machine = QGroupBox(self.tr("This computer"))
         machine_form = QFormLayout(machine)
         folder_row = QHBoxLayout()
@@ -95,6 +123,12 @@ class SettingsView(QWidget):
             "Changes to the archive folder or display language take effect after ArchiveScan "
             "OCR is restarted.")))
         layout.addWidget(machine)
+        layout.addStretch(1)
+        scroll = QScrollArea()  # small office screens (1366 x 768) cannot show it all
+        scroll.setWidget(body)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        outer.addWidget(scroll, 1)
 
         bar = QHBoxLayout()
         bar.addStretch(1)
@@ -104,9 +138,13 @@ class SettingsView(QWidget):
         save.clicked.connect(self.save)
         bar.addWidget(revert)
         bar.addWidget(save)
-        layout.addLayout(bar)
-        layout.addStretch(1)
+        outer.addLayout(bar)
         self.load()
+
+    def _update_correction(self) -> None:
+        on = self.auto_correct.isChecked()
+        self.ai_model.setEnabled(on)
+        self.ai_cores.setEnabled(on and self.ai_model.isChecked())
 
     def load(self) -> None:
         """Show the stored values."""
@@ -118,6 +156,10 @@ class SettingsView(QWidget):
         self.workers.setEnabled(not settings.energy_saver)
         for key, box in self.toggles.items():
             box.setChecked(bool(getattr(settings, key)))
+        self.auto_correct.setChecked(settings.auto_correct)
+        self.ai_model.setChecked(settings.ai_model)
+        self.ai_cores.setValue(settings.ai_cores)
+        self._update_correction()
         self.archive_root.setText(self.ctx.config.archive_root)
         self.ui_language.setCurrentIndex(max(0, self.ui_language.findData(
             self.ctx.config.ui_language)))
@@ -128,6 +170,8 @@ class SettingsView(QWidget):
                            confidence_threshold=self.threshold.value(),
                            workers=self.workers.value(),
                            energy_saver=self.energy_saver.isChecked(),
+                           auto_correct=self.auto_correct.isChecked(),
+                           ai_model=self.ai_model.isChecked(), ai_cores=self.ai_cores.value(),
                            **{k: b.isChecked() for k, b in self.toggles.items()})
 
     def _browse(self) -> None:
@@ -144,6 +188,7 @@ class SettingsView(QWidget):
             show_error(self, exc)
             return False
         self.ctx.jobs.set_workers(saved.effective_workers)
+        self.ctx.jobs.wake_correction()
         restart = False
         config = self.ctx.config
         root = self.archive_root.text().strip()

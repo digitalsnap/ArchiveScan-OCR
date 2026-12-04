@@ -1,7 +1,8 @@
 """Paths and bootstrap settings.
 
 Resolves where things live in development (running from the repo) and in the PyInstaller
-bundle, finds the Tesseract and LibreOffice executables, and keeps the small per-machine
+bundle, finds the Tesseract and LibreOffice executables and the optional language-model
+pack, and keeps the small per-machine
 ``config.json`` that says where the archive is. Every other setting lives in the archive's
 SQLite database (see :mod:`app.services.settings_service`).
 """
@@ -21,6 +22,8 @@ APP_DIR_NAME = "ArchiveScan"
 CONFIG_FILE = "config.json"
 DB_FILE = "archivescan.db"
 IS_WINDOWS = sys.platform == "win32"
+AI_MODEL_FILE = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+AI_RUNTIME_FILES = ("llama.dll", "ggml.dll", "ggml-base.dll")
 
 
 def is_frozen() -> bool:
@@ -112,6 +115,31 @@ def find_tessdata(tesseract: Path | None) -> Path | None:
         return None
     sibling = tesseract.parent / "tessdata"
     return sibling if sibling.is_dir() else None
+
+
+@dataclass(frozen=True)
+class AiPack:
+    """The optional language-model pack: llama.cpp runtime DLLs and the model file."""
+
+    runtime: Path
+    model: Path
+
+
+def find_ai_pack() -> AiPack | None:
+    """The installed ``ai`` folder (installer component), or ``vendor/ai`` in development."""
+    for base in (bundle_root() / "ai", bundle_root() / "vendor" / "ai"):
+        runtime, model = base / "runtime", base / "model" / AI_MODEL_FILE
+        if model.is_file() and all((runtime / name).is_file() for name in AI_RUNTIME_FILES):
+            return AiPack(runtime, model)
+    return None
+
+
+def self_command(*args: str) -> tuple[list[str], Path | None]:
+    """Command (and working folder) that starts a helper process of this program:
+    ``ArchiveScanOCR.exe <args>`` when installed, ``python -m app.main <args>`` from source."""
+    if is_frozen():
+        return [sys.executable, *args], None
+    return [sys.executable, "-m", "app.main", *args], bundle_root()
 
 
 def find_soffice() -> Path | None:
