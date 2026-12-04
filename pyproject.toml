@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "archivescan-ocr"
-version = "0.1.0"
+dynamic = ["version"]  # from app.__version__
 description = "Offline OCR for LGU records offices: scan to reviewed, editable Word document."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -31,6 +31,9 @@ dev = [
 
 [project.scripts]
 archivescan = "app.main:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "app.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["app*"]

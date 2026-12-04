@@ -70,6 +70,12 @@ Read this before any task.
   `python tools/i18n.py all` to refresh `resources/i18n/*.ts` and `.qm`; add the draft
   Filipino text to `tools/i18n_fil.py` (keep `{placeholders}` identical).
 - Filipino strings are placeholders marked `unfinished` until a native speaker reviews them.
+- **Versioning.** The version lives only in `app/__init__.py` (`__version__`, `X.Y.Z`);
+  `pyproject.toml`, the .exe's version details and the installer name read it. Before
+  building an installer that has user-visible changes since the last one, bump it (patch
+  `Z` for fixes only, minor `Y` for new features or a new look, major `X` for changes that
+  break existing archives) and add a dated entry at the top of `CHANGELOG.md` in plain
+  language for office staff. `tests/unit/test_version.py` checks the two agree.
 
 ## Commands
 

@@ -36,7 +36,7 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for what it does not do yet.
 2. IT staff can install silently on many PCs:
 
    ```powershell
-   .\ArchiveScanOCR-Setup-0.1.0.exe /VERYSILENT /NORESTART
+   .\ArchiveScanOCR-Setup-0.2.0.exe /VERYSILENT /NORESTART
    ```
 
    Add `/TASKS="desktopicon"` for a desktop shortcut, or `/CURRENTUSER` to install without

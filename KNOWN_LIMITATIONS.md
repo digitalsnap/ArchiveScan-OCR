@@ -1,4 +1,4 @@
-# Known limitations (v0.1.0)
+# Known limitations (v0.2.0)
 
 ## Reading text
 

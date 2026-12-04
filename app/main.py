@@ -31,7 +31,7 @@ from app.ui.common import UiContext
 from app.ui.dialogs import ChangePasswordDialog, FirstRunDialog, LoginDialog
 from app.ui.main_window import MainWindow
 from app.ui.messages import message_for
-from app.ui.theme import apply_theme
+from app.ui.theme import UI_IMAGES, apply_theme
 
 log = logging.getLogger("archivescan")
 LOG_FILE = "archivescan.log"
@@ -101,6 +101,8 @@ def run_self_test(engine_factory: Callable[[], OcrEngine] = default_engine) -> d
     report: dict[str, object] = {"app": f"{APP_NAME} {__version__}", "ok": True}
     report["qt_platform"] = QApplication.platformName()
     report["template"] = (config.resources_dir() / "lgu_template.docx").is_file()
+    icons = config.resources_dir() / "icons"
+    report["ui_images"] = all((icons / f"{name}.png").is_file() for name in UI_IMAGES)
     with tempfile.TemporaryDirectory(prefix="archivescan-selftest-") as tmp:
         try:
             services = open_archive(Path(tmp), engine_factory)
@@ -119,8 +121,8 @@ def run_self_test(engine_factory: Callable[[], OcrEngine] = default_engine) -> d
     from app.engine.exporters.doc_converter import libreoffice_available
 
     report["libreoffice"] = libreoffice_available()
-    report["ok"] = bool(report["template"]) and bool(report.get("ocr_ready")) \
-        and "error" not in report
+    report["ok"] = bool(report["template"]) and bool(report["ui_images"]) \
+        and bool(report.get("ocr_ready")) and "error" not in report
     return report
 
 

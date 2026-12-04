@@ -1,4 +1,6 @@
 """ArchiveScan OCR: offline scan-to-Word OCR for LGU records offices."""
 
-__version__ = "0.1.0"
+# The one place the version lives (pyproject.toml, the .exe and the installer read it).
+# Bump it for every installer with user-visible changes and add a CHANGELOG.md entry.
+__version__ = "0.2.0"
 APP_NAME = "ArchiveScan OCR"

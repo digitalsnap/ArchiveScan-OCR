@@ -7,11 +7,41 @@
 # Bundles Tesseract and its tessdata from vendor\tesseract (see vendor\README.md for how to
 # fill it) into _internal\tesseract, where app.config.find_tesseract() looks first.
 
+import re
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, collect_data_files
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo,
+    StringFileInfo,
+    StringStruct,
+    StringTable,
+    VarFileInfo,
+    VarStruct,
+    VSVersionInfo,
+)
 
 ROOT = Path(SPECPATH).resolve().parent
+APP_VERSION = re.search(r'^__version__ = "(\d+\.\d+\.\d+)"$',
+                        (ROOT / "app" / "__init__.py").read_text(encoding="utf-8"),
+                        re.MULTILINE).group(1)
+_numbers = tuple(int(part) for part in APP_VERSION.split(".")) + (0,)
+VERSION_INFO = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=_numbers, prodvers=_numbers, mask=0x3F, flags=0x0,
+                      OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
+    kids=[
+        StringFileInfo([StringTable("040904B0", [
+            StringStruct("CompanyName", "ArchiveScan OCR"),
+            StringStruct("FileDescription", "ArchiveScan OCR"),
+            StringStruct("FileVersion", APP_VERSION),
+            StringStruct("InternalName", "ArchiveScanOCR"),
+            StringStruct("OriginalFilename", "ArchiveScanOCR.exe"),
+            StringStruct("ProductName", "ArchiveScan OCR"),
+            StringStruct("ProductVersion", APP_VERSION),
+        ])]),
+        VarFileInfo([VarStruct("Translation", [0x0409, 1200])]),
+    ],
+)
 VENDOR = ROOT / "vendor" / "tesseract"
 REQUIRED_LANGUAGES = ("eng", "fil", "ceb", "osd")
 
@@ -79,6 +109,7 @@ exe = EXE(
     exclude_binaries=True,
     name="ArchiveScanOCR",
     icon=str(ROOT / "resources" / "icons" / "archivescan.ico"),
+    version=VERSION_INFO,
     console=False,
     debug=False,
     strip=False,

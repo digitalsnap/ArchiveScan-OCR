@@ -1,7 +1,7 @@
 ; Inno Setup 6 script for ArchiveScan OCR.
 ;
 ; Build the PyInstaller folder first (build\build.ps1 does both), then:
-;   ISCC.exe /DAppVersion=0.1.0 build\installer.iss
+;   ISCC.exe /DAppVersion=<__version__ from app\__init__.py> build\installer.iss
 ;
 ; - Installs to Program Files and adds a Start menu shortcut (desktop icon optional).
 ; - Silent install for IT deployment:  ArchiveScanOCR-Setup-<version>.exe /VERYSILENT /NORESTART
@@ -12,7 +12,7 @@
 
 #define AppName "ArchiveScan OCR"
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #error AppVersion is not set. Run build\build.ps1, or pass /DAppVersion=<version>.
 #endif
 #define AppExe "ArchiveScanOCR.exe"
 #define SourceDir "..\dist\ArchiveScanOCR"
@@ -23,6 +23,9 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=ArchiveScan OCR
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName={#AppName}
+VersionInfoDescription={#AppName} Setup
 DefaultDirName={autopf}\ArchiveScan OCR
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes

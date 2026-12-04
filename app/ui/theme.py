@@ -202,6 +202,11 @@ QTextEdit#documentEditor {{
 """
 
 
+# Images in resources/icons that arrow_rules() uses (drawn by tools/ui_icons.py).
+UI_IMAGES = ("chevron-down", "chevron-down-disabled", "chevron-up", "chevron-up-disabled",
+             "check", "check-disabled", "dot", "dot-disabled")
+
+
 def arrow_rules(icons: Path) -> str:
     """Arrows, ticks and radio dots. Qt stops drawing its own once these parts are restyled,
     so the images come from resources/icons (drawn by tools/ui_icons.py)."""
