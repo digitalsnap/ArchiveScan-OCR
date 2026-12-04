@@ -38,7 +38,7 @@ Read this before any task.
 | `app/services/` | Business rules; each takes a `Database`, opens its own connection per call |
 | `app/ui/` | PySide6 widgets only; talk to services, never to SQL or pytesseract |
 | `resources/` | icons, `i18n/` (`.ts` source + compiled `.qm`), `lgu_template.docx` |
-| `tools/` | `make_samples.py`, `populate_vendor.ps1`, `make_template.py`, `i18n.py` |
+| `tools/` | `make_samples.py`, `populate_vendor.ps1`, `make_template.py`, `make_icon.py`, `i18n.py` + `i18n_fil.py` |
 | `build/` | `archivescan.spec`, `installer.iss`, `build.ps1` |
 
 ## Conventions
@@ -55,7 +55,8 @@ Read this before any task.
 - User-facing strings: `self.tr(...)` in widgets, `QCoreApplication.translate(...)`
   elsewhere; no f-strings inside `tr()` — use `.format()`. Messages for staff must be
   plain language (see `app/ui/messages.py`). After changing strings run
-  `python tools/i18n.py` to refresh `resources/i18n/archivescan_fil.ts` and `.qm`.
+  `python tools/i18n.py all` to refresh `resources/i18n/*.ts` and `.qm`; add the draft
+  Filipino text to `tools/i18n_fil.py` (keep `{placeholders}` identical).
 - Filipino strings are placeholders marked `unfinished` until a native speaker reviews them.
 
 ## Commands

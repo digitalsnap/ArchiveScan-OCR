@@ -75,6 +75,27 @@ def install_translator(app: QApplication, language: str) -> QTranslator | None:
     return None
 
 
+PROBE_TEXT = "ARCHIVE SCAN 2024"
+
+
+def ocr_probe(engine: OcrEngine) -> str:
+    """Read a small generated image through the whole pipeline; returns the text found."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFont
+
+    from app.engine.imageio import PageImage
+    from app.engine.pipeline import PipelineOptions, process_page
+    from app.engine.preprocess import PreprocessOptions
+
+    image = Image.new("L", (1400, 360), 255)
+    ImageDraw.Draw(image).text((80, 120), PROBE_TEXT, fill=0,
+                               font=ImageFont.load_default(size=72))
+    options = PipelineOptions(languages="eng", preprocess=PreprocessOptions(auto_rotate=False),
+                              detect_tables=False)
+    result = process_page(PageImage(np.array(image), 300, 0), engine, options)
+    return " ".join(word.text for word in result.ocr.words)
+
+
 def run_self_test(engine_factory: Callable[[], OcrEngine] = default_engine) -> dict[str, object]:
     """Check the bundled parts without touching the real archive."""
     report: dict[str, object] = {"app": f"{APP_NAME} {__version__}", "ok": True}
@@ -88,6 +109,10 @@ def run_self_test(engine_factory: Callable[[], OcrEngine] = default_engine) -> d
             report["ocr_engine"] = description
             report["ocr_ready"] = ready
             report["languages"] = services.processing.engine.available_languages() if ready else []
+            if ready:
+                text = ocr_probe(services.processing.engine)
+                report["ocr_probe"] = text
+                report["ocr_ready"] = PROBE_TEXT.split()[0] in text.upper()
         except Exception as exc:  # report, do not crash
             report["error"] = f"{type(exc).__name__}: {exc}"
             report["ocr_ready"] = False

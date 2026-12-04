@@ -364,3 +364,4 @@ def test_self_test_command_reports_working_install(engine, tmp_path) -> None:
                             capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
     assert '"ocr_ready": true' in result.stdout
+    assert '"ocr_probe": "ARCHIVE SCAN 2024"' in result.stdout
