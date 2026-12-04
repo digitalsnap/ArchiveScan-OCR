@@ -97,11 +97,15 @@ class EditableDocument:
 
 
 def _paragraph_runs(paragraph: Paragraph, page: int, threshold: float) -> list[Run]:
+    """Word runs separated by spaces; lines separated by "\\n" when breaks are intentional."""
     runs: list[Run] = []
-    for n, (idx, word) in enumerate(paragraph.words):
-        if n:
-            runs.append(Run(" "))
-        runs.append(Run(word.text, ref=f"{page}:{idx}", weak=word.conf < threshold))
+    for line_no, line in enumerate(paragraph.lines):
+        if line_no:
+            runs.append(Run("\n" if paragraph.keep_lines else " "))
+        for n, (idx, word) in enumerate(zip(line.indices, line.words, strict=True)):
+            if n:
+                runs.append(Run(" "))
+            runs.append(Run(word.text, ref=f"{page}:{idx}", weak=word.conf < threshold))
     return runs
 
 

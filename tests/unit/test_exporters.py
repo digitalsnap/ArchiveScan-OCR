@@ -63,6 +63,15 @@ def test_docx_has_structure_properties_and_highlights(tmp_path, document, meta) 
     assert not list(tmp_path.glob(f"{TMP_MARKER}*"))
 
 
+def test_kept_line_breaks_become_word_line_breaks(tmp_path, meta) -> None:
+    doc = EditableDocument([Block("paragraph", [Run("Republika ng Pilipinas"), Run("\n"),
+                                                Run("Bayan ng San Isidro")])])
+    out = export_docx(doc, tmp_path / "lines.docx", meta, template=TEMPLATE)
+    para = Document(str(out)).paragraphs[0]
+    assert "<w:br/>" in para._p.xml
+    assert para.text == "Republika ng Pilipinas\nBayan ng San Isidro"
+
+
 def test_approved_export_has_no_highlights(tmp_path, document, meta) -> None:
     out = export_docx(document, tmp_path / "approved.docx", meta, highlight_weak=False,
                       template=TEMPLATE)

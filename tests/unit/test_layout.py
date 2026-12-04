@@ -68,6 +68,21 @@ def test_two_columns_keep_tesseract_column_order() -> None:
     assert order_blocks(layout.blocks) == layout.blocks
 
 
+def test_letterhead_and_signature_keep_line_breaks_but_prose_reflows() -> None:
+    letterhead = [w("Republic", 950, 100, line=1), w("Province", 900, 150, line=2),
+                  w("MUNICIPALITY", 820, 200, line=3)]
+    prose = [w("x" * 60, 200, 400, block=2, line=1), w("y" * 60, 200, 450, block=2, line=2),
+             w("end", 200, 500, block=2, line=3)]
+    signature = [w("MARIA", 1700, 800, block=3, line=1), w("Registrar", 1700, 850, block=3, line=2)]
+    layout = build_page_layout(letterhead + prose + signature, 2480, 1000)
+    flags = [(b.text.split()[0], b.keep_lines) for b in layout.blocks]
+    assert flags == [("Republic", True), ("x" * 60, False), ("MARIA", True)]
+    doc = document_from_layout([layout], 70)
+    assert doc.blocks[0].text == "Republic\nProvince\nMUNICIPALITY"
+    assert "\n" not in doc.blocks[1].text
+    assert doc.blocks[2].text == "MARIA\nRegistrar"
+
+
 def test_cell_words_are_ordered_by_line_then_x() -> None:
     items = list(enumerate([w("Reyes", 400, 102, height=38), w("Eduardo", 100, 100, height=40),
                             w("M.", 300, 104, height=36), w("Jr.", 100, 160)]))

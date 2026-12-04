@@ -37,6 +37,16 @@ class Line:
         return min(w.left for w in self.words)
 
     @property
+    def right(self) -> int:
+        """Right edge."""
+        return max(w.right for w in self.words)
+
+    @property
+    def width(self) -> int:
+        """Width in pixels."""
+        return self.right - self.left
+
+    @property
     def height(self) -> float:
         """Typical glyph height: median word-box height (robust to ascenders/descenders)."""
         return float(statistics.median(w.height for w in self.words))
@@ -54,6 +64,7 @@ class Paragraph:
     lines: list[Line]
     kind: str = "paragraph"  # "paragraph" | "heading"
     level: int = 0
+    keep_lines: bool = False  # True for letterheads, addresses, signature blocks
 
     @property
     def words(self) -> list[tuple[int, OcrWord]]:
@@ -172,6 +183,34 @@ def mark_headings(paragraphs: list[Paragraph]) -> None:
             para.level = 1 if ratio >= HEADING1_RATIO else 2
 
 
+SHORT_LINE_RATIO = 0.7  # lines shorter than this share of the text width are not wrapped prose
+
+
+def mark_line_breaks(paragraphs: list[Paragraph], multi_column: bool) -> None:
+    """Flag paragraphs whose line breaks are intentional (letterheads, signature blocks).
+
+    Wrapped prose fills its column, so its breaks are dropped when text is reflowed. A
+    block is kept line-by-line when its lines are centred on each other with ragged left
+    edges, or (on single-column pages) when every line is well short of the text width.
+    """
+    flowing = [p for p in paragraphs if p.kind == "paragraph"]
+    all_lines = [line for p in flowing for line in p.lines]
+    if not all_lines:
+        return
+    text_width = max(line.right for line in all_lines) - min(line.left for line in all_lines)
+    for para in flowing:
+        if len(para.lines) < 2:
+            continue
+        unit = statistics.median(line.height for line in para.lines)
+        lefts = [line.left for line in para.lines]
+        centres = [(line.left + line.right) / 2 for line in para.lines]
+        centred = (max(lefts) - min(lefts) > 2 * unit
+                   and max(centres) - min(centres) < 1.5 * unit)
+        reference = max(line.width for line in para.lines) if multi_column else text_width
+        short = all(line.width < SHORT_LINE_RATIO * reference for line in para.lines)
+        para.keep_lines = centred or (short and not multi_column)
+
+
 def assign_table_words(
     words: list[OcrWord], tables: list[TableRegion]
 ) -> tuple[list[TableBlock], list[int]]:
@@ -226,8 +265,10 @@ def build_page_layout(
             continue
         position = next((i for i, b in enumerate(blocks) if b.top > table.top), len(blocks))
         blocks.insert(position, table)
-    return PageLayout(page_index=page_index, width=width, height=height,
-                      blocks=order_blocks(blocks))
+    multi_column = has_columns(blocks)
+    mark_line_breaks(paragraphs, multi_column)
+    ordered = blocks if multi_column else sorted(blocks, key=lambda b: (b.bbox[1], b.bbox[0]))
+    return PageLayout(page_index=page_index, width=width, height=height, blocks=ordered)
 
 
 def _side_by_side(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
@@ -237,6 +278,13 @@ def _side_by_side(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) ->
     return overlap > 0.5 * shorter and (a[2] < b[0] or b[2] < a[0])
 
 
+def has_columns(blocks: list[Paragraph | TableBlock]) -> bool:
+    """True when any two blocks sit side by side (a multi-column page)."""
+    boxes = [b.bbox for b in blocks]
+    return any(_side_by_side(boxes[i], boxes[j])
+               for i in range(len(boxes)) for j in range(i + 1, len(boxes)))
+
+
 def order_blocks(blocks: list[Paragraph | TableBlock]) -> list[Paragraph | TableBlock]:
     """Reading order for a page.
 
@@ -244,9 +292,6 @@ def order_blocks(blocks: list[Paragraph | TableBlock]) -> list[Paragraph | Table
     Tesseract occasionally listing a block out of order. Pages with columns keep
     Tesseract's order, which already reads one column before the next.
     """
-    boxes = [b.bbox for b in blocks]
-    for i in range(len(boxes)):
-        for j in range(i + 1, len(boxes)):
-            if _side_by_side(boxes[i], boxes[j]):
-                return blocks
+    if has_columns(blocks):
+        return blocks
     return sorted(blocks, key=lambda b: (b.bbox[1], b.bbox[0]))
