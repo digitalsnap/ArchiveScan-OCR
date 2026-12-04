@@ -31,7 +31,16 @@ from app.engine.exporters.doc_converter import DocConversionError
 from app.engine.ocr.base import OcrWord
 from app.services.auth_service import Permission
 from app.services.errors import ServiceError
-from app.ui.common import UiContext, busy, confirm, hint, open_folder, page_title, set_badge
+from app.ui.common import (
+    StatusLabel,
+    UiContext,
+    busy,
+    confirm,
+    hint,
+    open_folder,
+    page_title,
+    set_badge,
+)
 from app.ui.dialogs import ExportDialog, NoteDialog, make_primary
 from app.ui.document_editor import DocumentEditor
 from app.ui.messages import local_time, message_for, show_error
@@ -87,7 +96,7 @@ class ReviewEditor(QWidget):
         header = QHBoxLayout()
         self.title = page_title("")
         self.title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.badge = QLabel()
+        self.badge = StatusLabel()
         header.addWidget(self.title, 1)
         header.addWidget(self.badge)
         outer.addLayout(header)
@@ -167,6 +176,8 @@ class ReviewEditor(QWidget):
         self.save_details_button = QPushButton(self.tr("Save details"))
         self.save_details_button.clicked.connect(self.save_details)
         details_layout.addWidget(self.save_details_button, 0, Qt.AlignmentFlag.AlignRight)
+        self.details_box.setFlat(True)  # a plain rule while closed, a box while open
+        self.details_box.toggled.connect(lambda shown: self.details_box.setFlat(not shown))
         self.details_box.toggled.connect(self.details.setVisible)
         self.details_box.toggled.connect(self.save_details_button.setVisible)
         self.details.setVisible(False)
@@ -333,8 +344,9 @@ class ReviewEditor(QWidget):
         elif any(p.low_dpi for p in self.pages):
             text = self.tr("Some pages were scanned below 250 DPI, so more words may be wrong.")
         self.banner.setObjectName(style)
-        self.banner.style().unpolish(self.banner)  # re-apply the style for the new name
-        self.banner.style().polish(self.banner)
+        # Re-apply the style for the new name. A fresh style sheet also redoes the padding,
+        # which unpolish() + polish() alone leave at zero.
+        self.banner.setStyleSheet(f"/* {style} */")
         self.banner.setText(text)
         self.banner.setVisible(bool(text))
 

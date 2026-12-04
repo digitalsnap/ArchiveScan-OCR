@@ -25,7 +25,7 @@ from app.data.models import RecordStatus, SearchHit
 from app.ui.common import UiContext, hint, page_title
 from app.ui.dialogs import make_primary
 from app.ui.messages import STATUS_COLORS, status_label
-from app.ui.queue_view import make_record_table
+from app.ui.queue_view import STATUS_ROLE, make_record_table, semibold
 
 Index = QModelIndex | QPersistentModelIndex
 
@@ -72,6 +72,10 @@ class SearchModel(QAbstractTableModel):
                     record.doc_date or "", record.office, snippet)[index.column()]
         if role == Qt.ItemDataRole.ForegroundRole and index.column() == 2:
             return QColor(STATUS_COLORS[record.status])
+        if role == Qt.ItemDataRole.FontRole and index.column() == 2:
+            return semibold()
+        if role == STATUS_ROLE:
+            return record.status
         return None
 
 
@@ -108,7 +112,7 @@ class SearchView(QWidget):
         self.count = QLabel()
         layout.addWidget(self.count)
         self.model = SearchModel(self)
-        self.table = make_record_table(self.model)
+        self.table = make_record_table(self.model, (170, 270, 110, 120, 170))
         self.table.doubleClicked.connect(self._open_index)
         self.table.activated.connect(self._open_index)
         layout.addWidget(self.table, 1)

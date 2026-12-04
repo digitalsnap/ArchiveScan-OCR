@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 
 from app.engine import imageio
 from app.services.errors import ServiceError
-from app.ui.common import UiContext, busy, hint, page_title
+from app.ui.common import UiContext, busy, hint, page_title, ruled_table
 from app.ui.dialogs import make_primary
 from app.ui.messages import friendly_error, show_error
 from app.ui.metadata_form import MetadataForm
@@ -68,7 +68,7 @@ class ImportView(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
-        self.table.setAlternatingRowColors(True)
+        ruled_table(self.table)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for col in (1, 2, 3):

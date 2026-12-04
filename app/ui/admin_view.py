@@ -27,7 +27,7 @@ from app.data.models import User
 from app.engine.exporters import doc_converter
 from app.services.audit import AuditAction, list_audit
 from app.services.errors import ServiceError
-from app.ui.common import UiContext, busy, confirm, hint, open_folder, page_title
+from app.ui.common import UiContext, busy, confirm, hint, open_folder, page_title, ruled_table
 from app.ui.dialogs import ResetPasswordDialog, UserDialog, make_primary
 from app.ui.messages import local_time, role_label, show_error
 
@@ -71,7 +71,7 @@ def _table(headers: list[str]) -> QTableWidget:
     table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    table.setAlternatingRowColors(True)
+    ruled_table(table, framed=False)  # the tab page is the frame
     table.verticalHeader().setVisible(False)
     table.horizontalHeader().setStretchLastSection(True)
     table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)

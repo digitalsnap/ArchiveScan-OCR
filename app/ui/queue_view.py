@@ -6,18 +6,23 @@ from PySide6.QtCore import (
     QAbstractTableModel,
     QModelIndex,
     QPersistentModelIndex,
+    QRectF,
     Qt,
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QPushButton,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -26,17 +31,42 @@ from PySide6.QtWidgets import (
 from app.data.models import Record, RecordStatus
 from app.services.auth_service import Permission
 from app.services.errors import ServiceError
-from app.ui.common import UiContext, busy, confirm, hint, page_title
+from app.ui import theme
+from app.ui.common import (
+    UiContext,
+    busy,
+    confirm,
+    hint,
+    page_title,
+    paint_status_tab,
+    ruled_table,
+)
 from app.ui.dialogs import make_primary
-from app.ui.messages import STATUS_COLORS, local_time, message_for, show_error, status_label
+from app.ui.messages import (
+    STATUS_COLORS,
+    local_time,
+    message_for,
+    show_error,
+    status_label,
+)
 
 Index = QModelIndex | QPersistentModelIndex
+STATUS_ROLE = Qt.ItemDataRole.UserRole + 1  # the record's status, for the row's file tab
+RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+
+def semibold() -> QFont:
+    """The table font in semibold, for status words."""
+    font = QFont()
+    font.setWeight(QFont.Weight.DemiBold)
+    return font
 
 
 class RecordTableModel(QAbstractTableModel):
     """Records shown in the queue and search tables."""
 
     COLUMNS = ("ref", "title", "type", "pages", "status", "progress", "updated", "note")
+    FIGURES = ("pages", "updated")  # right-aligned, tight to the column edge
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -76,8 +106,12 @@ class RecordTableModel(QAbstractTableModel):
     def headerData(self, section: int, orientation: Qt.Orientation,
                    role: int = Qt.ItemDataRole.DisplayRole):
         """Column titles."""
-        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
+        if orientation != Qt.Orientation.Horizontal:
+            return None
+        if role == Qt.ItemDataRole.DisplayRole:
             return self._headers[section]
+        if role == Qt.ItemDataRole.TextAlignmentRole and self.COLUMNS[section] in self.FIGURES:
+            return RIGHT
         return None
 
     def _progress_text(self, record: Record) -> str:
@@ -110,27 +144,92 @@ class RecordTableModel(QAbstractTableModel):
             return values[column]
         if role == Qt.ItemDataRole.ForegroundRole and column == "status":
             return QColor(STATUS_COLORS[record.status])
-        if role == Qt.ItemDataRole.TextAlignmentRole and column == "pages":
-            return int(Qt.AlignmentFlag.AlignCenter)
+        if role == Qt.ItemDataRole.FontRole and column == "status":
+            return semibold()
+        if role == Qt.ItemDataRole.TextAlignmentRole and column in self.FIGURES:
+            return RIGHT
         if role == Qt.ItemDataRole.UserRole:
             return record.id
+        if role == STATUS_ROLE:
+            return record.status
         return None
 
 
-def make_record_table(model: QAbstractTableModel) -> QTableView:
-    """A read-only, row-selecting table for records."""
+class KeepColourDelegate(QStyledItemDelegate):
+    """Cells keep their own text colour (the status colours) on the selected row; the
+    status colours all pass 4.5:1 on the selection fill."""
+
+    def initStyleOption(self, option: QStyleOptionViewItem, index: Index) -> None:
+        """Selected text in the cell's own colour, when it has one."""
+        super().initStyleOption(option, index)
+        colour = index.data(Qt.ItemDataRole.ForegroundRole)
+        if isinstance(colour, QColor) and option.state & QStyle.StateFlag.State_Selected:
+            option.palette.setColor(QPalette.ColorRole.HighlightedText, colour)
+
+
+class ReferenceDelegate(QStyledItemDelegate):
+    """Reference cell drawn like a filed folder: a coloured status tab, then the number on a
+    typed label strip. The status itself is always also written in the Status column."""
+
+    TAB_WIDTH = 8
+    GAP = 10
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: Index) -> None:
+        """Row background and selection as usual, then the tab and the label strip."""
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        text = opt.text
+        opt.text = ""
+        widget = opt.widget
+        style = widget.style() if widget is not None else QApplication.style()
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+
+        rect = QRectF(option.rect).adjusted(0, 0, 0, -1)  # keep the row rule visible
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        status = index.data(STATUS_ROLE)
+        if status is not None:
+            tab = QRectF(rect.left(), rect.top() + 4, self.TAB_WIDTH, rect.height() - 8)
+            paint_status_tab(painter, tab, status)
+        if text:
+            font = QFont("Consolas")
+            font.setPointSizeF(opt.font.pointSizeF())
+            metrics = QFontMetrics(font)
+            left = rect.left() + self.TAB_WIDTH + self.GAP
+            room = rect.right() - 6 - left
+            height = min(rect.height() - 8, metrics.height() + 8)
+            width = min(room, metrics.horizontalAdvance(text) + 16)
+            strip = QRectF(left, rect.center().y() - height / 2, width, height).adjusted(
+                0.5, 0.5, -0.5, -0.5)
+            painter.setPen(QPen(QColor(theme.LABEL_EDGE), 1))
+            painter.setBrush(QColor(theme.PAPER))
+            painter.drawRect(strip)
+            painter.setPen(QColor(theme.INK))
+            painter.setFont(font)
+            shown = metrics.elidedText(text, Qt.TextElideMode.ElideRight, int(width - 16))
+            painter.drawText(strip.adjusted(8, 0, -8, 0),
+                             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                             shown)
+        painter.restore()
+
+
+def make_record_table(model: QAbstractTableModel,
+                      widths: tuple[int, ...] = (170, 270)) -> QTableView:
+    """A read-only, row-selecting table for records; column 0 is the reference number."""
     table = QTableView()
     table.setModel(model)
     table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    table.setAlternatingRowColors(True)
     table.verticalHeader().setVisible(False)
     table.setWordWrap(False)
+    ruled_table(table, framed=False)
+    table.setItemDelegate(KeepColourDelegate(table))
+    table.setItemDelegateForColumn(0, ReferenceDelegate(table))
     header = table.horizontalHeader()
     header.setStretchLastSection(True)
     header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-    header.resizeSection(0, 150)
-    header.resizeSection(1, 280)
+    for column, width in enumerate(widths):
+        header.resizeSection(column, width)
     return table
 
 
@@ -160,7 +259,7 @@ class QueueView(QWidget):
         layout.addLayout(bar)
 
         self.model = RecordTableModel(self)
-        self.table = make_record_table(self.model)
+        self.table = make_record_table(self.model, (170, 270, 110, 60, 110, 120, 130))
         self.table.doubleClicked.connect(lambda _index: self.open_selected())
         self.table.selectionModel().selectionChanged.connect(self._update_buttons)
         layout.addWidget(self.table, 1)

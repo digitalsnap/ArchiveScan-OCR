@@ -29,6 +29,18 @@ Read this before any task.
    `audit_log` table is append-only (triggers block UPDATE/DELETE).
 6. Never log or put record text, names or passwords in log lines or exception text.
 
+## Git — the owner commits and pushes
+
+- Never run `git commit` (including amend), `git push`, `git pull`, `git merge`,
+  `git rebase`, `git reset`, `git tag`, or any `gh` command that writes. Do not stage
+  files either; leave the working tree as edited. Read-only git (`status`, `diff`,
+  `log`, `show`, `blame`) is fine.
+- When a piece of work is ready, give the owner a commit **summary** (one line, under
+  72 characters, imperative) and a **description** (what changed and why, plain
+  language, wrapped at 72, test results at the end). Also save it as
+  `tests/_output/COMMIT_MSG.txt` (git-ignored) so it can be used with
+  `git commit -F tests/_output/COMMIT_MSG.txt`. The owner commits and pushes.
+
 ## Layout
 
 | Path | What |

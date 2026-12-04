@@ -1,0 +1,994 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T08:20:36+00:00",
+  "title": "Design System: ArchiveScan OCR",
+  "extensions": {
+    "colorMeta": {
+      "ink-navy": {
+        "role": "primary",
+        "displayName": "Ink Navy",
+        "canonical": "#1E3A5F",
+        "oklch": "oklch(34.6% 0.074 256.0)",
+        "tonalRamp": [
+          "#090B0F",
+          "#1C2632",
+          "#30435D",
+          "#476387",
+          "#6584AE",
+          "#8CA7CB",
+          "#B8CBE4",
+          "#E9EFF8"
+        ]
+      },
+      "ink-navy-hover": {
+        "role": "primary",
+        "displayName": "Ink Navy Hover",
+        "canonical": "#2A4D7A",
+        "oklch": "oklch(41.7% 0.086 255.5)",
+        "tonalRamp": [
+          "#080B10",
+          "#1B2634",
+          "#2C4361",
+          "#42638E",
+          "#6084B5",
+          "#88A7D1",
+          "#B5CBE8",
+          "#E8EFF9"
+        ]
+      },
+      "ink-navy-pressed": {
+        "role": "primary",
+        "displayName": "Ink Navy Pressed",
+        "canonical": "#152B47",
+        "oklch": "oklch(28.6% 0.059 255.3)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1E2630",
+          "#334358",
+          "#4D6380",
+          "#6B84A5",
+          "#91A7C4",
+          "#BCCBDE",
+          "#EAEFF6"
+        ]
+      },
+      "ink-navy-disabled": {
+        "role": "primary",
+        "displayName": "Ink Navy Disabled",
+        "canonical": "#B9C3D0",
+        "oklch": "oklch(81.3% 0.021 254.9)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232529",
+          "#3D434A",
+          "#5A626D",
+          "#7A838F",
+          "#9EA6B0",
+          "#C4CAD1",
+          "#EDEFF1"
+        ]
+      },
+      "ink-navy-focus": {
+        "role": "primary",
+        "displayName": "Ink Navy Focus Ring",
+        "canonical": "#8FB0E6",
+        "oklch": "oklch(75.3% 0.086 260.1)",
+        "tonalRamp": [
+          "#090B10",
+          "#1C2535",
+          "#2F4262",
+          "#46618E",
+          "#6483B6",
+          "#8BA6D2",
+          "#B8CAE9",
+          "#E8EFF9"
+        ]
+      },
+      "manila": {
+        "role": "secondary",
+        "displayName": "Manila Folder",
+        "canonical": "#E3CF95",
+        "oklch": "oklch(85.7% 0.078 91.3)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#2A2514",
+          "#4D411E",
+          "#70602E",
+          "#93814A",
+          "#B4A476",
+          "#D3C9AA",
+          "#F2EEE4"
+        ]
+      },
+      "manila-hover": {
+        "role": "secondary",
+        "displayName": "Manila Hover",
+        "canonical": "#EADBAE",
+        "oklch": "oklch(89.2% 0.061 91.8)",
+        "tonalRamp": [
+          "#0C0B08",
+          "#292518",
+          "#4A4127",
+          "#6D603B",
+          "#8F8258",
+          "#B0A581",
+          "#D1C9B1",
+          "#F1EEE6"
+        ]
+      },
+      "manila-edge": {
+        "role": "secondary",
+        "displayName": "Folder Edge",
+        "canonical": "#B99A55",
+        "oklch": "oklch(70.0% 0.096 85.7)",
+        "tonalRamp": [
+          "#0D0B06",
+          "#2D2410",
+          "#523F12",
+          "#785D1C",
+          "#9C7E39",
+          "#BBA26B",
+          "#D9C7A3",
+          "#F4EEE2"
+        ]
+      },
+      "manila-pale": {
+        "role": "secondary",
+        "displayName": "Pale Manila",
+        "canonical": "#F4EEDC",
+        "oklch": "oklch(94.9% 0.025 91.6)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#272520",
+          "#454238",
+          "#666153",
+          "#888272",
+          "#AAA597",
+          "#CCC9BF",
+          "#EFEEEB"
+        ]
+      },
+      "manila-rule": {
+        "role": "secondary",
+        "displayName": "Manila Rule",
+        "canonical": "#D8C89A",
+        "oklch": "oklch(83.5% 0.063 91.1)",
+        "tonalRamp": [
+          "#0C0B08",
+          "#292518",
+          "#4B4126",
+          "#6D6039",
+          "#908156",
+          "#B1A480",
+          "#D1C9B0",
+          "#F1EEE6"
+        ]
+      },
+      "current-blue": {
+        "role": "tertiary",
+        "displayName": "Current Blue",
+        "canonical": "#2563C9",
+        "oklch": "oklch(51.9% 0.171 260.0)",
+        "tonalRamp": [
+          "#060B14",
+          "#122443",
+          "#183F80",
+          "#255CB9",
+          "#417FE6",
+          "#6FA5FD",
+          "#ABCBFE",
+          "#E6EFFF"
+        ]
+      },
+      "current-fill": {
+        "role": "tertiary",
+        "displayName": "Current Fill",
+        "canonical": "#EAF1FB",
+        "oklch": "oklch(95.6% 0.015 257.2)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#232528",
+          "#3E4248",
+          "#5C6269",
+          "#7D838C",
+          "#A0A5AD",
+          "#C6C9CF",
+          "#EDEEF0"
+        ]
+      },
+      "bond-white": {
+        "role": "neutral",
+        "displayName": "Bond White",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "bond-hover": {
+        "role": "neutral",
+        "displayName": "Bond Hover",
+        "canonical": "#F7F3E8",
+        "oklch": "oklch(96.4% 0.015 90.2)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#262522",
+          "#44423C",
+          "#646158",
+          "#868278",
+          "#A8A59C",
+          "#CBC9C3",
+          "#EFEEEC"
+        ]
+      },
+      "bond-pressed": {
+        "role": "neutral",
+        "displayName": "Bond Pressed",
+        "canonical": "#EFE8D6",
+        "oklch": "oklch(93.2% 0.025 89.2)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#272520",
+          "#464238",
+          "#666153",
+          "#888272",
+          "#AAA597",
+          "#CDC9BF",
+          "#F0EEEB"
+        ]
+      },
+      "bond-quiet": {
+        "role": "neutral",
+        "displayName": "Bond Quiet",
+        "canonical": "#FBFAF6",
+        "oklch": "oklch(98.5% 0.005 95.1)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252524",
+          "#424240",
+          "#62615E",
+          "#83827F",
+          "#A6A5A2",
+          "#CAC9C7",
+          "#EEEEEE"
+        ]
+      },
+      "kraft": {
+        "role": "neutral",
+        "displayName": "Kraft Ink",
+        "canonical": "#3A2E1C",
+        "oklch": "oklch(31.0% 0.034 77.1)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#29241E",
+          "#494134",
+          "#6B5F4D",
+          "#8E806C",
+          "#AFA392",
+          "#D0C8BC",
+          "#F1EEEA"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Body Ink",
+        "canonical": "#2B2418",
+        "oklch": "oklch(26.4% 0.023 80.8)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#272520",
+          "#464138",
+          "#686054",
+          "#8A8173",
+          "#ABA498",
+          "#CDC8C0",
+          "#F0EEEB"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#6B6253",
+        "oklch": "oklch(50.0% 0.026 80.6)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#272520",
+          "#474137",
+          "#686052",
+          "#8A8172",
+          "#ACA496",
+          "#CEC8BF",
+          "#F0EEEB"
+        ]
+      },
+      "rail-muted": {
+        "role": "neutral",
+        "displayName": "Rail Muted",
+        "canonical": "#5A4A2A",
+        "oklch": "oklch(41.8% 0.052 83.7)",
+        "tonalRamp": [
+          "#0C0B08",
+          "#29241A",
+          "#4B412C",
+          "#6E5F41",
+          "#91805F",
+          "#B2A387",
+          "#D2C8B5",
+          "#F1EEE7"
+        ]
+      },
+      "status-bar-ink": {
+        "role": "neutral",
+        "displayName": "Status Bar Ink",
+        "canonical": "#4E4229",
+        "oklch": "oklch(38.5% 0.042 84.9)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#28251D",
+          "#494130",
+          "#6B6048",
+          "#8E8166",
+          "#AFA48D",
+          "#D0C8B9",
+          "#F1EEE9"
+        ]
+      },
+      "disabled-ink": {
+        "role": "neutral",
+        "displayName": "Disabled Ink",
+        "canonical": "#A39B8B",
+        "oklch": "oklch(69.2% 0.025 84.6)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#272520",
+          "#464138",
+          "#676053",
+          "#898172",
+          "#ABA497",
+          "#CDC9BF",
+          "#F0EEEB"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Row Rule",
+        "canonical": "#E6E0D2",
+        "oklch": "oklch(90.8% 0.020 87.5)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262521",
+          "#45423A",
+          "#666156",
+          "#878275",
+          "#A9A59A",
+          "#CCC9C1",
+          "#EFEEEC"
+        ]
+      },
+      "control-edge": {
+        "role": "neutral",
+        "displayName": "Control Edge",
+        "canonical": "#968D79",
+        "oklch": "oklch(64.6% 0.031 86.7)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#27251F",
+          "#474135",
+          "#68604F",
+          "#8A816E",
+          "#ACA493",
+          "#CEC9BD",
+          "#F0EEEA"
+        ]
+      },
+      "control-edge-hover": {
+        "role": "neutral",
+        "displayName": "Control Edge Hover",
+        "canonical": "#7E7562",
+        "oklch": "oklch(56.5% 0.030 85.6)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#27251F",
+          "#474135",
+          "#68604F",
+          "#8A816E",
+          "#ACA494",
+          "#CEC9BD",
+          "#F0EEEA"
+        ]
+      },
+      "label-edge": {
+        "role": "neutral",
+        "displayName": "Label Edge",
+        "canonical": "#CFC6B2",
+        "oklch": "oklch(82.8% 0.029 86.7)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#27251F",
+          "#474136",
+          "#686050",
+          "#8A826F",
+          "#ACA494",
+          "#CEC9BE",
+          "#F0EEEA"
+        ]
+      },
+      "scrollbar": {
+        "role": "neutral",
+        "displayName": "Scrollbar",
+        "canonical": "#D6CBB0",
+        "oklch": "oklch(84.4% 0.038 88.5)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#28251D",
+          "#484132",
+          "#69604A",
+          "#8C8269",
+          "#ADA48F",
+          "#CFC9BA",
+          "#F0EEE9"
+        ]
+      },
+      "desk": {
+        "role": "neutral",
+        "displayName": "Scan Desk",
+        "canonical": "#E4E0D7",
+        "oklch": "oklch(90.7% 0.013 86.8)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#262522",
+          "#44423D",
+          "#64615A",
+          "#86827A",
+          "#A8A59E",
+          "#CBC9C4",
+          "#EFEEED"
+        ]
+      },
+      "weak-word": {
+        "role": "status",
+        "displayName": "Weak Word",
+        "canonical": "#FBE7A8",
+        "oklch": "oklch(93.0% 0.083 92.6)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#2A2513",
+          "#4D411B",
+          "#706029",
+          "#948146",
+          "#B4A473",
+          "#D3C9A8",
+          "#F2EEE3"
+        ]
+      },
+      "tab-imported": {
+        "role": "status",
+        "displayName": "Imported Tab (slate)",
+        "canonical": "#8A94A3",
+        "oklch": "oklch(66.3% 0.025 258.4)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#22252A",
+          "#3C424B",
+          "#59626F",
+          "#798392",
+          "#9DA6B2",
+          "#C4CAD2",
+          "#EDEFF2"
+        ]
+      },
+      "tab-processing": {
+        "role": "status",
+        "displayName": "Processing Tab (pale blue)",
+        "canonical": "#6F95C2",
+        "oklch": "oklch(65.9% 0.080 253.1)",
+        "tonalRamp": [
+          "#080B0F",
+          "#1B2633",
+          "#2C445F",
+          "#43638A",
+          "#6085B1",
+          "#88A8CE",
+          "#B6CBE6",
+          "#E8EFF8"
+        ]
+      },
+      "tab-needs-review": {
+        "role": "status",
+        "displayName": "Needs Review Tab (amber)",
+        "canonical": "#D9A021",
+        "oklch": "oklch(74.1% 0.145 81.3)",
+        "tonalRamp": [
+          "#0F0A04",
+          "#322201",
+          "#573D01",
+          "#7D5A0A",
+          "#A7790B",
+          "#CB9D43",
+          "#E4C48E",
+          "#F8EDDB"
+        ]
+      },
+      "tab-returned": {
+        "role": "status",
+        "displayName": "Returned Tab (brick)",
+        "canonical": "#C0432F",
+        "oklch": "oklch(55.5% 0.164 31.6)",
+        "tonalRamp": [
+          "#130806",
+          "#3D1812",
+          "#722417",
+          "#A63524",
+          "#D15540",
+          "#ED826F",
+          "#FEB4A5",
+          "#FFE9E4"
+        ]
+      },
+      "tab-approved": {
+        "role": "status",
+        "displayName": "Approved Tab (ledger green)",
+        "canonical": "#3D7A4E",
+        "oklch": "oklch(52.6% 0.094 151.0)",
+        "tonalRamp": [
+          "#080D09",
+          "#182A1C",
+          "#254C30",
+          "#386F47",
+          "#569265",
+          "#81B38C",
+          "#B2D3B8",
+          "#E7F2E9"
+        ]
+      },
+      "tab-archived": {
+        "role": "status",
+        "displayName": "Archived Tab (teal)",
+        "canonical": "#2E7D7D",
+        "oklch": "oklch(54.2% 0.076 195.2)",
+        "tonalRamp": [
+          "#070C0C",
+          "#142929",
+          "#194B4B",
+          "#266E6E",
+          "#459090",
+          "#75B2B1",
+          "#ABD2D1",
+          "#E4F2F1"
+        ]
+      },
+      "tab-failed": {
+        "role": "status",
+        "displayName": "Failed Tab (oxblood)",
+        "canonical": "#7A1F12",
+        "oklch": "oklch(38.7% 0.128 31.3)",
+        "tonalRamp": [
+          "#110907",
+          "#391C17",
+          "#692D23",
+          "#984335",
+          "#C26252",
+          "#DF8C7C",
+          "#F3B9AE",
+          "#FEE9E5"
+        ]
+      },
+      "text-imported": {
+        "role": "status",
+        "displayName": "Imported Text",
+        "canonical": "#5F6B7A",
+        "oklch": "oklch(52.3% 0.028 254.1)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#22252A",
+          "#3B434C",
+          "#576270",
+          "#778493",
+          "#9BA6B4",
+          "#C3CAD3",
+          "#ECEFF2"
+        ]
+      },
+      "text-processing": {
+        "role": "status",
+        "displayName": "Processing Text",
+        "canonical": "#2F5F8F",
+        "oklch": "oklch(47.5% 0.094 250.4)",
+        "tonalRamp": [
+          "#080C10",
+          "#182635",
+          "#264463",
+          "#396491",
+          "#5686B8",
+          "#80A9D4",
+          "#B1CCEA",
+          "#E6F0FA"
+        ]
+      },
+      "text-needs-review": {
+        "role": "status",
+        "displayName": "Needs Review Text",
+        "canonical": "#8A5A00",
+        "oklch": "oklch(50.8% 0.108 73.3)",
+        "tonalRamp": [
+          "#0F0A06",
+          "#31220E",
+          "#5A3B09",
+          "#83570E",
+          "#A97730",
+          "#C79D64",
+          "#E1C49F",
+          "#F7EDE0"
+        ]
+      },
+      "text-returned": {
+        "role": "status",
+        "displayName": "Returned Text",
+        "canonical": "#A8321F",
+        "oklch": "oklch(49.3% 0.157 31.8)",
+        "tonalRamp": [
+          "#120807",
+          "#3D1912",
+          "#712619",
+          "#A33827",
+          "#CE5843",
+          "#EB8471",
+          "#FCB5A6",
+          "#FFE9E4"
+        ]
+      },
+      "text-approved": {
+        "role": "status",
+        "displayName": "Approved Text",
+        "canonical": "#2F6A40",
+        "oklch": "oklch(47.3% 0.092 150.9)",
+        "tonalRamp": [
+          "#080D09",
+          "#192A1D",
+          "#264C30",
+          "#3A6F48",
+          "#589266",
+          "#82B38D",
+          "#B2D3B9",
+          "#E7F2E9"
+        ]
+      },
+      "text-archived": {
+        "role": "status",
+        "displayName": "Archived Text",
+        "canonical": "#0D6E6E",
+        "oklch": "oklch(48.9% 0.080 194.8)",
+        "tonalRamp": [
+          "#070C0C",
+          "#122A29",
+          "#144B4B",
+          "#1F6E6E",
+          "#3F9191",
+          "#72B2B2",
+          "#A9D3D2",
+          "#E4F2F1"
+        ]
+      },
+      "text-failed": {
+        "role": "status",
+        "displayName": "Failed Text",
+        "canonical": "#9B1C1C",
+        "oklch": "oklch(44.8% 0.162 26.8)",
+        "tonalRamp": [
+          "#130807",
+          "#3D1815",
+          "#72231F",
+          "#A5342F",
+          "#D1544B",
+          "#ED8277",
+          "#FEB3AA",
+          "#FFE9E6"
+        ]
+      },
+      "warning-fill": {
+        "role": "status",
+        "displayName": "Warning Fill",
+        "canonical": "#FCF3DC",
+        "oklch": "oklch(96.5% 0.032 89.1)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#27251F",
+          "#474235",
+          "#68614F",
+          "#8A826D",
+          "#ABA593",
+          "#CEC9BD",
+          "#F0EEEA"
+        ]
+      },
+      "warning-edge": {
+        "role": "status",
+        "displayName": "Warning Edge",
+        "canonical": "#E2C26E",
+        "oklch": "oklch(82.4% 0.110 89.1)",
+        "tonalRamp": [
+          "#0D0B05",
+          "#2D240C",
+          "#523F02",
+          "#775E0D",
+          "#9C7E28",
+          "#BCA260",
+          "#D9C89D",
+          "#F4EEE0"
+        ]
+      },
+      "warning-ink": {
+        "role": "status",
+        "displayName": "Warning Ink",
+        "canonical": "#5E3F00",
+        "oklch": "oklch(39.3% 0.082 77.3)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#2D2314",
+          "#533E1C",
+          "#795B2C",
+          "#9E7C48",
+          "#BDA075",
+          "#DAC6A9",
+          "#F4EDE4"
+        ]
+      },
+      "note-fill": {
+        "role": "status",
+        "displayName": "Note Fill",
+        "canonical": "#FBEAE6",
+        "oklch": "oklch(94.9% 0.019 33.4)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#282423",
+          "#49403D",
+          "#6B5E5B",
+          "#8D7E7B",
+          "#AFA29F",
+          "#D0C7C5",
+          "#F1EEED"
+        ]
+      },
+      "note-edge": {
+        "role": "status",
+        "displayName": "Note Edge",
+        "canonical": "#E3A89C",
+        "oklch": "oklch(78.4% 0.072 31.7)",
+        "tonalRamp": [
+          "#0F0A09",
+          "#31201D",
+          "#5A3831",
+          "#835349",
+          "#A97268",
+          "#C8988E",
+          "#E2C0B9",
+          "#F7EBE9"
+        ]
+      },
+      "note-ink": {
+        "role": "status",
+        "displayName": "Note Ink",
+        "canonical": "#7A2414",
+        "oklch": "oklch(39.3% 0.122 32.7)",
+        "tonalRamp": [
+          "#110907",
+          "#381C17",
+          "#682F23",
+          "#964535",
+          "#C06452",
+          "#DD8D7C",
+          "#F2BAAE",
+          "#FDE9E5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Screen title and the record title on Review."
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "Product name at the top of the manila rail."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": "Record status words in the Review header, after the file tab, in the status text colour."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "Rail folder tabs."
+      },
+      "nav-selected": {
+        "displayName": "Nav Selected",
+        "purpose": "The open screen's rail tab."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Fields, cells, buttons, hints; tabular figures in tables. App base font is the Windows UI font raised to at least 10 pt."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table column headings, group-box titles, primary button text, and status words in tables."
+      },
+      "label-mono": {
+        "displayName": "Label Mono",
+        "purpose": "Reference numbers on typed label strips only; size follows the row font."
+      },
+      "document": {
+        "displayName": "Document",
+        "purpose": "Editable record text on Review; its headings are 16 / 13.5 / 12.5 pt bold."
+      }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "office-minimum",
+        "value": "1366x768",
+        "purpose": "Oldest office monitors; every screen must stay readable and uncrowded."
+      },
+      {
+        "name": "full-hd",
+        "value": "1920x1080",
+        "purpose": "Newer office PCs; no wasted space."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one ink-navy main action on a screen (Open, Approve, Save settings).",
+      "html": "<button class=\"ds-btn-primary\">Approve</button>",
+      "css": ".ds-btn-primary { font-family: 'Segoe UI', sans-serif; font-size: 10pt; background: #1E3A5F; color: #FFFFFF; border: 1px solid #1E3A5F; border-radius: 3px; padding: 6px 18px; font-weight: 600; cursor: pointer; } .ds-btn-primary:hover { background: #2A4D7A; border-color: #2A4D7A; } .ds-btn-primary:active { background: #152B47; } .ds-btn-primary:focus-visible { outline: none; border: 2px solid #8FB0E6; padding: 5px 17px; } .ds-btn-primary:disabled { background: #B9C3D0; border-color: #B9C3D0; color: #F5F7FA; cursor: default; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Every other action: white bond with a control-edge outline.",
+      "html": "<button class=\"ds-btn\">Save draft</button> <button class=\"ds-btn ds-btn-danger\">Remove from list</button>",
+      "css": ".ds-btn { font-family: 'Segoe UI', sans-serif; font-size: 10pt; background: #FFFFFF; color: #2B2418; border: 1px solid #968D79; border-radius: 3px; padding: 6px 14px; cursor: pointer; } .ds-btn:hover { background: #F7F3E8; border-color: #7E7562; } .ds-btn:active { background: #EFE8D6; } .ds-btn:focus-visible { outline: none; border: 2px solid #2563C9; padding: 5px 13px; } .ds-btn:disabled { color: #A39B8B; border-color: #DDD6C6; background: #FBFAF6; } .ds-btn-danger { color: #A8321F; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Line edits, number and date boxes: white, control-edge outline, blue on focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"Reference no.\" aria-label=\"Reference no.\">",
+      "css": ".ds-input { font-family: 'Segoe UI', sans-serif; font-size: 10pt; background: #FFFFFF; color: #2B2418; border: 1px solid #968D79; border-radius: 3px; padding: 4px 6px; width: 220px; } .ds-input::placeholder { color: #6B6253; } .ds-input:focus-visible { outline: none; border-color: #2563C9; } .ds-input::selection { background: #2563C9; color: #FFFFFF; } .ds-input:read-only { background: #FBFAF6; }"
+    },
+    {
+      "name": "Drop-down",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Combo box with the kraft two-stroke chevron drawn by tools/ui_icons.py.",
+      "html": "<button class=\"ds-combo\"><span>All records (5)</span><svg width=\"10\" height=\"6\" viewBox=\"0 0 10 6\" aria-hidden=\"true\"><polyline points=\"1.2,1.2 5,4.8 8.8,1.2\" fill=\"none\" stroke=\"#3A2E1C\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button>",
+      "css": ".ds-combo { font-family: 'Segoe UI', sans-serif; font-size: 10pt; display: inline-flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 220px; background: #FFFFFF; color: #2B2418; border: 1px solid #968D79; border-radius: 3px; padding: 4px 8px 4px 6px; cursor: pointer; } .ds-combo:focus-visible { outline: none; border-color: #2563C9; }"
+    },
+    {
+      "name": "Manila Rail",
+      "kind": "nav",
+      "refersTo": "nav-tab",
+      "description": "Folder-tab navigation with a 4 px folder edge down the rail, broken where the open screen's white tab comes out onto the page; amber review-count pill.",
+      "html": "<div class=\"ds-rail\"><div class=\"ds-rail-brand\">ArchiveScan OCR</div><a class=\"ds-rail-tab\" href=\"#\">Import scans</a><a class=\"ds-rail-tab ds-rail-tab-on\" href=\"#\">Work queue<span class=\"ds-rail-count\">2</span></a><a class=\"ds-rail-tab\" href=\"#\">Search</a><a class=\"ds-rail-tab\" href=\"#\">Review</a></div>",
+      "css": ".ds-rail { font-family: 'Segoe UI', sans-serif; width: 220px; background: #E3CF95; padding-bottom: 12px; border-right: 4px solid #B99A55; } .ds-rail-brand { color: #3A2E1C; font-size: 12pt; font-weight: 700; padding: 18px 16px 16px 20px; } .ds-rail-tab { display: flex; align-items: center; justify-content: space-between; color: #3A2E1C; font-size: 10.5pt; text-decoration: none; padding: 9px 12px; margin: 1px 0 1px 10px; border: 1px solid transparent; border-right: none; border-radius: 6px 0 0 6px; } .ds-rail-tab:hover { background: #EADBAE; } .ds-rail-tab:focus-visible { outline: 2px solid #2563C9; outline-offset: -2px; } .ds-rail-tab-on, .ds-rail-tab-on:hover { background: #FFFFFF; color: #2B2418; font-weight: 600; border-color: #B99A55; margin-right: -4px; position: relative; } .ds-rail-count { background: #D9A021; color: #2B2418; font-weight: 700; font-size: 8.5pt; border-radius: 9999px; padding: 1px 7px; margin-right: 0; }"
+    },
+    {
+      "name": "Folder Tab Bar",
+      "kind": "nav",
+      "refersTo": "folder-tab",
+      "description": "Tab widget: manila tabs, the selected one white and joined to its pane.",
+      "html": "<div class=\"ds-tabs\"><div class=\"ds-tabbar\"><button class=\"ds-tab ds-tab-on\">Users</button><button class=\"ds-tab\">Audit log</button><button class=\"ds-tab\">System</button></div><div class=\"ds-tabpane\">Pane content</div></div>",
+      "css": ".ds-tabs { font-family: 'Segoe UI', sans-serif; font-size: 10pt; } .ds-tabbar { display: flex; align-items: flex-end; } .ds-tab { font: inherit; background: #E3CF95; color: #3A2E1C; border: 1px solid #B99A55; border-bottom: none; border-radius: 6px 6px 0 0; padding: 7px 18px; margin-right: 3px; margin-top: 3px; cursor: pointer; } .ds-tab:hover { background: #EADBAE; } .ds-tab:focus-visible { outline: 2px solid #2563C9; outline-offset: -2px; } .ds-tab-on, .ds-tab-on:hover { background: #FFFFFF; color: #2B2418; margin-top: 0; position: relative; top: 1px; } .ds-tabpane { background: #FFFFFF; border: 1px solid #B99A55; padding: 12px; color: #2B2418; }"
+    },
+    {
+      "name": "Record Row",
+      "kind": "custom",
+      "refersTo": "table-row",
+      "description": "Signature: frameless ruled table; each row opens with an 8 px status tab and the reference number on a Consolas label strip; status also in semibold words.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Reference no.</th><th>Title</th><th class=\"ds-num\">Pages</th><th>Status</th></tr></thead><tbody><tr><td class=\"ds-ref\"><span class=\"ds-stab\" style=\"background:#D9A021\"></span><span class=\"ds-label\">LCR-2020-0472</span></td><td>Birth certification</td><td class=\"ds-num\">1</td><td class=\"ds-st\" style=\"color:#8A5A00\">Needs review</td></tr><tr class=\"ds-on\"><td class=\"ds-ref\"><span class=\"ds-stab\" style=\"background:#C0432F\"></span><span class=\"ds-label\">MO-2011-075</span></td><td>Memorandum Order No. 75</td><td class=\"ds-num\">1</td><td class=\"ds-st\" style=\"color:#A8321F\">Returned</td></tr><tr><td class=\"ds-ref\"><span class=\"ds-stab\" style=\"background:#3D7A4E\"></span><span class=\"ds-label\">TRS-2021-0032</span></td><td>Summary of Collections</td><td class=\"ds-num\">1</td><td class=\"ds-st\" style=\"color:#2F6A40\">Approved</td></tr></tbody></table>",
+      "css": ".ds-table { font-family: 'Segoe UI', sans-serif; font-size: 10pt; border-collapse: collapse; background: #FFFFFF; border: none; color: #2B2418; font-variant-numeric: tabular-nums; min-width: 560px; } .ds-table .ds-st { font-weight: 600; } .ds-table tr.ds-on .ds-st { color: #2B2418 !important; } .ds-table th { text-align: left; color: #6B6253; font-weight: 600; padding: 7px 8px; border-bottom: 2px solid #3A2E1C; } .ds-table td { height: 33px; padding: 0 8px; border-bottom: 1px solid #E6E0D2; white-space: nowrap; } .ds-table .ds-num { text-align: right; } .ds-table tr.ds-on td { background: #EAF1FB; } .ds-ref { position: relative; padding-left: 18px !important; } .ds-stab { position: absolute; left: 0; top: 4px; bottom: 4px; width: 8px; border-radius: 0 3px 3px 0; } .ds-label { display: inline-block; font-family: Consolas, monospace; font-size: 10pt; background: #FFFFFF; border: 1px solid #CFC6B2; padding: 3px 8px; }"
+    },
+    {
+      "name": "Status Label",
+      "kind": "chip",
+      "refersTo": "status-label",
+      "description": "Record status in the Review header: the 8 px file tab, then the words semibold at 11 pt in the status text colour. Not a filled badge.",
+      "html": "<span class=\"ds-status\"><span class=\"ds-status-tab\" style=\"background:#D9A021\"></span><span style=\"color:#8A5A00\">Needs review</span></span> <span class=\"ds-status\"><span class=\"ds-status-tab\" style=\"background:#C0432F\"></span><span style=\"color:#A8321F\">Returned</span></span> <span class=\"ds-status\"><span class=\"ds-status-tab\" style=\"background:#3D7A4E\"></span><span style=\"color:#2F6A40\">Approved</span></span>",
+      "css": ".ds-status { font-family: 'Segoe UI', sans-serif; font-size: 11pt; font-weight: 600; position: relative; display: inline-block; padding: 2px 0 2px 18px; margin-right: 24px; } .ds-status-tab { position: absolute; left: 0; top: 3px; bottom: 3px; width: 8px; border-radius: 0 3px 3px 0; }"
+    },
+    {
+      "name": "Tick Box and Radio",
+      "kind": "input",
+      "refersTo": "tick-box",
+      "description": "14 px indicators with a control-edge outline; kraft tick and dot images from tools/ui_icons.py.",
+      "html": "<label class=\"ds-check\"><input type=\"checkbox\" checked><span class=\"ds-box\"><svg width=\"10\" height=\"8\" viewBox=\"0 0 10 8\" aria-hidden=\"true\"><polyline points=\"1.2,4.2 3.8,6.6 8.8,1.4\" fill=\"none\" stroke=\"#3A2E1C\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span>Straighten slightly tilted pages</label><label class=\"ds-check\"><input type=\"radio\" name=\"ds-r\" checked><span class=\"ds-box ds-radio\"><svg width=\"8\" height=\"8\" viewBox=\"0 0 8 8\" aria-hidden=\"true\"><circle cx=\"4\" cy=\"4\" r=\"3.5\" fill=\"#3A2E1C\"/></svg></span>Word document (.docx)</label>",
+      "css": ".ds-check { font-family: 'Segoe UI', sans-serif; font-size: 10pt; display: flex; align-items: center; gap: 7px; color: #2B2418; margin-bottom: 6px; cursor: pointer; } .ds-check input { position: absolute; opacity: 0; } .ds-box { width: 14px; height: 14px; box-sizing: border-box; border: 1px solid #968D79; border-radius: 2px; background: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; } .ds-radio { border-radius: 50%; } .ds-check input:not(:checked) + .ds-box svg { display: none; } .ds-check:hover .ds-box { border-color: #7E7562; } .ds-check input:focus-visible + .ds-box { border-color: #2563C9; }"
+    },
+    {
+      "name": "Banners",
+      "kind": "card",
+      "refersTo": "banner-warning",
+      "description": "Amber warning and brick reviewer's note, each a soft fill with a 1 px edge.",
+      "html": "<div class=\"ds-banner ds-banner-warn\">This record is not approved yet: words that still need checking are highlighted in yellow.</div><div class=\"ds-banner ds-banner-note\">Returned by the reviewer: Please check the date in the second paragraph.</div>",
+      "css": ".ds-banner { font-family: 'Segoe UI', sans-serif; font-size: 10pt; border-radius: 3px; padding: 6px 10px; margin-bottom: 8px; max-width: 520px; } .ds-banner-warn { background: #FCF3DC; border: 1px solid #E2C26E; color: #5E3F00; } .ds-banner-note { background: #FBEAE6; border: 1px solid #E3A89C; color: #7A2414; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Manila Folder & Tab Label",
+    "overview": "ArchiveScan OCR is a Windows desktop app built with PySide6 (Qt Widgets, Fusion style, one application stylesheet in `app/ui/theme.py`). It should look like the office's own records room, kept in order. The screen list is a manila folder rail with a folder edge down its right side. The screen you are on is a white tab pulled out through a gap in that edge and joined to the work area. The work itself sits on white bond paper. Every record carries a coloured file tab followed by its status in words, and its reference number sits on a typed label strip. Staff should be able to see at a glance which folders need them.\n\nThe look is calm, warm and dense enough for day-long work at 1366×768. Colours have fixed jobs and are never used for decoration. Ink-navy marks the one main action on a screen or dialog. One blue marks \"where you are now\". Status hues appear only in file tabs and status words, and never without the words. Everything is flat: depth comes from tabs, edges and rules, never from shadows. Nothing animates, so states change instantly.\n\nThis world replaces an older, undocumented slate-and-navy look. The direction refused a slate rail, a grey background, and status pills floating in white panels. Do not drift back to them.\n\nAll values are Qt values: colours in hex, type in points (1 pt ≈ 1.33 px at 96 DPI), and spacing in pixels. There are no CSS variables. The palette lives as Python constants in `theme.py`, and the status colours live in `app/ui/messages.py`.",
+    "keyCharacteristics": [
+      "Manila rail (220 px) with a 4 px folder edge down its right side. The edge is broken where the open screen's white tab comes out onto the page.",
+      "White bond work area, kraft-ink headings, and warm ruled tables with no grid and no outer frame.",
+      "Status is always an 8 px coloured file tab followed by the status in words: in table rows, and in the Review header.",
+      "Reference numbers sit on Consolas label strips.",
+      "One ink-navy main action per screen and per dialog; one selection blue.",
+      "Standard Qt controls, restyled. Arrow, tick and dot images are drawn by `tools/ui_icons.py`.",
+      "Flat, with no shadows and no motion."
+    ],
+    "rules": [
+      {
+        "name": "The One Press Rule",
+        "body": "Ink-navy is only for the main action you press on this screen or dialog. Never use it for headings, selection, decoration or a second button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Where-You-Are Rule",
+        "body": "Current Blue and Current Fill mean only \"this is where you are now\": the selected row, focus, selected text and the word being checked.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tab-and-Word Rule",
+        "body": "Status colour lives only in a file tab, the status words beside it, and the needs-review marks. Never show status by colour alone, and never as a filled pill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Typed Label Rule",
+        "body": "Reference numbers are always shown in Consolas on a white label strip. Nothing else uses the mono face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Even Digits Rule",
+        "body": "Every table uses tabular figures. Figure columns (pages, last changed) are right-aligned along with their headings, and all other headings are left-aligned.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper-Stack Rule",
+        "body": "Lift things with overlap, edges and rules, never with shadows or gradients.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Folder-Tab Corner Rule",
+        "body": "A 6 px corner means \"this is a tab\". Do not use it on anything else.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** write the status in words wherever its colour appears, as a file tab (`paint_status_tab`) followed by the words.",
+      "**Do** build every table with `ruled_table`, and use `make_record_table` for any list of records so it gets the status tab and label strip. Pass `framed=False` when the table already sits on the page or in a pane.",
+      "**Do** give each screen and each dialog exactly one ink-navy main action (`make_primary`), and keep destructive actions away from it.",
+      "**Do** use the theme constants and `STATUS_COLORS` / `STATUS_TAB_COLORS`. Do not type new hex values into screens.",
+      "**Do** keep sizes in Qt points, with a base of at least 10 pt, and turn on tabular figures for numbers in columns.",
+      "**Do** draw new arrow, tick or dot images with `tools/ui_icons.py`, in Kraft Ink and Disabled Ink, at 1× and 2×.",
+      "**Do** check every screen at 1366×768 as well as 1920×1080."
+    ],
+    "donts": [
+      "**Don't** return to the old slate look: no slate rail, no grey background, and no filled status pills floating in white panels.",
+      "**Don't** use ink-navy or Current Blue for decoration, headings or a second emphasis.",
+      "**Don't** put status colours on row backgrounds, alternating rows, panels or badge fills.",
+      "**Don't** add shadows, gradients or animation.",
+      "**Don't** replace standard Qt controls with custom-drawn widgets. Restyle them through the stylesheet.",
+      "**Don't** put LGU seals, office logos or office branding in the app chrome."
+    ]
+  }
+}

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.engine.ocr.base import OcrWord
-from app.ui.theme import HIGHLIGHT
+from app.ui.theme import DESK, HIGHLIGHT, MUTED
 
 ZOOM_STEP = 1.25
 MIN_SCALE = 0.05
@@ -35,7 +35,7 @@ class ScanView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setRenderHints(QPainter.RenderHint.Antialiasing
                             | QPainter.RenderHint.SmoothPixmapTransform)
-        self.setBackgroundBrush(QColor("#dfe3e8"))
+        self.setBackgroundBrush(QColor(DESK))
         self._pixmap: QGraphicsPixmapItem | None = None
         self._words: list[OcrWord] = []
         self._highlight: QGraphicsRectItem | None = None
@@ -51,7 +51,7 @@ class ScanView(QGraphicsView):
         self._highlight = None
         if message:
             item = self.scene().addText(message)
-            item.setDefaultTextColor(QColor("#5f6b7a"))
+            item.setDefaultTextColor(QColor(MUTED))
         self.resetTransform()
 
     def set_page(self, image_path: Path | None, words: list[OcrWord],
@@ -67,7 +67,7 @@ class ScanView(QGraphicsView):
         self._pixmap = self.scene().addPixmap(pixmap)
         self._pixmap.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self.scene().setSceneRect(QRectF(pixmap.rect()))
-        weak_brush = QBrush(QColor(255, 214, 10, 90))
+        weak_brush = QBrush(QColor(217, 160, 33, 80))  # needs-review amber, see-through
         for n, word in enumerate(self._words):
             if weak and n in weak:
                 box = self.scene().addRect(QRectF(word.left, word.top, word.width, word.height),
@@ -77,7 +77,7 @@ class ScanView(QGraphicsView):
         return True
 
     def highlight_word(self, index: int) -> None:
-        """Draw a red box around word ``index`` and scroll it into view."""
+        """Draw a box around word ``index`` and scroll it into view."""
         if self._highlight is not None:
             self.scene().removeItem(self._highlight)
             self._highlight = None

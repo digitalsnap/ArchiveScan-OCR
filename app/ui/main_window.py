@@ -4,11 +4,30 @@ from __future__ import annotations
 
 import datetime as dt
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QCloseEvent
+from PySide6.QtCore import (
+    QEvent,
+    QModelIndex,
+    QObject,
+    QPersistentModelIndex,
+    QRect,
+    QRectF,
+    Qt,
+    QTimer,
+    Signal,
+)
+from PySide6.QtGui import (
+    QAction,
+    QCloseEvent,
+    QColor,
+    QFont,
+    QFontMetrics,
+    QPainter,
+    QPaintEvent,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -16,6 +35,10 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QStackedWidget,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -31,10 +54,89 @@ from app.ui.queue_view import QueueView
 from app.ui.review_editor import ReviewEditor
 from app.ui.search_view import SearchView
 from app.ui.settings_view import SettingsView
+from app.ui.theme import INK, MANILA_EDGE, RAIL_EDGE, REVIEW_AMBER
 
 IDLE_CHECK_MS = 20_000
 ACTIVITY_EVENTS = {QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress, QEvent.Type.Wheel,
                    QEvent.Type.MouseMove}
+RAIL_WIDTH = 220
+COUNT_ROLE = Qt.ItemDataRole.UserRole + 1  # number shown at the right of a navigation tab
+
+
+class Rail(QFrame):
+    """The manila folder rail. Draws the folder edge down its right side; the screen list
+    inside draws its own part of the edge (see ``NavList``)."""
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Manila as styled, then the edge."""
+        super().paintEvent(event)
+        painter = QPainter(self)
+        area = self.rect()
+        painter.fillRect(QRect(area.right() - RAIL_EDGE + 1, area.top(), RAIL_EDGE,
+                               area.height()), QColor(MANILA_EDGE))
+        painter.end()
+
+
+class NavList(QListWidget):
+    """The rail's screen list. Draws the folder edge down its right side, broken where the
+    open screen's tab is pulled out onto the page."""
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Tabs as styled, then the edge above and below the open tab."""
+        super().paintEvent(event)
+        area = self.viewport().rect()
+        edge = QRect(area.right() - RAIL_EDGE + 1, area.top(), RAIL_EDGE, area.height())
+        painter = QPainter(self.viewport())
+        colour = QColor(MANILA_EDGE)
+        item = self.currentItem()
+        tab = self.visualItemRect(item) if item is not None and item.isSelected() else QRect()
+        if tab.isValid():
+            # the tab's own outline sits 1 px inside its rect (the item margin)
+            painter.fillRect(QRect(edge.left(), area.top(), RAIL_EDGE,
+                                   tab.top() + 2 - area.top()), colour)
+            painter.fillRect(QRect(edge.left(), tab.bottom() - 1, RAIL_EDGE,
+                                   area.bottom() - tab.bottom() + 2), colour)
+        else:
+            painter.fillRect(edge, colour)
+        painter.end()
+
+
+class NavDelegate(QStyledItemDelegate):
+    """Navigation tab: the open screen in semibold, plus an optional count at the right."""
+
+    def initStyleOption(self, option: QStyleOptionViewItem,
+                        index: QModelIndex | QPersistentModelIndex) -> None:
+        """Semibold text on the selected tab."""
+        super().initStyleOption(option, index)
+        if option.state & QStyle.StateFlag.State_Selected:
+            option.font.setWeight(QFont.Weight.DemiBold)
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem,
+              index: QModelIndex | QPersistentModelIndex) -> None:
+        """The tab as styled, then the count pill."""
+        super().paint(painter, option, index)
+        count = index.data(COUNT_ROLE)
+        if not count:
+            return
+        text = str(count)
+        font = QFont(option.font)
+        font.setWeight(QFont.Weight.Bold)
+        font.setPointSizeF(max(8.0, font.pointSizeF() - 1.5))
+        metrics = QFontMetrics(font)
+        height = metrics.height() + 2
+        width = max(height + 4, metrics.horizontalAdvance(text) + 14)
+        rect = option.rect
+        pill = QRectF(rect.right() - width - 12, rect.center().y() - height / 2 + 0.5,
+                      width, height)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(REVIEW_AMBER))
+        painter.drawRoundedRect(pill, height / 2, height / 2)
+        painter.setPen(QColor(INK))
+        painter.setFont(font)
+        painter.drawText(pill, int(Qt.AlignmentFlag.AlignCenter), text)
+        painter.restore()
 
 
 class MainWindow(QMainWindow):
@@ -53,9 +155,9 @@ class MainWindow(QMainWindow):
         self._locked = False
         self._lock_dialog: LoginDialog | None = None
 
-        self.nav = QListWidget()
+        self.nav = NavList()
         self.nav.setObjectName("nav")
-        self.nav.setFixedWidth(210)
+        self.nav.setItemDelegate(NavDelegate(self.nav))
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.stack = QStackedWidget()
         self.screens: dict[str, QWidget] = {}
@@ -81,13 +183,24 @@ class MainWindow(QMainWindow):
             self.screens[key] = widget
         self.nav.currentRowChanged.connect(self._on_nav)
 
+        rail = Rail()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(RAIL_WIDTH)
+        rail_layout = QVBoxLayout(rail)
+        rail_layout.setContentsMargins(0, 0, 0, 0)
+        rail_layout.setSpacing(0)
+        brand = QLabel(APP_NAME)
+        brand.setObjectName("brand")
+        rail_layout.addWidget(brand)
+        rail_layout.addWidget(self.nav, 1)
+
         central = QWidget()
         layout = QHBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        layout.addWidget(self.nav)
+        layout.addWidget(rail)
         layout.addWidget(self.stack, 1)
-        self.stack.setContentsMargins(12, 8, 12, 8)
+        self.stack.setContentsMargins(16, 10, 16, 6)
         self.setCentralWidget(central)
 
         self._build_menu()
@@ -207,11 +320,17 @@ class MainWindow(QMainWindow):
 
     def _update_queue_label(self) -> None:
         busy = len(self.ctx.jobs.active_ids())
+        waiting = self.ctx.services.documents.status_counts()[RecordStatus.NEEDS_REVIEW]
+        need_review = self.tr("{n} record(s) need review").format(n=waiting)
         if busy:
             self.queue_label.setText(self.tr("Reading {n} record(s)…").format(n=busy))
         else:
-            waiting = self.ctx.services.documents.status_counts()[RecordStatus.NEEDS_REVIEW]
-            self.queue_label.setText(self.tr("{n} record(s) need review").format(n=waiting))
+            self.queue_label.setText(need_review)
+        for row in range(self.nav.count()):
+            item = self.nav.item(row)
+            if item.data(Qt.ItemDataRole.UserRole) == "queue":
+                item.setData(COUNT_ROLE, waiting or None)
+                item.setToolTip(need_review if waiting else "")
 
     # ----------------------------------------------------------------- session
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:

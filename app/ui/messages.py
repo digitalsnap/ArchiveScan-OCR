@@ -115,14 +115,26 @@ STATUS_LABELS: dict[RecordStatus, str] = {
     RecordStatus.FAILED: QT_TRANSLATE_NOOP("Status", "Failed"),
 }
 
+# Status text and badge backgrounds: at least 4.5:1 against white and the selected-row fill.
 STATUS_COLORS: dict[RecordStatus, str] = {
-    RecordStatus.IMPORTED: "#5f6b7a",
-    RecordStatus.PROCESSING: "#1d5fd1",
-    RecordStatus.NEEDS_REVIEW: "#a35a00",
-    RecordStatus.RETURNED: "#b3401b",
-    RecordStatus.APPROVED: "#18794e",
-    RecordStatus.ARCHIVED: "#0d6e6e",
-    RecordStatus.FAILED: "#b42318",
+    RecordStatus.IMPORTED: "#5F6B7A",
+    RecordStatus.PROCESSING: "#2F5F8F",
+    RecordStatus.NEEDS_REVIEW: "#8A5A00",
+    RecordStatus.RETURNED: "#A8321F",
+    RecordStatus.APPROVED: "#2F6A40",
+    RecordStatus.ARCHIVED: "#0D6E6E",
+    RecordStatus.FAILED: "#9B1C1C",
+}
+
+# The coloured file tab at the start of each record row (always next to the status in words).
+STATUS_TAB_COLORS: dict[RecordStatus, str] = {
+    RecordStatus.IMPORTED: "#8A94A3",
+    RecordStatus.PROCESSING: "#6F95C2",
+    RecordStatus.NEEDS_REVIEW: "#D9A021",
+    RecordStatus.RETURNED: "#C0432F",
+    RecordStatus.APPROVED: "#3D7A4E",
+    RecordStatus.ARCHIVED: "#2E7D7D",
+    RecordStatus.FAILED: "#7A1F12",
 }
 
 ROLE_LABELS: dict[Role, str] = {

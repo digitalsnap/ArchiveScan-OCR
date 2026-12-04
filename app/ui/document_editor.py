@@ -38,7 +38,7 @@ from PySide6.QtWidgets import QTextEdit, QWidget
 
 from app.engine.document import Block, EditableDocument, Picture, Run
 from app.engine.geometry import PageSetup
-from app.ui.theme import WEAK_BG
+from app.ui.theme import RULE, WEAK_BG
 
 _USER = QTextFormat.Property.UserProperty.value
 REF = _USER + 1
@@ -214,7 +214,7 @@ class DocumentEditor(QTextEdit):
         if image.isNull():  # file missing: a grey box keeps the layout readable
             image = QImage(max(1, picture.width // 4), max(1, picture.height // 4),
                            QImage.Format.Format_RGB32)
-            image.fill(QColor("#d9dde3"))
+            image.fill(QColor(RULE))
         return image
 
     def _image_format(self, picture: Picture, max_px: int) -> QTextImageFormat:
