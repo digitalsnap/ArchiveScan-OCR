@@ -1,0 +1,163 @@
+"""Settings (Administrator): OCR options for the archive and this computer's choices."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.services.errors import ServiceError
+from app.services.settings_service import MAX_WORKERS, AppSettings
+from app.ui.common import UiContext, hint, page_title
+from app.ui.dialogs import make_primary
+from app.ui.messages import show_error
+from app.ui.metadata_form import fill_language_combo
+
+UI_LANGUAGES = (("en", "English"), ("fil", "Filipino"))
+
+
+class SettingsView(QWidget):
+    """Edit :class:`AppSettings` plus the archive folder and display language."""
+
+    status_message = Signal(str)
+
+    def __init__(self, ctx: UiContext, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.ctx = ctx
+        layout = QVBoxLayout(self)
+        layout.addWidget(page_title(self.tr("Settings")))
+
+        reading = QGroupBox(self.tr("Reading text (all computers using this archive)"))
+        form = QFormLayout(reading)
+        self.languages = QComboBox()
+        form.addRow(self.tr("Default language of documents"), self.languages)
+        self.threshold = QSpinBox()
+        self.threshold.setRange(0, 100)
+        self.threshold.setSuffix(" %")
+        self.threshold.setToolTip(self.tr("Words read with less confidence than this are "
+                                          "highlighted for checking."))
+        form.addRow(self.tr("Highlight words below"), self.threshold)
+        self.workers = QSpinBox()
+        self.workers.setRange(1, MAX_WORKERS)
+        form.addRow(self.tr("Records read at the same time"), self.workers)
+        self.energy_saver = QCheckBox(self.tr(
+            "Energy saver: read one record at a time (for older or battery-powered computers)"))
+        self.energy_saver.toggled.connect(lambda on: self.workers.setEnabled(not on))
+        form.addRow("", self.energy_saver)
+        layout.addWidget(reading)
+
+        cleanup = QGroupBox(self.tr("Scan clean-up before reading"))
+        cleanup_layout = QVBoxLayout(cleanup)
+        self.toggles: dict[str, QCheckBox] = {}
+        for key, text in (
+                ("auto_rotate", self.tr("Turn pages that are sideways or upside down")),
+                ("deskew", self.tr("Straighten slightly tilted pages")),
+                ("crop_borders", self.tr("Cut off dark scanner borders")),
+                ("denoise", self.tr("Remove small specks")),
+                ("contrast", self.tr("Improve faded text")),
+                ("threshold", self.tr("Convert to black and white for reading")),
+                ("detect_tables", self.tr("Find tables with ruled lines"))):
+            box = QCheckBox(text)
+            self.toggles[key] = box
+            cleanup_layout.addWidget(box)
+        layout.addWidget(cleanup)
+
+        machine = QGroupBox(self.tr("This computer"))
+        machine_form = QFormLayout(machine)
+        folder_row = QHBoxLayout()
+        self.archive_root = QLineEdit()
+        browse = QPushButton(self.tr("Browse…"))
+        browse.clicked.connect(self._browse)
+        folder_row.addWidget(self.archive_root, 1)
+        folder_row.addWidget(browse)
+        machine_form.addRow(self.tr("Archive folder"), folder_row)
+        self.ui_language = QComboBox()
+        for code, name in UI_LANGUAGES:
+            self.ui_language.addItem(name, code)
+        machine_form.addRow(self.tr("Display language"), self.ui_language)
+        machine_form.addRow("", hint(self.tr(
+            "Changes to the archive folder or display language take effect after ArchiveScan "
+            "OCR is restarted.")))
+        layout.addWidget(machine)
+
+        bar = QHBoxLayout()
+        bar.addStretch(1)
+        revert = QPushButton(self.tr("Undo changes"))
+        revert.clicked.connect(self.load)
+        save = make_primary(QPushButton(self.tr("Save settings")))
+        save.clicked.connect(self.save)
+        bar.addWidget(revert)
+        bar.addWidget(save)
+        layout.addLayout(bar)
+        layout.addStretch(1)
+        self.load()
+
+    def load(self) -> None:
+        """Show the stored values."""
+        settings = self.ctx.services.settings.load()
+        fill_language_combo(self.languages, settings.languages)
+        self.threshold.setValue(settings.confidence_threshold)
+        self.workers.setValue(settings.workers)
+        self.energy_saver.setChecked(settings.energy_saver)
+        self.workers.setEnabled(not settings.energy_saver)
+        for key, box in self.toggles.items():
+            box.setChecked(bool(getattr(settings, key)))
+        self.archive_root.setText(self.ctx.config.archive_root)
+        self.ui_language.setCurrentIndex(max(0, self.ui_language.findData(
+            self.ctx.config.ui_language)))
+
+    def current(self) -> AppSettings:
+        """Values in the form."""
+        return AppSettings(languages=self.languages.currentData() or "eng+fil",
+                           confidence_threshold=self.threshold.value(),
+                           workers=self.workers.value(),
+                           energy_saver=self.energy_saver.isChecked(),
+                           **{k: b.isChecked() for k, b in self.toggles.items()})
+
+    def _browse(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, self.tr("Choose the archive folder"),
+                                                  self.archive_root.text())
+        if folder:
+            self.archive_root.setText(str(Path(folder)))
+
+    def save(self) -> bool:
+        """Store the settings; the worker count applies at once."""
+        try:
+            saved = self.ctx.services.settings.save(self.ctx.user, self.current())
+        except ServiceError as exc:
+            show_error(self, exc)
+            return False
+        self.ctx.jobs.set_workers(saved.effective_workers)
+        restart = False
+        config = self.ctx.config
+        root = self.archive_root.text().strip()
+        language = self.ui_language.currentData()
+        if (root and Path(root) != config.archive_path) or language != config.ui_language:
+            config.archive_root = root or config.archive_root
+            config.ui_language = language
+            try:
+                config.save()
+            except OSError as exc:
+                show_error(self, exc)
+                return False
+            restart = True
+        if restart:
+            QMessageBox.information(self, self.tr("Settings"), self.tr(
+                "Settings saved. Restart ArchiveScan OCR to use the new archive folder or "
+                "display language."))
+        self.status_message.emit(self.tr("Settings saved."))
+        return True

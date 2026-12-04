@@ -265,6 +265,16 @@ class DocumentService:
                 counts[RecordStatus(row["status"])] = row["n"]
         return counts
 
+    def known_values(self, column: str, limit: int = 200) -> list[str]:
+        """Distinct document types or offices already used, for the entry suggestions."""
+        if column not in ("doc_type", "office"):
+            raise ValueError(column)
+        with self.db.read() as conn:
+            rows = conn.execute(f"SELECT DISTINCT {column} FROM records WHERE deleted_at IS NULL"
+                                f" AND {column} != '' ORDER BY {column} COLLATE NOCASE LIMIT ?",
+                                (limit,))
+            return [r[0] for r in rows]
+
     def pages(self, record_id: int) -> list[Page]:
         """Pages of a record in order."""
         with self.db.read() as conn:

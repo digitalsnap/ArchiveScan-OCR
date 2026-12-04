@@ -1,0 +1,188 @@
+"""Plain-language, translatable text for errors, statuses and roles.
+
+Messages are written for records-office staff: say what happened and what to do next,
+without technical terms. Strings are marked with QT_TRANSLATE_NOOP so lupdate collects them
+and translated at display time.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
+from PySide6.QtWidgets import QMessageBox, QWidget
+
+from app.data.models import RecordStatus, Role
+from app.services.errors import ServiceError
+
+log = logging.getLogger(__name__)
+CTX = "Messages"
+
+MESSAGES: dict[str, str] = {
+    "not_found": QT_TRANSLATE_NOOP(
+        "Messages", "This record could not be found. It may have been deleted. "
+        "Refresh the list and try again."),
+    "permission_denied": QT_TRANSLATE_NOOP(
+        "Messages", "Your account is not allowed to do this. Ask a Reviewer or an "
+        "Administrator."),
+    "invalid_state": QT_TRANSLATE_NOOP(
+        "Messages", "This record cannot be changed right now because of its status. "
+        "Refresh and try again."),
+    "conflict": QT_TRANSLATE_NOOP(
+        "Messages", "Someone else saved a newer version of this record while you were "
+        "working, so your changes were not saved. Copy any text you need, then open the "
+        "record again."),
+    "auth_invalid": QT_TRANSLATE_NOOP("Messages", "Wrong username or password."),
+    "auth_remaining": QT_TRANSLATE_NOOP(
+        "Messages", "{remaining} more wrong attempt(s) will lock this account for 15 minutes."),
+    "auth_locked": QT_TRANSLATE_NOOP(
+        "Messages", "This account is locked after too many wrong passwords. Try again after "
+        "{time}, or ask an Administrator to unlock it."),
+    "auth_inactive": QT_TRANSLATE_NOOP(
+        "Messages", "This account has been switched off. Ask an Administrator."),
+    "password_too_short": QT_TRANSLATE_NOOP(
+        "Messages", "Passwords must have at least {minimum} characters."),
+    "password_only_digits": QT_TRANSLATE_NOOP(
+        "Messages", "A password cannot be only numbers. Add some letters."),
+    "password_unchanged": QT_TRANSLATE_NOOP(
+        "Messages", "Choose a password that is different from the current one."),
+    "password_mismatch": QT_TRANSLATE_NOOP(
+        "Messages", "The two passwords do not match. Type them again."),
+    "username_invalid": QT_TRANSLATE_NOOP(
+        "Messages", "Usernames use 3 to 32 letters, numbers, dots, dashes or underscores, "
+        "with no spaces."),
+    "username_taken": QT_TRANSLATE_NOOP("Messages", "That username is already used."),
+    "last_admin": QT_TRANSLATE_NOOP(
+        "Messages", "There must always be at least one active Administrator."),
+    "first_admin_exists": QT_TRANSLATE_NOOP(
+        "Messages", "The Administrator account has already been created."),
+    "ref_no_taken": QT_TRANSLATE_NOOP(
+        "Messages", "Reference number {ref_no} is already used by another record."),
+    "ref_no_required": QT_TRANSLATE_NOOP("Messages", "Enter a reference number."),
+    "date_invalid": QT_TRANSLATE_NOOP("Messages", "The document date is not a valid date."),
+    "languages_invalid": QT_TRANSLATE_NOOP("Messages", "Choose at least one language."),
+    "text_too_long": QT_TRANSLATE_NOOP(
+        "Messages", "The reference number or title is too long."),
+    "no_files": QT_TRANSLATE_NOOP("Messages", "Add at least one scan to import."),
+    "file_missing": QT_TRANSLATE_NOOP(
+        "Messages", "The file {name} cannot be found. Was it moved, or is the USB drive "
+        "unplugged?"),
+    "file_unsupported": QT_TRANSLATE_NOOP(
+        "Messages", "{name} is not a supported scan. Use JPG, PNG, TIFF or PDF files."),
+    "file_unreadable": QT_TRANSLATE_NOOP(
+        "Messages", "A scan could not be opened. The file may be damaged; scan the page "
+        "again."),
+    "note_required": QT_TRANSLATE_NOOP(
+        "Messages", "Write a short note so the encoder knows what to fix."),
+    "libreoffice_missing": QT_TRANSLATE_NOOP(
+        "Messages", "Saving as .doc needs LibreOffice, which is not installed on this "
+        "computer. Use .docx instead."),
+    "threshold_range": QT_TRANSLATE_NOOP(
+        "Messages", "The confidence threshold must be between 0 and 100."),
+    "workers_range": QT_TRANSLATE_NOOP(
+        "Messages", "The number of workers must be between 1 and {maximum}."),
+    "original_changed": QT_TRANSLATE_NOOP(
+        "Messages", "The archived copy of the original scan has changed since it was "
+        "imported. Do not use this record, and tell your Administrator."),
+    "engine_missing": QT_TRANSLATE_NOOP(
+        "Messages", "The text-reading component (Tesseract) or its language files are "
+        "missing. Ask your Administrator to reinstall ArchiveScan OCR."),
+    "out_of_memory": QT_TRANSLATE_NOOP(
+        "Messages", "The computer ran out of memory reading this scan. Close other "
+        "programs or turn on Energy saver, then click Retry."),
+    "disk_error": QT_TRANSLATE_NOOP(
+        "Messages", "The archive folder could not be written. Check that the drive is "
+        "connected and not full, then try again."),
+    "ocr_failed": QT_TRANSLATE_NOOP(
+        "Messages", "The text could not be read from this scan. Check the scan quality, "
+        "then click Retry."),
+    "archive_unavailable": QT_TRANSLATE_NOOP(
+        "Messages", "The archive folder could not be opened: {path}. Check that the drive "
+        "is connected, or choose another folder."),
+    "unexpected": QT_TRANSLATE_NOOP(
+        "Messages", "Something went wrong. Try again. If it happens again, send the log "
+        "file to your Administrator (Help > Open log folder)."),
+}
+
+STATUS_LABELS: dict[RecordStatus, str] = {
+    RecordStatus.IMPORTED: QT_TRANSLATE_NOOP("Status", "Imported"),
+    RecordStatus.PROCESSING: QT_TRANSLATE_NOOP("Status", "Processing"),
+    RecordStatus.NEEDS_REVIEW: QT_TRANSLATE_NOOP("Status", "Needs review"),
+    RecordStatus.RETURNED: QT_TRANSLATE_NOOP("Status", "Returned"),
+    RecordStatus.APPROVED: QT_TRANSLATE_NOOP("Status", "Approved"),
+    RecordStatus.ARCHIVED: QT_TRANSLATE_NOOP("Status", "Archived"),
+    RecordStatus.FAILED: QT_TRANSLATE_NOOP("Status", "Failed"),
+}
+
+STATUS_COLORS: dict[RecordStatus, str] = {
+    RecordStatus.IMPORTED: "#5f6b7a",
+    RecordStatus.PROCESSING: "#1d5fd1",
+    RecordStatus.NEEDS_REVIEW: "#a35a00",
+    RecordStatus.RETURNED: "#b3401b",
+    RecordStatus.APPROVED: "#18794e",
+    RecordStatus.ARCHIVED: "#0d6e6e",
+    RecordStatus.FAILED: "#b42318",
+}
+
+ROLE_LABELS: dict[Role, str] = {
+    Role.ENCODER: QT_TRANSLATE_NOOP("Roles", "Encoder"),
+    Role.REVIEWER: QT_TRANSLATE_NOOP("Roles", "Reviewer"),
+    Role.ADMIN: QT_TRANSLATE_NOOP("Roles", "Administrator"),
+}
+
+
+def _tr(context: str, text: str) -> str:
+    return QCoreApplication.translate(context, text)
+
+
+def message_for(code: str, **params: object) -> str:
+    """Translated message for an error code, with ``{placeholders}`` filled in."""
+    text = _tr(CTX, MESSAGES.get(code, MESSAGES["unexpected"]))
+    try:
+        return text.format(**params)
+    except (KeyError, IndexError, ValueError):
+        return text
+
+
+def local_time(iso_text: str | None, with_date: bool = True) -> str:
+    """UTC ISO timestamp -> this PC's local time (Philippine time on office PCs)."""
+    if not iso_text:
+        return ""
+    try:
+        moment = dt.datetime.fromisoformat(iso_text).astimezone()
+    except ValueError:
+        return iso_text
+    return moment.strftime("%Y-%m-%d %H:%M" if with_date else "%H:%M")
+
+
+def friendly_error(exc: BaseException) -> str:
+    """Plain-language text for any exception raised by a service."""
+    if isinstance(exc, ServiceError):
+        params = dict(exc.params)
+        if exc.code == "auth_locked":
+            params["time"] = local_time(str(params.get("until", "")), with_date=False)
+        text = message_for(exc.code, **params)
+        if exc.code == "auth_invalid" and "remaining" in params:
+            text += " " + message_for("auth_remaining", remaining=params["remaining"])
+        return text
+    if isinstance(exc, OSError):
+        return message_for("disk_error")
+    return message_for("unexpected")
+
+
+def status_label(status: RecordStatus | str) -> str:
+    """Translated status name."""
+    return _tr("Status", STATUS_LABELS[RecordStatus(status)])
+
+
+def role_label(role: Role | str) -> str:
+    """Translated role name."""
+    return _tr("Roles", ROLE_LABELS[Role(role)])
+
+
+def show_error(parent: QWidget | None, exc: BaseException, title: str | None = None) -> None:
+    """Log the exception (without user data) and show a friendly message box."""
+    if not isinstance(exc, ServiceError):
+        log.exception("Unexpected error shown to user", exc_info=exc)
+    QMessageBox.warning(parent, title or _tr(CTX, "ArchiveScan OCR"), friendly_error(exc))
