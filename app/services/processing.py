@@ -93,7 +93,9 @@ class ProcessingService:
                                     " AND deleted_at IS NULL").fetchall():
                 write_audit(conn, None, AuditAction.RECOVER, "record", row["uuid"],
                             {"ref_no": row["ref_no"], "stage": "correction"}, at=stamp)
-            conn.execute("UPDATE records SET ai_state = 'queued' WHERE ai_state = 'running'")
+            # an interrupted attempt does not count (as when the program closes normally)
+            conn.execute("UPDATE records SET ai_state = 'queued',"
+                         " ai_attempts = MAX(0, ai_attempts - 1) WHERE ai_state = 'running'")
             rows = conn.execute("SELECT id, uuid, ref_no, version FROM records"
                                 " WHERE status = 'processing' AND deleted_at IS NULL").fetchall()
             for row in rows:

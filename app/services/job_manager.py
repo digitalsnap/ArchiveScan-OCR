@@ -15,12 +15,13 @@ delivers on the GUI thread.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
-from app.data.models import RecordStatus
+from app.data.models import AiState, RecordStatus
 from app.services.correction import CorrectionService, ModelGate
 from app.services.processing import ProcessingService
 
@@ -94,12 +95,21 @@ class _CorrectionThread(threading.Thread):
             return False
         self.current = record.id
         self.signals.correction_started.emit(record.id)
-        chooser, note = self.gate.chooser()
-        state = self.service.run(record, chooser, note, cancel=self.stop)
-        after = self.service.documents.get_record(record.id, include_deleted=True)
-        self.gate.after_record(after.ai_note)
-        self.current = None
-        self.signals.correction_finished.emit(record.id, str(state))
+        state = AiState.RUNNING
+        try:
+            chooser, note = self.gate.chooser()
+            state = self.service.run(record, chooser, note, cancel=self.stop)
+            after = self.service.documents.get_record(record.id, include_deleted=True)
+            self.gate.after_record(after.ai_note)
+        except Exception:
+            # e.g. the archive was busy on another PC: count it as a failed attempt (back of
+            # the line, at most twice) so the record is not left "running" until a restart
+            with contextlib.suppress(Exception):
+                state = self.service.attempt_failed(record, "unexpected")
+            raise
+        finally:
+            self.current = None
+            self.signals.correction_finished.emit(record.id, str(state))
         return True
 
 

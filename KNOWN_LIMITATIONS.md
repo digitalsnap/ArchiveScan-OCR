@@ -1,4 +1,4 @@
-# Known limitations (v0.4.0)
+# Known limitations (v0.5.0)
 
 ## Reading text
 
@@ -44,6 +44,8 @@
   abbreviations and mixed-language documents produce more highlighted words.
 - **PDF resolution is assumed.** PDF pages are rendered at 300 DPI, so a low-resolution
   scan saved inside a PDF does not trigger the "below 250 DPI" warning.
+- **PDFs protected with a password cannot be imported.** The Import screen names the file
+  and says so; save a copy of the PDF without the password, or scan the pages again.
 
 ## Automatic correction
 

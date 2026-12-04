@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import traceback
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -30,7 +32,15 @@ from app.ui.dialogs import make_primary
 from app.ui.messages import friendly_error, show_error
 from app.ui.metadata_form import MetadataForm
 
+log = logging.getLogger(__name__)
 FILE_FILTER = "Scans (*.jpg *.jpeg *.png *.tif *.tiff *.pdf)"
+
+
+def _log_unexpected(exc: BaseException) -> None:
+    """Error type and the code line it came from; not its text, which can hold a file name."""
+    frames = traceback.extract_tb(exc.__traceback__)
+    where = f"{Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else "?"
+    log.error("Could not inspect a scan: %s at %s", type(exc).__name__, where)
 
 
 class ImportView(QWidget):
@@ -145,6 +155,9 @@ class ImportView(QWidget):
                     known.add(path.resolve())
                 except ServiceError as exc:
                     problems.append(friendly_error(exc))
+                except Exception as exc:  # never fail silently (0.2.0 lost PDFs this way)
+                    _log_unexpected(exc)
+                    problems.append(f"{path.name}: {friendly_error(exc)}")
         self._refresh()
         if problems:
             QMessageBox.warning(self, self.tr("Some files were not added"),

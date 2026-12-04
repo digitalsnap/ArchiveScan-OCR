@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from docx import Document
 from PIL import Image, ImageDraw
-from PySide6.QtWidgets import QDialog, QMessageBox
+from PySide6.QtWidgets import QDialog, QMessageBox, QPushButton
 
 from app.config import AiPack, BootstrapConfig, find_ai_pack
 from app.data.models import AiState, RecordStatus, Role
@@ -181,6 +181,56 @@ def test_import_warns_about_low_dpi_and_starts_reading(session, qtbot, tmp_path)
     assert statuses == {"RES-2024-07-1": RecordStatus.NEEDS_REVIEW,
                         "RES-2024-07-2": RecordStatus.NEEDS_REVIEW}
     assert sum(p.low_dpi for i in ids for p in services.documents.pages(i)) == 1
+
+
+def test_import_adds_pdfs_and_names_files_it_cannot_open(session, qtbot, tmp_path,
+                                                         monkeypatch) -> None:
+    _services, _jobs, users, context = session
+    view = ImportView(context(users["encoder"]))
+    qtbot.addWidget(view)
+    folder = tmp_path / "in"
+    good = _scan(folder, "page.png")
+    pdf = folder / "two pages.pdf"
+    page = Image.open(good).convert("RGB")
+    page.save(pdf, save_all=True, append_images=[page], resolution=300)
+    broken = folder / "protected.pdf"
+    broken.write_bytes(b"not really a pdf")
+    warnings: list[str] = []
+    monkeypatch.setattr(QMessageBox, "warning",
+                        staticmethod(lambda _parent, _title, text: warnings.append(text)))
+
+    view.add_paths([pdf, broken])
+    assert [info.path.name for info in view.files] == ["two pages.pdf"]
+    assert view.files[0].pages == 2
+    assert len(warnings) == 1 and "protected.pdf" in warnings[0]
+
+    # Anything unexpected (0.2.0: a missing DLL) is shown too, never swallowed.
+    def broken_reader(_path):
+        raise ImportError("DLL load failed")
+
+    monkeypatch.setattr("app.engine.imageio.scan_info", broken_reader)
+    view.add_paths([good])
+    assert len(view.files) == 1
+    assert len(warnings) == 2 and warnings[1].startswith("page.png: ")
+
+
+def test_add_files_button_offers_pdf(session, qtbot, tmp_path, monkeypatch) -> None:
+    _services, _jobs, users, context = session
+    view = ImportView(context(users["encoder"]))
+    qtbot.addWidget(view)
+    pdf = tmp_path / "scan.pdf"
+    Image.new("RGB", (850, 1100), "white").save(pdf, resolution=100)
+    asked: list[str] = []
+
+    def pick(_parent, _caption, _folder, filter_):
+        asked.append(filter_)
+        return [str(pdf)], filter_
+
+    monkeypatch.setattr("app.ui.import_view.QFileDialog.getOpenFileNames", staticmethod(pick))
+    button = next(b for b in view.findChildren(QPushButton) if b.text().startswith("Add files"))
+    button.click()
+    assert "*.pdf" in asked[0]
+    assert [info.path.name for info in view.files] == ["scan.pdf"]
 
 
 def test_queue_lists_and_filters_records(session, qtbot, tmp_path) -> None:

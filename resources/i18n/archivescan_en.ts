@@ -652,6 +652,10 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>{name} could not be opened. The file may be damaged, or it is a PDF protected with a password. Scan the pages again, or save the PDF without a password.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Write a short note so the encoder knows what to fix.</source>
         <translation type="unfinished"></translation>
     </message>

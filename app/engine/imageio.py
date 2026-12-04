@@ -94,7 +94,10 @@ def scan_info(path: Path) -> ScanInfo:
     if suffix in PDF_EXTENSIONS:
         import pypdfium2 as pdfium
 
-        pdf = pdfium.PdfDocument(str(path))
+        try:
+            pdf = pdfium.PdfDocument(str(path))
+        except pdfium.PdfiumError as exc:  # damaged, not really a PDF, or password-protected
+            raise UnsupportedFileError(path.name) from exc
         try:
             return ScanInfo(path, len(pdf), PDF_RENDER_DPI)
         finally:

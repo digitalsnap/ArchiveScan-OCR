@@ -130,7 +130,7 @@ class DocumentService:
             try:
                 infos.append(imageio.scan_info(path))
             except imageio.UnsupportedFileError as exc:
-                raise ValidationError("file_unreadable", name=path.name) from exc
+                raise ValidationError("scan_unreadable", name=path.name) from exc
         return infos
 
     def import_record(self, actor: User, files: list[Path], meta: RecordMetadata) -> Record:

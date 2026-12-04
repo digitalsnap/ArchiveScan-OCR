@@ -447,6 +447,10 @@ TRANSLATIONS: dict[str, str] = {
         "Hindi suportadong scan ang {name}. Gumamit ng JPG, PNG, TIFF o PDF.",
     "A scan could not be opened. The file may be damaged; scan the page again.":
         "Hindi mabuksan ang isang scan. Maaaring sira ang file; i-scan muli ang pahina.",
+    "{name} could not be opened. The file may be damaged, or it is a PDF protected with a "
+    "password. Scan the pages again, or save the PDF without a password.":
+        "Hindi mabuksan ang {name}. Maaaring sira ang file, o PDF ito na may password. "
+        "I-scan muli ang mga pahina, o i-save ang PDF nang walang password.",
     "Write a short note so the encoder knows what to fix.":
         "Sumulat ng maikling tala para malaman ng encoder ang aayusin.",
     "Saving as .doc needs Microsoft Word or LibreOffice, and neither is installed on this "

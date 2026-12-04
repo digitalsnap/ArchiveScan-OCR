@@ -206,6 +206,45 @@ def test_crash_mid_correction_keeps_the_place_in_line(make_services, tmp_path) -
     assert any(e.details.get("stage") == "correction" for e in list_audit(services.db))
 
 
+def test_a_crash_does_not_use_up_an_attempt(make_services, tmp_path) -> None:
+    services = _services(make_services, MisreadEngine())
+    _, encoder, _ = make_users(services)
+    [rid] = _import(services, encoder, tmp_path, 1)
+    services.processing.process_record(rid)
+    for _ in range(3):  # three power cuts in a row while it is being corrected
+        assert services.correction.claim_next().id == rid
+        services.processing.recover_interrupted()
+    broken = CorrectionService(services.db, services.documents,
+                               lexicon_factory=lambda: (_ for _ in ()).throw(RuntimeError))
+    assert broken.run(broken.claim_next()) == AiState.QUEUED  # still a second chance
+
+
+def test_an_error_after_claiming_does_not_leave_the_record_running(qtbot, make_services,
+                                                                  tmp_path) -> None:
+    from app.services.job_manager import JobManager
+
+    services = _services(make_services, MisreadEngine())
+    _, encoder, _ = make_users(services)
+    [rid] = _import(services, encoder, tmp_path, 1)
+    services.processing.process_record(rid)
+
+    class LockedGate(_FixedGate):  # e.g. the archive is busy on another PC
+        def chooser(self):
+            raise sqlite3.OperationalError("database is locked")
+
+    manager = JobManager(services.processing, workers=1, correction=services.correction,
+                         gate=LockedGate(services.settings, _SlowTie()))
+    finished: list[str] = []
+    manager.correction_finished.connect(lambda _rid, state: finished.append(state))
+    manager.start_correction()
+    qtbot.waitUntil(lambda: len(finished) == 2, timeout=30_000)  # tried twice, then sent on
+    manager.shutdown()
+    record = services.documents.get_record(rid)
+    assert finished == ["queued", "failed"]
+    assert record.ai_state == AiState.FAILED and record.submitted_at
+    assert manager.correcting_id() is None and not manager.is_busy()
+
+
 # --------------------------------------------------------------------------- the model gate
 class _FakeHelper(ModelHelper):
     def __init__(self, runtime, model, threads):

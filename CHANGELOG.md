@@ -3,6 +3,21 @@
 What changed in each version of ArchiveScan OCR, newest first. The version is shown in
 Help > About, in the installer's file name, and in the program's file properties.
 
+## 0.5.0 (2026-12-05)
+
+**Import**
+
+- A PDF that cannot be opened (damaged, not really a PDF, or protected with a password) is
+  no longer skipped without a word: the Import screen names the file and says what to do.
+  Any other problem while adding a file is shown too, instead of nothing happening.
+
+**Automatic correction**
+
+- A record no longer stays "correcting automatically" until the program is restarted when
+  the archive is busy (for example on a shared network folder) just as its turn comes. It
+  is tried again later, and after a second failure sent for approval as it was read.
+- A power cut during correction no longer uses up one of the record's two attempts.
+
 ## 0.4.0 (2026-12-04)
 
 **Automatic correction**

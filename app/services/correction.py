@@ -109,7 +109,7 @@ class CorrectionService:
         try:
             version = self.documents.current_version(record.id)
             if version is None:
-                return self._finish_failed(record, "no_text")
+                return self.attempt_failed(record, "no_text")
             if version.source != "ocr":  # a person saved it before its turn came
                 return self._skip(record.id)
             report = Corrector(self.lexicon()).correct(
@@ -120,7 +120,7 @@ class CorrectionService:
             return AiState.QUEUED
         except Exception:
             log.exception("Automatic correction failed for record %s", record.uuid)
-            return self._finish_failed(record, "unexpected")
+            return self.attempt_failed(record, "unexpected")
 
     def _skip(self, record_id: int) -> AiState:
         with self.db.transaction() as conn:
@@ -165,7 +165,7 @@ class CorrectionService:
                          {"version_no": version_no, **report.to_details()})
         return AiState.DONE
 
-    def _finish_failed(self, record: Record, code: str) -> AiState:
+    def attempt_failed(self, record: Record, code: str) -> AiState:
         """Retry later (back of the line), or after the last attempt send it on as read."""
         stamp = iso(self.clock())
         with self.db.transaction() as conn:

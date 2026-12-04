@@ -83,6 +83,18 @@ def test_unsupported_and_corrupt_files_raise(tmp_path: Path) -> None:
     assert imageio.is_supported(Path("SCAN.JPEG"))
 
 
+@pytest.mark.parametrize("content", [b"not a pdf", b"%PDF-1.7\n1 0 obj\n<<", b""])
+def test_damaged_pdf_is_reported_not_raised_raw(tmp_path: Path, content: bytes) -> None:
+    """The import screen's check of a PDF raises UnsupportedFileError, like loading does
+    (a raw pdfium error used to escape and the file was silently not added)."""
+    bad = tmp_path / "scan.pdf"
+    bad.write_bytes(content)
+    with pytest.raises(imageio.UnsupportedFileError):
+        imageio.scan_info(bad)
+    with pytest.raises(imageio.UnsupportedFileError):
+        imageio.load_pages(bad)
+
+
 def test_save_png_round_trip(tmp_path: Path) -> None:
     arr = np.random.default_rng(1).integers(0, 255, (30, 20, 3), dtype=np.uint8)
     out = tmp_path / "sub" / "p.png"

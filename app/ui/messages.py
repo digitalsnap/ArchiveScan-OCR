@@ -73,6 +73,10 @@ MESSAGES: dict[str, str] = {
     "file_unreadable": QT_TRANSLATE_NOOP(
         "Messages", "A scan could not be opened. The file may be damaged; scan the page "
         "again."),
+    "scan_unreadable": QT_TRANSLATE_NOOP(
+        "Messages", "{name} could not be opened. The file may be damaged, or it is a PDF "
+        "protected with a password. Scan the pages again, or save the PDF without a "
+        "password."),
     "note_required": QT_TRANSLATE_NOOP(
         "Messages", "Write a short note so the encoder knows what to fix."),
     "doc_converter_missing": QT_TRANSLATE_NOOP(
