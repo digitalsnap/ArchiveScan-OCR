@@ -37,6 +37,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QTextEdit, QWidget
 
 from app.engine.document import Block, EditableDocument, Picture, Run
+from app.engine.geometry import PageSetup
 from app.ui.theme import WEAK_BG
 
 _USER = QTextFormat.Property.UserProperty.value
@@ -48,14 +49,60 @@ PICTURE_ALIGN = _USER + 5  # image properties: the Picture the image came from
 PICTURE_WIDTH = _USER + 6
 PICTURE_HEIGHT = _USER + 7
 PICTURE_DPI = _USER + 8
+SPACE_BEFORE = _USER + 9   # block properties: spacing measured on the scan (points)
+LINE_SPACING = _USER + 10
+INDENT = _USER + 11
+FIRST_INDENT = _USER + 12
+ALIGNMENT = _USER + 13
+COLUMN_WIDTHS = _USER + 14  # table property: column widths in points, comma-separated
 OBJECT = "￼"          # character Qt uses for an inline image
 SCREEN_DPI = 96
 LINE_PICTURE_PX = 620      # widest picture on its own line
 SIDE_PICTURE_PX = 130      # widest picture beside text
 ALIGN = {"left": Qt.AlignmentFlag.AlignLeft, "center": Qt.AlignmentFlag.AlignHCenter,
-         "right": Qt.AlignmentFlag.AlignRight}
+         "right": Qt.AlignmentFlag.AlignRight, "justify": Qt.AlignmentFlag.AlignJustify}
+PT_TO_PX = SCREEN_DPI / 72
+MAX_INDENT_PX = 320  # deeper indents (signature blocks) are shown shallower on screen
 LINE_BREAK = " "  # soft line break inside a paragraph (Shift+Enter)
 HEADING_SIZES = {1: 16.0, 2: 13.5, 3: 12.5}
+
+
+def _set_spacing(fmt: QTextBlockFormat, block: Block) -> None:
+    """Keep the block's measured spacing on the text block; show indents and alignment."""
+    if block.space_before is not None:
+        fmt.setProperty(SPACE_BEFORE, float(block.space_before))
+    if block.line_spacing is not None:
+        fmt.setProperty(LINE_SPACING, float(block.line_spacing))
+    if block.indent:
+        fmt.setProperty(INDENT, float(block.indent))
+        fmt.setLeftMargin(min(MAX_INDENT_PX, block.indent * PT_TO_PX))
+    if block.first_indent:
+        fmt.setProperty(FIRST_INDENT, float(block.first_indent))
+        fmt.setTextIndent(block.first_indent * PT_TO_PX)
+    if block.alignment:
+        fmt.setProperty(ALIGNMENT, block.alignment)
+        if block.alignment in ALIGN:
+            fmt.setAlignment(ALIGN[block.alignment])
+
+
+def _spacing_of(fmt: QTextFormat) -> dict:
+    """Spacing fields of a Block, read back from a text block (or table) format."""
+    return {"space_before": fmt.doubleProperty(SPACE_BEFORE)
+            if fmt.hasProperty(SPACE_BEFORE) else None,
+            "line_spacing": fmt.doubleProperty(LINE_SPACING)
+            if fmt.hasProperty(LINE_SPACING) else None,
+            "indent": fmt.doubleProperty(INDENT), "first_indent": fmt.doubleProperty(FIRST_INDENT),
+            "alignment": fmt.stringProperty(ALIGNMENT)}
+
+
+def _column_widths(table: QTextTable) -> list[float]:
+    """Measured column widths of a table, while it still has that many columns."""
+    text = table.format().stringProperty(COLUMN_WIDTHS)
+    try:
+        widths = [float(w) for w in text.split(",")] if text else []
+    except ValueError:
+        return []
+    return widths if len(widths) == table.columns() else []
 
 
 def _char_format(ref: str | None = None, weak: bool = False, heading: int = 0) -> QTextCharFormat:
@@ -87,6 +134,7 @@ class DocumentEditor(QTextEdit):
         self.setTabChangesFocus(False)
         self._ocr_text: dict[str, str] = {}
         self._image_root: Path | None = None
+        self._page_setups: list[PageSetup | None] = []
         self._loading = False
         self._updating = False
         self._last_ref: str | None = None
@@ -102,6 +150,7 @@ class DocumentEditor(QTextEdit):
         try:
             self._ocr_text = dict(ocr_text)
             self._image_root = image_root
+            self._page_setups = list(document.page_setups)  # paper and margins: not edited
             self.clear()
             cursor = QTextCursor(self.document())
             first = True
@@ -143,6 +192,7 @@ class DocumentEditor(QTextEdit):
             fmt.setHeadingLevel(heading)
             if heading == 1:
                 fmt.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        _set_spacing(fmt, block)
         return fmt
 
     @staticmethod
@@ -203,6 +253,7 @@ class DocumentEditor(QTextEdit):
     def _insert_picture_line(self, cursor: QTextCursor, block: Block, first: bool) -> None:
         fmt = QTextBlockFormat()
         fmt.setBottomMargin(8)
+        _set_spacing(fmt, block)
         single = block.pictures[0].align if len(block.pictures) == 1 else "center"
         fmt.setAlignment(ALIGN.get(single, Qt.AlignmentFlag.AlignHCenter))
         self._new_block(cursor, first, fmt)
@@ -306,6 +357,10 @@ class DocumentEditor(QTextEdit):
         table_fmt.setCellSpacing(0)
         table_fmt.setBorderStyle(QTextTableFormat.BorderStyle.BorderStyle_Solid)
         table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 98))
+        if block.space_before is not None:
+            table_fmt.setProperty(SPACE_BEFORE, float(block.space_before))
+        if len(block.column_widths) == cols:
+            table_fmt.setProperty(COLUMN_WIDTHS, ",".join(f"{w:g}" for w in block.column_widths))
         table = cursor.insertTable(len(rows), cols, table_fmt)
         for r, row in enumerate(rows):
             for c, text in enumerate(row):
@@ -316,7 +371,7 @@ class DocumentEditor(QTextEdit):
     # ----------------------------------------------------------------- read back
     def to_document(self) -> EditableDocument:
         """The edited text as an EditableDocument."""
-        doc = EditableDocument()
+        doc = EditableDocument(page_setups=list(self._page_setups))
         page = 0
         block = self.document().begin()
         while block.isValid():
@@ -325,8 +380,10 @@ class DocumentEditor(QTextEdit):
                 if table.format().boolProperty(SIDE_ROW):
                     doc.blocks += self._side_row_blocks(table, page)
                 else:
-                    doc.blocks.append(Block(kind="table", rows=self._table_rows(table),
-                                            page=page))
+                    doc.blocks.append(Block(
+                        kind="table", rows=self._table_rows(table), page=page,
+                        space_before=_spacing_of(table.format())["space_before"],
+                        column_widths=_column_widths(table)))
                 block = table.lastCursorPosition().block().next()
                 continue
             fmt = block.blockFormat()
@@ -334,22 +391,29 @@ class DocumentEditor(QTextEdit):
                 page += 1
                 doc.blocks.append(Block(kind="page_break", page=page))
             runs, pictures = self._block_content(block)
+            spacing = _spacing_of(fmt)
             if pictures:
-                doc.blocks.append(Block(kind="picture", pictures=pictures, page=page))
+                doc.blocks.append(Block(kind="picture", pictures=pictures, page=page,
+                                        **spacing))
+                if spacing["space_before"] is not None:
+                    spacing["space_before"] = 0.0  # text typed after the pictures
             if "".join(r.text for r in runs).strip():
                 level = fmt.headingLevel()
                 doc.blocks.append(Block(kind="heading" if level else "paragraph", runs=runs,
-                                        level=level, page=page))
+                                        level=level, page=page, **spacing))
             block = block.next()
         return doc
 
-    def _cell_content(self, cell: QTextTableCell) -> tuple[list[Run], list[Picture], int]:
-        """Runs (blocks joined by line breaks), pictures and heading level of a table cell."""
+    def _cell_content(self, cell: QTextTableCell
+                      ) -> tuple[list[Run], list[Picture], int, dict]:
+        """Runs (blocks joined by line breaks), pictures, heading level and spacing of a
+        table cell."""
         runs: list[Run] = []
         pictures: list[Picture] = []
         block = cell.firstCursorPosition().block()
         last = cell.lastCursorPosition().block().blockNumber()
         level = block.blockFormat().headingLevel()
+        spacing = _spacing_of(block.blockFormat())
         while block.isValid() and block.blockNumber() <= last:
             block_runs, block_pictures = self._block_content(block)
             if runs and block_runs:
@@ -357,19 +421,22 @@ class DocumentEditor(QTextEdit):
             runs += block_runs
             pictures += block_pictures
             block = block.next()
-        return runs, pictures, level
+        return runs, pictures, level, spacing
 
     def _side_row_blocks(self, table: QTextTable, page: int) -> list[Block]:
         """A letterhead row back as a text block with side pictures (or a picture line)."""
-        _, left, _ = self._cell_content(table.cellAt(0, 0))
-        runs, middle, level = self._cell_content(table.cellAt(0, 1))
-        _, right, _ = self._cell_content(table.cellAt(0, 2))
+        _, left, _, _ = self._cell_content(table.cellAt(0, 0))
+        runs, middle, level, spacing = self._cell_content(table.cellAt(0, 1))
+        _, right, _, _ = self._cell_content(table.cellAt(0, 2))
         pictures = [dataclasses.replace(p, align="left") for p in left] + \
             [dataclasses.replace(p, align="right") for p in middle + right]
         if "".join(r.text for r in runs).strip():
             return [Block(kind="heading" if level else "paragraph", runs=runs, level=level,
-                          page=page, pictures=pictures)]
-        return [Block(kind="picture", pictures=pictures, page=page)] if pictures else []
+                          page=page, pictures=pictures, **spacing)]
+        if not pictures:
+            return []
+        return [Block(kind="picture", pictures=pictures, page=page,
+                      space_before=spacing["space_before"])]
 
     def _block_content(self, block: QTextBlock) -> tuple[list[Run], list[Picture]]:
         """Text runs and pictures of one text block."""

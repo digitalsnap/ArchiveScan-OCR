@@ -18,10 +18,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from app.engine.geometry import BlockSpacing, PageSetup, block_spacing, page_setup
 from app.engine.layout import FigureBlock, PageLayout, Paragraph, TableBlock
 
 BlockKind = Literal["heading", "paragraph", "table", "page_break", "picture"]
-SCHEMA = 2
+SCHEMA = 3
 SIDE_SHARE = 0.38  # a lone picture left of this share of the page width is left-aligned
 
 
@@ -67,7 +68,11 @@ class Picture:
 
 @dataclass
 class Block:
-    """A heading, paragraph, table, picture line or page break."""
+    """A heading, paragraph, table, picture line or page break.
+
+    The spacing fields are measured on the scan (in points); None/0/"" mean "not measured"
+    and leave the Word template's own spacing.
+    """
 
     kind: BlockKind
     runs: list[Run] = field(default_factory=list)
@@ -75,6 +80,21 @@ class Block:
     rows: list[list[str]] = field(default_factory=list)
     page: int = 0
     pictures: list[Picture] = field(default_factory=list)
+    space_before: float | None = None  # gap above the block, beyond normal line spacing
+    line_spacing: float | None = None  # from one line to the next
+    indent: float = 0.0                # left indent from the margin
+    first_indent: float = 0.0          # first line's extra indent (negative: hanging)
+    alignment: str = ""                # "left", "center", "right", "justify" or ""
+    column_widths: list[float] = field(default_factory=list)  # table columns
+
+    def set_spacing(self, spacing: BlockSpacing) -> None:
+        """Take over spacing measured on the scan."""
+        self.space_before = spacing.space_before
+        self.line_spacing = spacing.line_spacing
+        self.indent = spacing.indent
+        self.first_indent = spacing.first_indent
+        self.alignment = spacing.alignment
+        self.column_widths = list(spacing.column_widths)
 
     @property
     def text(self) -> str:
@@ -91,9 +111,10 @@ class Block:
 
 @dataclass
 class EditableDocument:
-    """Ordered blocks for all pages of a record."""
+    """Ordered blocks for all pages of a record, and each page's paper and margins."""
 
     blocks: list[Block] = field(default_factory=list)
+    page_setups: list[PageSetup | None] = field(default_factory=list)  # by page; None: unknown
 
     def plain_text(self) -> str:
         """Text for search and .txt export: blank line between blocks, a marker between pages."""
@@ -119,7 +140,8 @@ class EditableDocument:
 
     def to_dict(self) -> dict[str, Any]:
         """Plain dict for JSON storage."""
-        return {"schema": SCHEMA, "blocks": [asdict(b) for b in self.blocks]}
+        return {"schema": SCHEMA, "blocks": [asdict(b) for b in self.blocks],
+                "pages": [s.to_dict() if s else None for s in self.page_setups]}
 
     def to_json(self) -> str:
         """Compact JSON string."""
@@ -134,8 +156,14 @@ class EditableDocument:
             pictures = [Picture.from_dict(p) for p in raw.get("pictures", [])]
             blocks.append(Block(kind=raw["kind"], runs=runs, level=raw.get("level", 0),
                                 rows=raw.get("rows", []), page=raw.get("page", 0),
-                                pictures=pictures))
-        return cls(blocks)
+                                pictures=pictures, space_before=raw.get("space_before"),
+                                line_spacing=raw.get("line_spacing"),
+                                indent=raw.get("indent", 0.0),
+                                first_indent=raw.get("first_indent", 0.0),
+                                alignment=raw.get("alignment", ""),
+                                column_widths=raw.get("column_widths", [])))
+        setups = [PageSetup.from_dict(s) if s else None for s in data.get("pages", [])]
+        return cls(blocks, setups)
 
     def pictures(self) -> list[Picture]:
         """Every picture in the document, in order."""
@@ -203,16 +231,19 @@ def document_from_layout(pages: list[PageLayout], threshold: float,
     for n, page in enumerate(pages):
         if n:
             doc.blocks.append(Block(kind="page_break", page=page.page_index))
-        for block in page.blocks:
+        doc.page_setups.append(page_setup(page))
+        for block, spacing in zip(page.blocks, block_spacing(page), strict=True):
             if isinstance(block, FigureBlock):
-                doc.blocks += _figure_blocks(block, page, threshold, pictures or {})
+                made = _figure_blocks(block, page, threshold, pictures or {})
             elif isinstance(block, TableBlock):
-                doc.blocks.append(Block(kind="table", rows=block.rows_text(),
-                                        page=page.page_index))
+                made = [Block(kind="table", rows=block.rows_text(), page=page.page_index)]
             elif block.kind == "heading":
-                doc.blocks.append(Block(kind="heading", level=block.level, page=page.page_index,
-                                        runs=_paragraph_runs(block, page.page_index, threshold)))
+                made = [Block(kind="heading", level=block.level, page=page.page_index,
+                              runs=_paragraph_runs(block, page.page_index, threshold))]
             else:
-                doc.blocks.append(Block(kind="paragraph", page=page.page_index,
-                                        runs=_paragraph_runs(block, page.page_index, threshold)))
+                made = [Block(kind="paragraph", page=page.page_index,
+                              runs=_paragraph_runs(block, page.page_index, threshold))]
+            for item in made:
+                item.set_spacing(spacing)
+            doc.blocks += made
     return doc

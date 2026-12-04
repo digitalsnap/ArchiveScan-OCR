@@ -14,6 +14,7 @@ HEADING_RATIO = 1.25        # line height vs page median that marks a heading
 HEADING1_RATIO = 1.6
 HEADING_MAX_WORDS = 16
 PARAGRAPH_GAP_RATIO = 1.15  # vertical gap (in line heights) that splits a paragraph
+COLUMN_REACH = 2.5          # line heights: text this close above/below column text joins it
 
 
 @dataclass
@@ -160,6 +161,8 @@ class PageLayout:
     width: int
     height: int
     blocks: list[LayoutBlock] = field(default_factory=list)
+    dpi: int = 300        # resolution of the page image
+    skew: float = 0.0     # degrees the page was straightened by (its canvas grew)
 
 
 def group_lines(words: list[OcrWord], indices: list[int]) -> list[Line]:
@@ -220,12 +223,13 @@ def mark_headings(paragraphs: list[Paragraph]) -> None:
 SHORT_LINE_RATIO = 0.7  # lines shorter than this share of the text width are not wrapped prose
 
 
-def mark_line_breaks(paragraphs: list[Paragraph], multi_column: bool) -> None:
+def mark_line_breaks(paragraphs: list[Paragraph], columns: list[LayoutBlock]) -> None:
     """Flag paragraphs whose line breaks are intentional (letterheads, signature blocks).
 
     Wrapped prose fills its column, so its breaks are dropped when text is reflowed. A
     block is kept line-by-line when its lines are centred on each other with ragged left
-    edges, or (on single-column pages) when every line is well short of the text width.
+    edges, or (outside ``columns``, see :func:`column_blocks`) when every line is well
+    short of the text width.
     """
     flowing = [p for p in paragraphs if p.kind == "paragraph"]
     all_lines = [line for p in flowing for line in p.lines]
@@ -240,9 +244,10 @@ def mark_line_breaks(paragraphs: list[Paragraph], multi_column: bool) -> None:
         centres = [(line.left + line.right) / 2 for line in para.lines]
         centred = (max(lefts) - min(lefts) > 2 * unit
                    and max(centres) - min(centres) < 1.5 * unit)
-        reference = max(line.width for line in para.lines) if multi_column else text_width
+        in_column = any(para is block for block in columns)
+        reference = max(line.width for line in para.lines) if in_column else text_width
         short = all(line.width < SHORT_LINE_RATIO * reference for line in para.lines)
-        para.keep_lines = centred or (short and not multi_column)
+        para.keep_lines = centred or (short and not in_column)
 
 
 def assign_table_words(
@@ -287,6 +292,7 @@ def order_cell_words(items: list[tuple[int, OcrWord]]) -> list[tuple[int, OcrWor
 def build_page_layout(
     words: list[OcrWord], width: int, height: int, page_index: int = 0,
     tables: list[TableRegion] | None = None, figures: list[Figure] | None = None,
+    dpi: int | None = None, skew: float = 0.0,
 ) -> PageLayout:
     """Build the reading-order layout of one page from its OCR words (and pictures)."""
     table_blocks, flow = assign_table_words(words, tables or [])
@@ -300,11 +306,12 @@ def build_page_layout(
         position = next((i for i, b in enumerate(blocks) if b.top > table.top), len(blocks))
         blocks.insert(position, table)
     multi_column = has_columns(blocks)  # pictures beside a letterhead are not columns
-    mark_line_breaks(paragraphs, multi_column)
+    mark_line_breaks(paragraphs, column_blocks(blocks))
     ordered = blocks if multi_column else sorted(blocks, key=lambda b: (b.bbox[1], b.bbox[0]))
     if figures:
         ordered = place_figures(ordered, figures)
-    return PageLayout(page_index=page_index, width=width, height=height, blocks=ordered)
+    return PageLayout(page_index=page_index, width=width, height=height, blocks=ordered,
+                      dpi=dpi or 300, skew=skew)
 
 
 def place_figures(blocks: list[LayoutBlock], figures: list[Figure]) -> list[LayoutBlock]:
@@ -358,6 +365,42 @@ def has_columns(blocks: list[LayoutBlock]) -> bool:
     boxes = [b.bbox for b in blocks]
     return any(_side_by_side(boxes[i], boxes[j])
                for i in range(len(boxes)) for j in range(i + 1, len(boxes)))
+
+
+def column_blocks(blocks: list[LayoutBlock]) -> list[LayoutBlock]:
+    """Blocks set in columns.
+
+    Blocks side by side with another block are in columns; so are blocks stacked closely
+    above or below one of them in the same column. Text that spans the gap between the
+    columns (a title over them) or stands well apart (a signature block under them) is not.
+    """
+    members = [b for b in blocks
+               if any(o is not b and _side_by_side(b.bbox, o.bbox) for o in blocks)]
+    if not members:
+        return []
+    gutters = [(a.bbox[2], b.bbox[0]) for a in members for b in members
+               if a.bbox[2] < b.bbox[0] and _side_by_side(a.bbox, b.bbox)]
+    heights = [b.height for b in blocks if isinstance(b, Paragraph)]
+    reach = COLUMN_REACH * (statistics.median(heights) if heights else 40.0)
+
+    def crosses_gutter(box: tuple[int, int, int, int]) -> bool:
+        return any(box[0] < start and box[2] > end for start, end in gutters)
+
+    def stacked(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
+        overlap = min(a[2], b[2]) - max(a[0], b[0])
+        gap = max(a[1] - b[3], b[1] - a[3])
+        return overlap > 0 and gap <= reach
+
+    grew = True
+    while grew:
+        grew = False
+        for block in blocks:
+            if any(block is m for m in members) or crosses_gutter(block.bbox):
+                continue
+            if any(stacked(block.bbox, m.bbox) for m in members):
+                members.append(block)
+                grew = True
+    return members
 
 
 def order_blocks(blocks: list[Paragraph | TableBlock]) -> list[Paragraph | TableBlock]:

@@ -6,9 +6,11 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
 
 from app.engine.document import Block, EditableDocument, Picture, Run
+from app.engine.geometry import PageSetup
 from app.ui.document_editor import DocumentEditor
 
 pytestmark = pytest.mark.ui
@@ -84,8 +86,6 @@ def test_cursor_on_word_reports_its_ref(editor, qtbot) -> None:
 
 
 def test_enter_after_heading_starts_plain_paragraph(editor, qtbot) -> None:
-    from PySide6.QtCore import Qt
-
     cursor = editor.textCursor()
     cursor.movePosition(QTextCursor.MoveOperation.Start)
     cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)
@@ -171,3 +171,45 @@ def test_row_without_text_becomes_a_picture_line(qtbot) -> None:
     editor.textCursor().removeSelectedText()
     (line,) = editor.to_document().blocks
     assert line.kind == "picture" and line.pictures == [LEFT, RIGHT]
+
+
+# --------------------------------------------------------------------------- spacing
+def _measured() -> EditableDocument:
+    """Spacing and margins measured on the scan, which the editor must hand back unchanged."""
+    a4 = PageSetup(width=8.27, height=11.69, top=0.75, bottom=0.75, left=0.8, right=0.8)
+    return EditableDocument([
+        Block("picture", pictures=[BANNER], space_before=0.0),
+        Block("paragraph", [Run("Republika", "0:0")], pictures=[LEFT, RIGHT], space_before=12.0,
+              line_spacing=16.5),
+        Block("heading", [Run("KATIBAYAN", "0:1")], level=1, space_before=20.0,
+              line_spacing=16.5, alignment="center"),
+        Block("paragraph", [Run("Ito", "0:2"), Run(" "), Run("ay", "0:3")], space_before=12.5,
+              line_spacing=16.5, first_indent=36.0, alignment="justify"),
+        Block("paragraph", [Run("MARIA", "0:4"), Run("\n"), Run("Kapitan", "0:5")],
+              space_before=43.0, line_spacing=16.5, indent=336.0, alignment="left"),
+        Block("table", rows=[["Blg.", "Pangalan"], ["1", "Maria"]], space_before=14.0,
+              column_widths=[72.0, 216.0]),
+        Block("page_break", page=1),
+        Block("paragraph", [Run("Ikalawa", "1:0")], page=1),
+    ], [a4, None])
+
+
+def test_measured_spacing_and_margins_survive_the_editor(qtbot, tmp_path: Path) -> None:
+    (tmp_path / "processed").mkdir()
+    for picture in (LEFT, RIGHT):
+        Image.new("RGB", (picture.width, picture.height), (24, 64, 128)).save(
+            tmp_path / picture.path)
+    editor = DocumentEditor()
+    qtbot.addWidget(editor)
+    refs = {"0:0": "Republika", "0:1": "KATIBAYAN", "0:2": "Ito", "0:3": "ay", "0:4": "MARIA",
+            "0:5": "Kapitan", "1:0": "Ikalawa"}
+    editor.load(_measured(), refs, image_root=tmp_path)
+    assert editor.to_document() == _measured()
+    assert editor.select_ref("0:2")
+    block_format = editor.textCursor().blockFormat()
+    assert block_format.alignment() & Qt.AlignmentFlag.AlignJustify
+    assert block_format.textIndent() > 0  # the first-line indent is shown
+    editor.textCursor().insertText("Ito'y")
+    edited = editor.to_document().blocks[3]
+    assert edited.text == "Ito'y ay"
+    assert (edited.first_indent, edited.alignment, edited.space_before) == (36.0, "justify", 12.5)

@@ -83,7 +83,8 @@ def process_page(page: imageio.PageImage, engine: OcrEngine, options: PipelineOp
     ocr = OcrPageResult(page_index=page_index, width=width, height=height,
                         languages=options.languages, engine=engine.version(), words=words,
                         rotation=prep.rotation, skew=prep.skew)
-    layout = build_page_layout(words, width, height, page_index, tables, figures)
+    layout = build_page_layout(words, width, height, page_index, tables, figures,
+                               dpi=page.dpi or DEFAULT_DPI, skew=prep.skew)
     return PageResult(page_index=page_index, display_image=prep.display, ocr=ocr, layout=layout,
                       steps=prep.steps, dpi=page.dpi, seconds=time.perf_counter() - started,
                       figures=figures)

@@ -16,6 +16,9 @@ the image. No PDF step, and no internet: nothing ever leaves the computer.
 - Logos, seals, banners and photos are copied into the Word file as pictures, with a
   letterhead kept as logo | centred lines | logo. Remove any you do not want in the review
   screen (right-click › **Remove picture**).
+- The Word page follows the scan: paper size (A4, Letter, Folio or Legal), margins, the
+  space between paragraphs, line spacing, indents, centred/right/justified text and ruled
+  table column widths are measured on the page. Fonts come from the Word template.
 - Full-text search, local user accounts with roles, an audit log that cannot be edited, and
   English or Filipino screens.
 

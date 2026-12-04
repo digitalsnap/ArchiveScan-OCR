@@ -8,10 +8,18 @@
 - **Only tables with ruled lines are rebuilt as Word tables.** Tables without lines,
   merged or split cells, tables inside tables, rotated tables and tables that continue onto
   the next page come out as ordinary paragraphs, or as a simple grid that may need fixing.
-- **Layout is simplified.** The Word file keeps headings, paragraphs, intentional line
-  breaks (letterheads, signature blocks), ruled tables, page breaks and pictures (see
-  below). Fonts, bold and italic, exact positions and columns are not copied; the original
-  scan is kept in the archive for that.
+- **Layout is close, not exact.** The Word file keeps headings, paragraphs, intentional
+  line breaks (letterheads, signature blocks), ruled tables, page breaks and pictures (see
+  below). Each page gets the scan's paper size and margins, and each paragraph its space
+  above, line spacing, indents and alignment, measured from where the text sits on the
+  scan. Not copied: fonts and font sizes (the Word template's are used, so lines can wrap
+  at different words), bold and italic, and columns (two-column pages come out as one
+  column). Signature blocks may sit a little left of where they were, so a wider font still
+  fits on their lines. The paper size is a guess from the scan's size: a phone photo or a
+  partly cropped page is matched to the nearest standard paper, and a page with little text
+  gets its bottom margin from its top margin. The original scan is kept in the archive.
+- **Records read before this version** keep the template's A4 page, margins and spacing
+  when exported. To get the scan's layout, import the scan again as a new record.
 - **Pictures are copied as cut-outs of the scan.** Logos, seals, banners and photos are cut
   from the cleaned page and placed in the Word file: a logo beside the letterhead lines
   becomes a borderless table (logo | lines | logo), other pictures get a line of their own,
