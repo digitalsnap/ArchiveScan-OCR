@@ -1,0 +1,1518 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="en" sourcelanguage="en">
+<context>
+    <name>AdminView</name>
+    <message>
+        <source>Users and audit log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Users</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audit log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppController</name>
+    <message>
+        <source>Choose another folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ArchiveScan OCR is already open with this archive folder, on this computer or on another one. Close the other copy first.
+
+If you are sure no other copy is running (for example after a power cut on another computer), you can open the archive anyway.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open anyway</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Audit</name>
+    <message>
+        <source>Imported</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resumed after restart</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Submitted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Approved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Returned</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reopened</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exported</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archived</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signed in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign-in failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Account locked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signed out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locked (no activity)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User added</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Password changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Password reset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AuditTab</name>
+    <message>
+        <source>All actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Action:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Action</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The audit log cannot be changed or deleted. It shows the latest 500 entries for the chosen filter.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(system)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ChangePasswordDialog</name>
+    <message>
+        <source>Change password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please choose your own password before continuing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeat new password</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExportDialog</name>
+    <message>
+        <source>Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Word document (.docx)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plain text (.txt)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Old Word format (.doc)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The .doc option needs LibreOffice, which is not installed on this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This record is approved: the file is final and has no highlights.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This record is not approved yet: words that still need checking are highlighted in yellow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>FirstRunDialog</name>
+    <message>
+        <source>Welcome to {app}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create the Administrator account</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This is the first time ArchiveScan OCR is used with this archive. The Administrator manages user accounts and settings.
+
+Records will be stored in:
+{path}
+(You can change this later in Settings.)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeat password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create account</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ImportView</name>
+    <message>
+        <source>Import scans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add scanned pages (JPG, PNG, TIFF or PDF), or drag them here. The original files are copied into the archive and are never changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>DPI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some scans are below 250 DPI. Text on them may be read less accurately. If you can, scan those pages again at 300 DPI.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How should the files be filed?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All files are pages of one record</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Each file is a separate record</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import and start reading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add scans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a folder of scans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There are no scans in that folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some files were not added</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Low resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{files} file(s), {pages} page(s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Imported {refs}. Reading has started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>LoginDialog</name>
+    <message>
+        <source>Sign in - {app}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Session locked after 15 minutes without activity.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign in to ArchiveScan OCR</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MainWindow</name>
+    <message>
+        <source>Import scans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Users and audit log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change my password…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Help</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open log folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>About ArchiveScan OCR</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signed in: {name} ({role})</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text reading ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text reading not available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A record could not be read. See the Work queue.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading {n} record(s)…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} record(s) need review</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Password changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{app} {version}
+
+Reads scanned records and turns them into editable Word documents. Works fully offline: nothing is sent over the internet.
+
+Text reading: {engine}
+Archive: {archive}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records are being read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some records are still being read. Quit anyway? They will continue the next time ArchiveScan OCR starts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Messages</name>
+    <message>
+        <source>This record could not be found. It may have been deleted. Refresh the list and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your account is not allowed to do this. Ask a Reviewer or an Administrator.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This record cannot be changed right now because of its status. Refresh and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Someone else saved a newer version of this record while you were working, so your changes were not saved. Copy any text you need, then open the record again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wrong username or password.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{remaining} more wrong attempt(s) will lock this account for 15 minutes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This account is locked after too many wrong passwords. Try again after {time}, or ask an Administrator to unlock it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This account has been switched off. Ask an Administrator.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Passwords must have at least {minimum} characters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A password cannot be only numbers. Add some letters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a password that is different from the current one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The two passwords do not match. Type them again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Usernames use 3 to 32 letters, numbers, dots, dashes or underscores, with no spaces.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That username is already used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There must always be at least one active Administrator.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Administrator account has already been created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reference number {ref_no} is already used by another record.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter a reference number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The document date is not a valid date.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose at least one language.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The reference number or title is too long.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add at least one scan to import.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file {name} cannot be found. Was it moved, or is the USB drive unplugged?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{name} is not a supported scan. Use JPG, PNG, TIFF or PDF files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scan could not be opened. The file may be damaged; scan the page again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write a short note so the encoder knows what to fix.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving as .doc needs LibreOffice, which is not installed on this computer. Use .docx instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The confidence threshold must be between 0 and 100.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The number of workers must be between 1 and {maximum}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The archived copy of the original scan has changed since it was imported. Do not use this record, and tell your Administrator.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text-reading component (Tesseract) or its language files are missing. Ask your Administrator to reinstall ArchiveScan OCR.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The computer ran out of memory reading this scan. Close other programs or turn on Energy saver, then click Retry.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The archive folder could not be written. Check that the drive is connected and not full, then try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text could not be read from this scan. Check the scan quality, then click Retry.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The archive folder could not be opened: {path}. Check that the drive is connected, or choose another folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong. Try again. If it happens again, send the log file to your Administrator (Help &gt; Open log folder).</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Metadata</name>
+    <message>
+        <source>Ordinance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Executive order</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Memorandum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Certificate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Letter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minutes of meeting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contract or agreement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Permit or clearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Report</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Office of the Mayor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sangguniang Bayan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Civil Registrar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Treasurer&apos;s Office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Assessor&apos;s Office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Engineering Office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Health Office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Social Welfare Office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records Office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>English and Filipino</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filipino and English</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cebuano and English</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>English only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filipino only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cebuano only</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MetadataForm</name>
+    <message>
+        <source>Leave blank to number automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Known</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reference no.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Document type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Document date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language of the text</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>NoteDialog</name>
+    <message>
+        <source>Return to encoder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What should the encoder fix?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For example: the date in paragraph 2 is wrong.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Return</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>QueueView</name>
+    <message>
+        <source>Work queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double-click a record to check its text. Records are read in the background; you can keep working.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read the selected failed records again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read waiting records</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All records ({n})</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading {n} record(s)…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading {n} record(s) again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Started reading {n} record(s).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No records are waiting to be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove {n} record(s) from the list? Their files stay in the archive folder and the action is recorded in the audit log.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RecordTableModel</name>
+    <message>
+        <source>Reference no.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>reading page {n} of {total}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>waiting</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ResetPasswordDialog</name>
+    <message>
+        <source>Reset password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Temporary password for {user}:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ReviewEditor</name>
+    <message>
+        <source>Review</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a record from the Queue or from Search to check its text here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom out (Ctrl + mouse wheel)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom in (Ctrl + mouse wheel)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the whole page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next word to check (F3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mark as checked (F4)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save draft</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Submit for review</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Approve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Return with note</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reopen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page {n} of {total}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text could not be read. Use Retry in the Queue.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text appears here when reading is finished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This page has not been read yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{pages} page(s) · text version {version} · last changed {when}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} word(s) to check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No words left to check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Returned by the reviewer: {note}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This record is approved, so the text is locked. A Reviewer can reopen it to make changes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Submitted for review on {when}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some pages were scanned below 250 DPI, so more words may be wrong.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That word is no longer in the text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No words left to check.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save your changes to {ref} first?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sent to a reviewer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} word(s) are still marked for checking. Approve anyway?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Approved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Returned to the encoder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reopen this record so its text can be changed? It will need to be approved again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reopened for review.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The .docx file was saved, but LibreOffice could not convert it to .doc. Try again, or use the .docx file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export finished</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved in the record&apos;s output folder:
+
+{files}</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Roles</name>
+    <message>
+        <source>Encoder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reviewer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Administrator</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ScanView</name>
+    <message>
+        <source>The scan image is not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SearchModel</name>
+    <message>
+        <source>Reference no.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Document date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Found in text</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SearchView</name>
+    <message>
+        <source>Search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search the reference number, title, office, tags and the text of every record. Word beginnings are enough: &quot;ordin&quot; finds &quot;ordinance&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words to find</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Any status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} record(s) found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing found. Try fewer or shorter words.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SettingsView</name>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading text (all computers using this archive)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default language of documents</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words read with less confidence than this are highlighted for checking.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlight words below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records read at the same time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Energy saver: read one record at a time (for older or battery-powered computers)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scan clean-up before reading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn pages that are sideways or upside down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Straighten slightly tilted pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut off dark scanner borders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove small specks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Improve faded text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert to black and white for reading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find tables with ruled lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archive folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Display language</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes to the archive folder or display language take effect after ArchiveScan OCR is restarted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the archive folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings saved. Restart ArchiveScan OCR to use the new archive folder or display language.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Status</name>
+    <message>
+        <source>Imported</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Processing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needs review</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Returned</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Approved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archived</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SystemTab</name>
+    <message>
+        <source>Program</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archive folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Database</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text reading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Languages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>.doc export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Log folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open archive folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open log folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check database</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>schema version {v}, journal {mode}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not working: {problem}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>LibreOffice is not installed, so .doc export is switched off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>check passed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The database check found a problem. Close ArchiveScan OCR, make a copy of the whole archive folder, and ask your IT support for help.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UserDialog</name>
+    <message>
+        <source>Edit user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Role</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Temporary password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The user must choose a new password at first sign-in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UsersTab</name>
+    <message>
+        <source>Username</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Role</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last sign-in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add user…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset password…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switched off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locked until {time}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Must change password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch off the account {user}? They will not be able to sign in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+</TS>

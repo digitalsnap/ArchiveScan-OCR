@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, Qt, QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QLabel, QMessageBox, QWidget
 
@@ -31,11 +31,6 @@ class UiContext:
     def can(self, permission: Permission) -> bool:
         """Shortcut for permission checks."""
         return can(self.user, permission)
-
-
-def tr(text: str, context: str = "Common") -> str:
-    """Translate a shared string."""
-    return QCoreApplication.translate(context, text)
 
 
 def page_title(text: str) -> QLabel:
