@@ -12,6 +12,9 @@ Everything comes from the page layout (OCR line and block boxes on the cleaned p
 - Spacing, per block: the gap above it beyond the normal gap between lines, the distance
   from line to line, left and first-line indents, centred, right-aligned or justified
   text, and the column widths of ruled tables.
+- Form rows: the font size of the labels (from the height of their OCR boxes), where each
+  label and the end of each fill-in line sit (tab stops, from the left margin), and the gap
+  above the row less the space Word itself puts above the letters.
 
 Lengths in :class:`PageSetup` are inches; lengths in :class:`BlockSpacing` are points.
 """
@@ -24,8 +27,10 @@ import statistics
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from app.engine.drawing import INK
 from app.engine.layout import (
     FigureBlock,
+    FormRow,
     LayoutBlock,
     PageLayout,
     Paragraph,
@@ -44,6 +49,30 @@ JUSTIFY_FLUSH = 0.35   # line heights within which line ends count as flush
 FONT_SLACK = 1.2       # template text may run this much wider than the scan's
 READABLE_CONF = 60.0
 POINTS_PER_INCH = 72.0
+LETTER_BOX = 0.8       # an OCR box around capitals is about this share of the font size
+WORD_LINE = 1.2        # a line in Word is about this many times the font size
+WORD_DESCENT = 0.25    # ... and its baseline about this share of the font size above its foot
+FONT_SIZES = (6.0, 36.0)  # smallest and largest font size measured
+TAB_ROOM = 2.0          # points: tab stops stay this far inside the right margin
+
+
+@dataclass
+class Shape:
+    """A line, box or bar of a form, drawn as printed.
+
+    Closed outlines in points: x from the left margin, y from the baseline of the form row
+    the shape goes with (down is positive). The first outline is the outer edge; any others
+    are holes in it (the inside of a box). Filled with ``fill`` (hex RGB).
+    """
+
+    paths: list[list[tuple[float, float]]] = field(default_factory=list)
+    fill: str = INK
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Shape:
+        """Rebuild from a dict made by ``dataclasses.asdict``."""
+        return cls([[(float(x), float(y)) for x, y in path] for path in data.get("paths", [])],
+                   str(data.get("fill", INK)))
 
 
 @dataclass
@@ -77,6 +106,10 @@ class BlockSpacing:
     first_indent: float = 0.0
     alignment: str = ""  # "left", "center", "right", "justify"; "" when not measured
     column_widths: list[float] = field(default_factory=list)  # ruled tables
+    tabs: list[tuple[float, bool]] = field(default_factory=list)  # form rows: (position, dotted)
+    font_size: float | None = None  # form rows: the labels' size on the paper
+    bar_size: float | None = None   # ... and the size of its words on a dark bar
+    shapes: list[Shape] = field(default_factory=list)  # form rows: lines and bars to draw
 
 
 def unskewed(width: float, height: float, skew_degrees: float) -> tuple[float, float]:
@@ -176,20 +209,54 @@ def block_spacing(layout: PageLayout) -> list[BlockSpacing]:
         line_gap = 0.0
     boxes = content_boxes(layout)
     area = (min(b[0] for b in boxes), max(b[2] for b in boxes)) if boxes else (0, layout.width)
+    # a photo can show a form to the edge of the picture, wider than the paper's text width:
+    # its rows are then squeezed in (tabs, indents, letters), keeping their columns in line
+    fit = 1.0
+    setup = page_setup(layout)
+    if setup is not None:
+        room = (setup.width - setup.left - setup.right) * POINTS_PER_INCH
+        wide = (area[1] - area[0]) / dpi * POINTS_PER_INCH
+        if TAB_ROOM < room < wide:
+            fit = (room - TAB_ROOM) / wide
 
     columns = column_blocks(layout.blocks)
     out: list[BlockSpacing] = []
     jumps: list[BlockSpacing] = []  # tops of new columns: nothing measured above them
     previous_bottom: int | None = None  # lowest edge so far
+    previous: object = None
+    owed = 0.0  # points the last row was set lower than on the paper (no negative space)
     for block in layout.blocks:
         spacing = BlockSpacing()
         top, bottom = block.bbox[1], block.bbox[3]
+        row = block if isinstance(block, FormRow) else None
+        if row is not None:
+            _place_row(row, spacing, area, points, fit)
         if previous_bottom is not None:
-            if top < previous_bottom:
+            if row is not None and isinstance(previous, FormRow):
+                # one form row after another: baseline to baseline, less Word's line and the
+                # change in how far below its baseline each line reaches (their boxes grow
+                # when a photo is a little tilted, so box edges are not used). A row printed
+                # closer than Word can set it is made up for by the rows after it.
+                size = max(spacing.font_size or 0.0, spacing.bar_size or 0.0)
+                before = max(out[-1].font_size or 0.0, out[-1].bar_size or 0.0)
+                foot = WORD_DESCENT * (before - size)
+                pitch = (row.baseline - previous.baseline) / dpi * POINTS_PER_INCH
+                want = pitch - WORD_LINE * size - foot - owed
+                spacing.space_before = max(0.0, round(want * 2) / 2)
+                owed = spacing.space_before - want  # rounding included, so nothing adds up
+            elif top < previous_bottom:
                 jumps.append(spacing)
+            elif row is not None:  # Word puts its own space above the letters: take it off
+                # (a blank row's box is its line, at the foot of Word's line: no letters above)
+                size = max(spacing.font_size or 0.0, spacing.bar_size or 0.0)
+                above = max(row.text_height, row.bar_height) if row.words else 0.0
+                lead = WORD_LINE * size - points(above)
+                spacing.space_before = max(0.0, round(
+                    (points(top - previous_bottom) - lead) * 2) / 2)
             else:
                 spacing.space_before = points(max(0.0, top - previous_bottom - line_gap))
         previous_bottom = bottom if previous_bottom is None else max(previous_bottom, bottom)
+        previous = block
         own = _paragraphs(block)
         if own:
             pitch = [x for p in own for x in _pitches(p)]
@@ -214,7 +281,50 @@ def block_spacing(layout: PageLayout) -> list[BlockSpacing]:
     usual = round(statistics.median(gaps) * 2) / 2 if gaps else 0.0
     for spacing in jumps:
         spacing.space_before = usual
+    _place_drawn(layout, out, area, fit)
     return out
+
+
+def _place_drawn(layout: PageLayout, out: list[BlockSpacing], area: tuple[int, int],
+                 fit: float) -> None:
+    """Each line, box or bar of a form goes with the row whose baseline is nearest its middle,
+    so it moves with that row; it is measured from the left margin and the row's baseline,
+    across scaled by ``fit`` like the row's tab stops."""
+    rows = [(n, block) for n, block in enumerate(layout.blocks) if isinstance(block, FormRow)]
+    if not rows:
+        return
+    scale = POINTS_PER_INCH / layout.dpi
+    for drawn in layout.drawn:
+        _, top, _, height = drawn.box
+        n, row = min(rows, key=lambda r: abs(r[1].baseline - (top + height / 2)))
+        base = row.baseline
+        out[n].shapes.append(Shape([[(round((x - area[0]) * scale * fit, 1),
+                                      round((y - base) * scale, 1)) for x, y in path]
+                                    for path in drawn.paths]))
+
+
+def _place_row(row: FormRow, spacing: BlockSpacing, area: tuple[int, int], points,
+               fit: float = 1.0) -> None:
+    """Font size, indent and tab stops of a form row, measured from the left margin and
+    scaled by ``fit`` (below 1 when the row is wider than the paper's text width).
+
+    A blank answer row gets the labels' size too, so its line is as tall as theirs.
+    """
+    def size(height: float) -> float:
+        measured = round(points(height) * fit / LETTER_BOX * 2) / 2
+        return min(max(measured, FONT_SIZES[0]), FONT_SIZES[1])
+
+    def across(px: float) -> float:
+        return round(points(px) * fit * 2) / 2
+
+    spacing.font_size = size(row.text_height)
+    if row.bar_height:
+        spacing.bar_size = size(row.bar_height)
+    spacing.alignment = "left"
+    indent = across(row.box[0] - area[0])
+    if indent >= INDENT_MIN * POINTS_PER_INCH:
+        spacing.indent = indent
+    spacing.tabs = [(across(stop.x - area[0]), stop.leader) for stop in row.stops]
 
 
 def _place(paragraph: Paragraph, spacing: BlockSpacing, area: tuple[int, int], dpi: int,

@@ -70,12 +70,16 @@ class SettingsView(QWidget):
         self.toggles: dict[str, QCheckBox] = {}
         for key, text in (
                 ("auto_rotate", self.tr("Turn pages that are sideways or upside down")),
+                ("find_paper", self.tr(
+                    "Phone photos: find the page and cut away what is around it")),
                 ("deskew", self.tr("Straighten slightly tilted pages")),
                 ("crop_borders", self.tr("Cut off dark scanner borders")),
                 ("denoise", self.tr("Remove small specks")),
                 ("contrast", self.tr("Improve faded text")),
                 ("threshold", self.tr("Convert to black and white for reading")),
                 ("detect_tables", self.tr("Find tables with ruled lines")),
+                ("clean_forms", self.tr(
+                    "Forms: skip dotted fill-in lines and read headings on dark bars")),
                 ("copy_pictures", self.tr(
                     "Copy logos, seals and pictures into the Word file"))):
             box = QCheckBox(text)

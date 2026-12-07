@@ -1,9 +1,13 @@
 """Image clean-up before OCR.
 
-Order: auto-rotate (Tesseract OSD) -> deskew -> border crop -> median denoise -> CLAHE
-contrast -> adaptive threshold. The first three change geometry and are applied to the
-display image too, so OCR word boxes line up with what the reviewer sees. The last three
-only change pixel values and are applied to the OCR image alone.
+Order: auto-rotate (Tesseract OSD) -> find the paper (photos only) -> deskew -> border crop
+-> median denoise -> CLAHE contrast -> adaptive threshold. The first four change geometry
+and are applied to the display image too, so OCR word boxes line up with what the reviewer
+sees. The last three only change pixel values and are applied to the OCR image alone.
+
+A page whose resolution is unknown (a phone photo: cameras record no real DPI) is looked at
+for paper on a background (:mod:`app.engine.paper`), and its resolution is estimated from
+the size of the paper, so page size, margins and the OCR engine's sense of scale are right.
 """
 
 from __future__ import annotations
@@ -14,16 +18,21 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from app.engine.imageio import LARGEST_PAGE
 from app.engine.ocr.base import Orientation
+from app.engine.paper import estimate_dpi, find_paper, flatten
 
 OrientationDetector = Callable[[np.ndarray], Orientation]
 
-MIN_OSD_CONFIDENCE = 2.0
+MIN_OSD_CONFIDENCE = 1.0  # weaker guesses are ignored (the pipeline also checks by reading)
 MAX_SKEW_DEGREES = 15.0
 MIN_SKEW_DEGREES = 0.15
 SPECK_AREA = 15            # px; smaller ink blobs count as specks when judging noise
 DESPECKLE_AREA = 8         # px; blobs removed after thresholding (a 300-DPI period is ~30 px)
 NOISY_SPECKLE_RATIO = 2.0  # specks per glyph above which thresholding is skipped
+ASSUMED_DPI = 300          # resolution assumed for pages that do not record one
+GRAINIER = 1.5             # contrast is left alone when it makes a page this much grainier
+GRAIN_FLOOR = 0.5          # ... and leaves more specks per glyph than this
 
 
 @dataclass(frozen=True)
@@ -31,6 +40,7 @@ class PreprocessOptions:
     """Which clean-up steps to run. All on by default; each can be turned off in Settings."""
 
     auto_rotate: bool = True
+    find_paper: bool = True   # photos: cut away the background around the paper
     deskew: bool = True
     crop_borders: bool = True
     denoise: bool = True
@@ -48,6 +58,7 @@ class PreprocessResult:
     skew: float = 0.0            # degrees applied by deskew (positive = counter-clockwise)
     crop: tuple[int, int, int, int] | None = None  # (x, y, w, h) kept after border crop
     steps: list[str] = field(default_factory=list)
+    dpi: int | None = None       # estimated resolution, for pages that record none
 
 
 def to_gray(image: np.ndarray) -> np.ndarray:
@@ -206,6 +217,12 @@ def despeckle(binary: np.ndarray, max_area: int = DESPECKLE_AREA) -> np.ndarray:
 def enhance(gray: np.ndarray, options: PreprocessOptions, steps: list[str]) -> np.ndarray:
     """Median denoise, CLAHE contrast and adaptive threshold, as enabled.
 
+    Contrast is not raised on a page that thresholds cleanly without it but clearly grainier
+    with it (``GRAINIER``): on an ID or certificate with a pattern printed behind its text,
+    it brings out the pattern and the text reads worse (step ``contrast:skipped-grainy``).
+    Faded pages, photos of plain paper and scans too grainy to threshold either way (whose
+    contrast-raised greyscale Tesseract reads best) still get it.
+
     Thresholding a grainy scan turns grain into thousands of specks that wreck OCR, so
     when the binarised page is speckle-dominated the cleaned grayscale is kept instead and
     Tesseract binarises it itself (step recorded as ``threshold:skipped-noisy``).
@@ -214,11 +231,20 @@ def enhance(gray: np.ndarray, options: PreprocessOptions, steps: list[str]) -> n
     if options.denoise:
         out = cv2.medianBlur(out, 3)
         steps.append("denoise")
+    binary: np.ndarray | None = None
     if options.contrast:
-        out = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(out)
-        steps.append("contrast")
+        boosted = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(out)
+        plain, sharp = adaptive_threshold(out), adaptive_threshold(boosted)
+        grain = speckle_ratio(plain)
+        if grain <= NOISY_SPECKLE_RATIO and speckle_ratio(sharp) > max(GRAINIER * grain,
+                                                                        GRAIN_FLOOR):
+            binary = plain
+            steps.append("contrast:skipped-grainy")
+        else:
+            out, binary = boosted, sharp
+            steps.append("contrast")
     if options.threshold:
-        binary = adaptive_threshold(out)
+        binary = adaptive_threshold(out) if binary is None else binary
         if speckle_ratio(binary) > NOISY_SPECKLE_RATIO:
             steps.append("threshold:skipped-noisy")
         else:
@@ -227,12 +253,23 @@ def enhance(gray: np.ndarray, options: PreprocessOptions, steps: list[str]) -> n
     return out
 
 
+def too_big_for_assumed_dpi(width: int, height: int) -> bool:
+    """True when a page this many pixels across would be larger than any paper at 300 DPI."""
+    short, long_ = sorted((width, height))
+    return short / ASSUMED_DPI > LARGEST_PAGE[0] or long_ / ASSUMED_DPI > LARGEST_PAGE[1]
+
+
 def preprocess(
     image: np.ndarray,
     options: PreprocessOptions | None = None,
     detect_orientation: OrientationDetector | None = None,
+    dpi: int | None = None,
 ) -> PreprocessResult:
-    """Run the enabled clean-up steps on a copy of ``image`` (never modified in place)."""
+    """Run the enabled clean-up steps on a copy of ``image`` (never modified in place).
+
+    ``dpi`` is the resolution the file records, or None when it records none (photos);
+    only then is the paper looked for and the resolution estimated (``result.dpi``).
+    """
     opts = options or PreprocessOptions()
     display = image.copy()
     steps: list[str] = []
@@ -247,6 +284,17 @@ def preprocess(
             display = rotate_right_angle(display, found.rotate)
             rotation = found.rotate
             steps.append(f"rotate:{rotation}")
+
+    estimated = None
+    if dpi is None:
+        paper = find_paper(to_gray(display)) if opts.find_paper else None
+        if paper is not None:
+            display = flatten(display, paper)
+            steps.append("paper:flatten" if paper.corners is not None else "paper:cut")
+        height, width = display.shape[:2]
+        if paper is not None or too_big_for_assumed_dpi(width, height):
+            estimated = estimate_dpi(width, height)
+            steps.append(f"dpi:{estimated}")
 
     if opts.deskew:
         measured = estimate_skew(to_gray(display))
@@ -264,4 +312,4 @@ def preprocess(
 
     ocr_image = enhance(to_gray(display), opts, steps)
     return PreprocessResult(display=display, ocr_image=ocr_image, rotation=rotation,
-                            skew=skew, crop=crop, steps=steps)
+                            skew=skew, crop=crop, steps=steps, dpi=estimated)

@@ -56,7 +56,7 @@ class MisreadEngine(FakeEngine):
 def _scan(tmp_path: Path) -> Path:
     path = tmp_path / "scan.png"
     if not path.exists():
-        image = Image.new("L", (600, 400), 255)
+        image = Image.new("L", (1400, 400), 255)  # wide enough for the fake engine's words
         ImageDraw.Draw(image).text((40, 40), "scan", fill=0)
         image.save(path, dpi=(300, 300))
     return path

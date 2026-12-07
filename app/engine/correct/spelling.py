@@ -8,6 +8,9 @@ Candidates are tried in tiers, most likely first:
 
 The first tier that has a real word decides. One word: that is the fix. Several: they are
 the options a language model may choose from (or the word stays for the approver).
+
+A word cut off at the edge of a photo ("HARACTER") is read well but has lost letters on one
+side; :func:`complete` puts them back in the same way, with its own tiers.
 """
 
 from __future__ import annotations
@@ -106,8 +109,12 @@ def styled(core: str, word: str, lexicons: Sequence[Lexicon], before: str) -> st
 
 
 def known(core: str, lexicons: Sequence[Lexicon]) -> bool:
-    """True if any word list has the word."""
-    return any(core in lex for lex in lexicons)
+    """True if any word list has the word, or it joins real words with hyphens ("bio-data")."""
+    if any(core in lex for lex in lexicons):
+        return True
+    parts = core.split("-")
+    return len(parts) > 1 and all(len(p) > 1 and any(p in lex for lex in lexicons)
+                                  for p in parts)
 
 
 def suggest(core: str, base: Lexicon, local: Sequence[Lexicon] = (),
@@ -141,4 +148,43 @@ def suggest(core: str, base: Lexicon, local: Sequence[Lexicon] = (),
             return Suggestion("fix", found[0])
         if found:
             return Suggestion("choose", options=list(dict.fromkeys(found))[:MAX_OPTIONS])
+    return Suggestion("none")
+
+
+def _restored(low: str, cut: str) -> list[set[str]]:
+    """Readings with letters put back on the cut side, fewest changes first: one letter lost;
+    one lost and the half-cut letter at the edge misread; two lost."""
+    if cut == "end":
+        return [{w[::-1] for w in tier} for tier in _restored(low[::-1], "start")]
+    return [{c + low for c in LETTERS},
+            {a + b + low[1:] for a in LETTERS for b in LETTERS},
+            {a + b + low for a in LETTERS for b in LETTERS}]
+
+
+def complete(core: str, cut: str, base: Lexicon, local: Sequence[Lexicon] = (),
+             before: str = "") -> Suggestion:
+    """Put back the letters of a word cut off at the edge of a photo ("HARACTER" ->
+    "CHARACTER"); ``cut`` is the side that ran off, "start" or "end".
+
+    A real word is kept. Otherwise the first tier of :func:`_restored` with a real word
+    decides, trying the page's own words and approved records' words before the general
+    lists (on a page that says "NBI NUMBER", "JMBER" is "NUMBER"). More than
+    ``MAX_OPTIONS`` words is too many to guess from: the word stays for the approver.
+    """
+    lexicons = [*local, base]
+    if not core or known(core, lexicons):
+        return Suggestion("keep")
+    low = core.lower()
+    if len(low) < 3 or not _PLAIN_WORD.fullmatch(low):
+        return Suggestion("none")
+    for tier in _restored(low, cut):
+        for lists in (local, (base,)):
+            found = sorted(w for w in tier if any(w in lex for lex in lists))
+            if len(found) > MAX_OPTIONS:
+                return Suggestion("none")
+            options = list(dict.fromkeys(styled(core, w, lexicons, before) for w in found))
+            if len(options) == 1:
+                return Suggestion("fix", options[0])
+            if options:
+                return Suggestion("choose", options=options)
     return Suggestion("none")

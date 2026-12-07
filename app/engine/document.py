@@ -8,6 +8,13 @@ changed by automatic correction keeps the OCR reading in ``ai_from`` until it is
 Pictures cut from the scan (logos, seals, banners) are files in the record folder. A
 ``picture`` block holds pictures on their own line; a heading or paragraph with pictures is a
 letterhead-style row with its pictures on the left and right of the text.
+
+A row of a form is a paragraph with tab stops (``tabs``, from the left margin) where its
+labels sit on the paper; each ``"\t"`` run goes to the next stop, along a dotted line when
+the stop is dotted (a fill-in line). Words printed white on a dark bar have ``bar`` set;
+they are printed at ``bar_size`` (a section heading is larger than the labels beside it).
+The form's lines, boxes and dark bars are ``shapes`` of the row they sit by, drawn behind its
+text where they are on the paper.
 """
 
 from __future__ import annotations
@@ -19,11 +26,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from app.engine.geometry import BlockSpacing, PageSetup, block_spacing, page_setup
-from app.engine.layout import FigureBlock, PageLayout, Paragraph, TableBlock
+from app.engine.geometry import BlockSpacing, PageSetup, Shape, block_spacing, page_setup
+from app.engine.layout import FigureBlock, FormRow, PageLayout, Paragraph, TableBlock
+from app.engine.ocr.base import OcrWord
 
 BlockKind = Literal["heading", "paragraph", "table", "page_break", "picture"]
-SCHEMA = 4  # 4: Run.ai_from
+SCHEMA = 6  # 4: Run.ai_from; 5: Block.tabs, font_size, bar_size, shapes; Run.bar; 6: Run.cut
 SIDE_SHARE = 0.38  # a lone picture left of this share of the page width is left-aligned
 
 
@@ -35,6 +43,8 @@ class Run:
     ref: str | None = None
     weak: bool = False
     ai_from: str | None = None  # the OCR reading, when automatic correction changed the word
+    bar: bool = False           # printed white on a dark bar (a form's section heading)
+    cut: str = ""               # "start"/"end": ran off the photo there, letters may be missing
 
 
 @dataclass
@@ -88,6 +98,14 @@ class Block:
     first_indent: float = 0.0          # first line's extra indent (negative: hanging)
     alignment: str = ""                # "left", "center", "right", "justify" or ""
     column_widths: list[float] = field(default_factory=list)  # table columns
+    tabs: list[tuple[float, bool]] = field(default_factory=list)  # (position, dotted leader)
+    font_size: float | None = None     # points, when measured (form rows)
+    bar_size: float | None = None      # points: words on a dark bar, when measured
+    shapes: list[Shape] = field(default_factory=list)  # form lines and bars, drawn as printed
+
+    def size_of(self, run: Run) -> float | None:
+        """The measured font size of a run (None: the template's)."""
+        return self.bar_size if run.bar and self.bar_size else self.font_size
 
     def set_spacing(self, spacing: BlockSpacing) -> None:
         """Take over spacing measured on the scan."""
@@ -97,6 +115,10 @@ class Block:
         self.first_indent = spacing.first_indent
         self.alignment = spacing.alignment
         self.column_widths = list(spacing.column_widths)
+        self.tabs = list(spacing.tabs)
+        self.font_size = spacing.font_size
+        self.bar_size = spacing.bar_size
+        self.shapes = list(spacing.shapes)
 
     @property
     def text(self) -> str:
@@ -168,7 +190,11 @@ class EditableDocument:
                                 indent=raw.get("indent", 0.0),
                                 first_indent=raw.get("first_indent", 0.0),
                                 alignment=raw.get("alignment", ""),
-                                column_widths=raw.get("column_widths", [])))
+                                column_widths=raw.get("column_widths", []),
+                                tabs=[(float(p), bool(d)) for p, d in raw.get("tabs", [])],
+                                font_size=raw.get("font_size"),
+                                bar_size=raw.get("bar_size"),
+                                shapes=[Shape.from_dict(s) for s in raw.get("shapes", [])]))
         setups = [PageSetup.from_dict(s) if s else None for s in data.get("pages", [])]
         return cls(blocks, setups)
 
@@ -182,6 +208,11 @@ class EditableDocument:
         return cls.from_dict(json.loads(text))
 
 
+def _weak(word: OcrWord, threshold: float) -> bool:
+    """To check: read with too little confidence, or cut through by the photo's edge."""
+    return word.conf < threshold or word.at_edge
+
+
 def _paragraph_runs(paragraph: Paragraph, page: int, threshold: float) -> list[Run]:
     """Word runs separated by spaces; lines separated by "\\n" when breaks are intentional."""
     runs: list[Run] = []
@@ -191,7 +222,25 @@ def _paragraph_runs(paragraph: Paragraph, page: int, threshold: float) -> list[R
         for n, (idx, word) in enumerate(zip(line.indices, line.words, strict=True)):
             if n:
                 runs.append(Run(" "))
-            runs.append(Run(word.text, ref=f"{page}:{idx}", weak=word.conf < threshold))
+            runs.append(Run(word.text, ref=f"{page}:{idx}", weak=_weak(word, threshold),
+                            cut=word.cut))
+    return runs
+
+
+def _row_runs(row: FormRow, page: int, threshold: float) -> list[Run]:
+    """A form row's labels with a tab run before each label after the first (and at the
+    end when a fill-in line follows the last one)."""
+    runs: list[Run] = []
+    for item in row.items:
+        if not isinstance(item, list):
+            runs.append(Run("\t"))
+            continue
+        for n, (idx, word) in enumerate(item):
+            bar = idx in row.bar_words
+            if n:
+                runs.append(Run(" ", bar=bar and item[n - 1][0] in row.bar_words))
+            runs.append(Run(word.text, ref=f"{page}:{idx}", weak=_weak(word, threshold), bar=bar,
+                            cut=word.cut))
     return runs
 
 
@@ -244,6 +293,9 @@ def document_from_layout(pages: list[PageLayout], threshold: float,
                 made = _figure_blocks(block, page, threshold, pictures or {})
             elif isinstance(block, TableBlock):
                 made = [Block(kind="table", rows=block.rows_text(), page=page.page_index)]
+            elif isinstance(block, FormRow):
+                made = [Block(kind=block.kind, level=block.level, page=page.page_index,
+                              runs=_row_runs(block, page.page_index, threshold))]
             elif block.kind == "heading":
                 made = [Block(kind="heading", level=block.level, page=page.page_index,
                               runs=_paragraph_runs(block, page.page_index, threshold))]

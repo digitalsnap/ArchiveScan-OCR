@@ -7,11 +7,12 @@ from pathlib import Path
 import pytest
 from PIL import Image
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QColor, QTextCursor
 
 from app.engine.document import Block, EditableDocument, Picture, Run
-from app.engine.geometry import PageSetup
-from app.ui.document_editor import DocumentEditor
+from app.engine.geometry import PageSetup, Shape
+from app.ui.document_editor import PT_TO_PX, DocumentEditor
+from app.ui.theme import INK, PAPER
 
 pytestmark = pytest.mark.ui
 
@@ -244,3 +245,82 @@ def test_automatic_changes_are_marked_kept_and_dropped_when_edited(qtbot) -> Non
     assert widget.ai_count() == 0
     assert not any(r.ai_from for b in widget.to_document().blocks for r in b.runs)
     assert not widget.next_ai()
+
+
+BAR = Shape([[(0.0, -14.0), (90.0, -14.0), (96.0, 4.0), (0.0, 4.0)]])
+RULE = Shape([[(0.0, 6.0), (500.0, 6.0), (500.0, 9.0), (0.0, 9.0)]])
+
+
+def _form() -> EditableDocument:
+    return EditableDocument([
+        Block("heading", [Run("EDUCATION", "0:0", bar=True), Run("	"), Run("SCHOOL", "0:1")],
+              level=2, tabs=[(120.5, False)], font_size=8.5, bar_size=16.0, space_before=6.0,
+              shapes=[BAR]),
+        Block("paragraph", [Run("NAME", "0:2", weak=True), Run("	")], tabs=[(560.0, True)],
+              font_size=8.5, space_before=4.0, shapes=[RULE]),
+        # a blank answer row: only its tabs, a dotted one and a plain one
+        Block("paragraph", [Run("		")], tabs=[(300.0, True), (320.0, False)],
+              font_size=8.5, space_before=4.0),
+        Block("paragraph", [Run("HISTORY", "0:3", weak=True, bar=True)], bar_size=16.0),
+    ])
+
+
+def test_form_rows_round_trip_through_the_editor(qtbot) -> None:
+    widget = DocumentEditor()
+    qtbot.addWidget(widget)
+    widget.load(_form(), {"0:0": "EDUCATION", "0:1": "SCHOOL", "0:2": "NAME",
+                          "0:3": "HISTORY"})
+    assert widget.to_document() == _form()
+    assert not widget.is_dirty()
+
+
+def test_a_checked_word_on_a_bar_is_white_on_dark_again(qtbot) -> None:
+    widget = DocumentEditor()
+    qtbot.addWidget(widget)
+    widget.load(_form(), {"0:2": "NAME", "0:3": "HISTORY"})
+    assert widget.select_ref("0:3")
+    before = widget.textCursor().charFormat()
+    assert before.background().color() != QColor(INK)  # yellow while still to check
+    assert widget.mark_checked() == 1
+    assert widget.select_ref("0:3")
+    fmt = widget.textCursor().charFormat()
+    assert (fmt.background().color(), fmt.foreground().color()) == (QColor(INK), QColor(PAPER))
+    block = widget.to_document().blocks[-1]
+    assert block.runs[0].bar and not block.runs[0].weak
+
+
+FORM_TEXT = {"0:0": "EDUCATION", "0:1": "SCHOOL", "0:2": "NAME", "0:3": "HISTORY"}
+
+
+def test_lines_and_bars_are_drawn_behind_the_rows(qtbot) -> None:
+    widget = DocumentEditor()
+    qtbot.addWidget(widget)
+    widget.resize(900, 400)
+    widget.load(_form(), FORM_TEXT)
+    widget.show()
+    qtbot.waitExposed(widget)
+    layout = widget.document().findBlockByNumber(1).layout()
+    line = layout.lineAt(0)
+    baseline = layout.position().y() + line.y() + line.ascent()
+    left = widget.document().documentMargin()
+    image = widget.viewport().grab().toImage()
+    ratio = image.devicePixelRatio()
+
+    def colour(x_pt: float, y_pt: float) -> QColor:
+        x, y = left + x_pt * PT_TO_PX, baseline + y_pt * PT_TO_PX
+        return QColor(image.pixel(round(x * ratio), round(y * ratio)))
+
+    assert colour(300.0, 7.5) == QColor(INK)       # the rule under the row
+    assert colour(300.0, 20.0) != QColor(INK)      # paper below it
+
+
+def test_a_row_split_in_two_keeps_its_lines_once(qtbot) -> None:
+    widget = DocumentEditor()
+    qtbot.addWidget(widget)
+    widget.load(_form(), FORM_TEXT)
+    assert widget.select_ref("0:2")
+    cursor = widget.textCursor()
+    cursor.setPosition(cursor.selectionEnd())
+    cursor.insertBlock()  # Enter after NAME: both halves carry the row's format
+    blocks = widget.to_document().blocks
+    assert [b.shapes for b in blocks if b.shapes] == [[BAR], [RULE]]

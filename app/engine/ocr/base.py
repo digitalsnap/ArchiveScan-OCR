@@ -31,6 +31,8 @@ class OcrWord:
     par: int = 0
     line: int = 0
     word: int = 0
+    cut: str = ""  # "start"/"end": at the image's left/right side; letters may be lost
+    at_edge: bool = False  # its ink touches that side: the photo cut through it
 
     @property
     def right(self) -> int:
@@ -109,7 +111,30 @@ class OcrEngine(ABC):
     def detect_orientation(self, image: np.ndarray) -> Orientation:
         """Detect the clockwise rotation needed to make the page upright."""
 
+    def read_line(self, image: np.ndarray, languages: str, charset: str | None = None
+                  ) -> OcrWord | None:
+        """Read ``image`` as one line of text, allowing only the characters in ``charset``
+        (all when None). Engines may do better than this default, which reads the image as
+        a page and joins its words."""
+        return join_line(self.recognize(image, languages), charset)
+
     def check_languages(self, languages: str) -> list[str]:
         """Return the requested language codes that are not installed."""
         available = set(self.available_languages())
         return [code for code in languages.split("+") if code and code not in available]
+
+
+def join_line(words: list[OcrWord], charset: str | None = None) -> OcrWord | None:
+    """One word holding ``words`` left to right, spaced, as sure as the least sure of them;
+    characters outside ``charset`` dropped. None when nothing is left."""
+    words = sorted(words, key=lambda w: w.left)
+    text = " ".join(w.text for w in words)
+    if charset is not None:
+        text = "".join(ch for ch in text if ch in charset or ch == " ")
+    text = " ".join(text.split())
+    if not text:
+        return None
+    left, top = min(w.left for w in words), min(w.top for w in words)
+    right, bottom = max(w.right for w in words), max(w.bottom for w in words)
+    return OcrWord(text, left, top, right - left, bottom - top, min(w.conf for w in words),
+                   words[0].block, words[0].par, words[0].line, 1)

@@ -12,7 +12,14 @@ from PIL import Image
 from pytesseract import Output, TesseractError, TesseractNotFoundError
 
 from app import config
-from app.engine.ocr.base import EngineUnavailableError, OcrEngine, OcrError, OcrWord, Orientation
+from app.engine.ocr.base import (
+    EngineUnavailableError,
+    OcrEngine,
+    OcrError,
+    OcrWord,
+    Orientation,
+    join_line,
+)
 
 PAGE_TIMEOUT_S = 180
 OSD_TIMEOUT_S = 60
@@ -83,6 +90,26 @@ class TesseractEngine(OcrEngine):
         except (TesseractError, RuntimeError, OSError) as exc:
             raise OcrError(f"Tesseract failed: {exc}") from exc
         return _words_from_data(data)
+
+    def read_line(self, image: np.ndarray, languages: str, charset: str | None = None
+                  ) -> OcrWord | None:
+        """One line of text (``--psm 7``), only the characters in ``charset`` allowed."""
+        missing = self.check_languages(languages)
+        if missing:
+            raise EngineUnavailableError(f"Missing language data: {', '.join(missing)}")
+        cfg = "--oem 1 --psm 7"
+        if charset:
+            cfg += f" -c tessedit_char_whitelist={charset}"
+        try:
+            data = pytesseract.image_to_data(
+                Image.fromarray(image), lang=languages, config=cfg,
+                output_type=Output.DICT, timeout=PAGE_TIMEOUT_S,
+            )
+        except TesseractNotFoundError as exc:
+            raise EngineUnavailableError("Tesseract executable not found") from exc
+        except (TesseractError, RuntimeError, OSError) as exc:
+            raise OcrError(f"Tesseract failed: {exc}") from exc
+        return join_line(_words_from_data(data), charset)
 
     def detect_orientation(self, image: np.ndarray) -> Orientation:
         """Tesseract OSD. Returns rotate=0 when there is too little text to decide."""

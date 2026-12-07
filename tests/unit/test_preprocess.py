@@ -7,19 +7,24 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.engine import imageio
-from app.engine.ocr.base import Orientation
+from app.engine.ocr.base import OcrWord, Orientation
+from app.engine.pipeline import checked_orientation
 from app.engine.preprocess import (
     PreprocessOptions,
     _normalise_rect_angle,
+    adaptive_threshold,
     estimate_skew,
     find_border_crop,
     preprocess,
     rotate_by,
+    speckle_ratio,
     to_gray,
 )
+from tests.fakes import FakeEngine
+from tests.form_photo import font
 
 ALL_OFF = PreprocessOptions(auto_rotate=False, deskew=False, crop_borders=False,
                             denoise=False, contrast=False, threshold=False)
@@ -128,6 +133,81 @@ def test_orientation_detector_is_applied_and_ignored_when_unsure(samples_dir: Pa
     unsure = preprocess(image, PreprocessOptions(deskew=False),
                         detect_orientation=lambda _: Orientation(90, 0.5))
     assert unsure.rotation == 0
+
+
+class TopReader(FakeEngine):
+    """Says what ``says`` says about orientation; reads well only with the ink at the top."""
+
+    def __init__(self, says: Orientation) -> None:
+        super().__init__()
+        self.says = says
+
+    def detect_orientation(self, image: np.ndarray) -> Orientation:
+        return self.says
+
+    def recognize(self, image: np.ndarray, languages: str, dpi: int | None = None
+                  ) -> list[OcrWord]:
+        self.calls += 1
+        half = image.shape[0] // 2
+        upright = (image[:half] < 128).sum() > (image[half:] < 128).sum()
+        return [OcrWord("WORD", 60 * n, 10, 50, 20, 90.0) for n in range(5 if upright else 1)]
+
+
+def _ink_at_top() -> np.ndarray:
+    page = np.full((400, 300), 255, np.uint8)
+    page[30:70, 40:260] = 0
+    return page
+
+
+def test_a_turn_is_only_made_when_the_turned_page_reads_better() -> None:
+    # Tesseract's guess is often wrong on photos (it turned an ID upside down), so the page
+    # is read both ways and only turned when the turned page gives more legible words.
+    upright, upside_down = _ink_at_top(), np.rot90(_ink_at_top(), 2).copy()
+    engine = TopReader(Orientation(180, 5.0))
+    assert checked_orientation(engine, "eng")(upright).rotate == 0
+    assert checked_orientation(engine, "eng")(upside_down).rotate == 180
+    result = preprocess(upside_down, PreprocessOptions(deskew=False, crop_borders=False),
+                        detect_orientation=checked_orientation(engine, "eng"))
+    assert result.rotation == 180
+    assert np.array_equal(result.display, upright)
+
+
+def test_no_reading_when_the_page_is_said_to_be_upright_or_the_guess_is_weak() -> None:
+    for says in (Orientation(0, 9.0), Orientation(180, 0.5)):
+        engine = TopReader(says)
+        assert checked_orientation(engine, "eng")(_ink_at_top()) == says
+        assert engine.calls == 0
+
+
+def _grainy_page(seed: int = 1) -> np.ndarray:
+    """Dark text on a fine grain like the pattern printed behind the text of an ID."""
+    noise = cv2.GaussianBlur(np.random.default_rng(seed).normal(0, 1, (900, 1400)), (0, 0), 0.8)
+    image = Image.fromarray(np.clip(200 + noise * 6 / noise.std(), 0, 255).astype(np.uint8))
+    draw = ImageDraw.Draw(image)
+    for row in range(6):
+        draw.text((60, 80 + row * 130), "SURNAME  DELA CRUZ  1990-01-01", fill=30, font=font(44))
+    return np.asarray(image).copy()
+
+
+ONLY_CLEAN = PreprocessOptions(auto_rotate=False, find_paper=False, deskew=False,
+                               crop_borders=False)
+
+
+def test_contrast_is_left_alone_when_it_brings_out_grain() -> None:
+    page = _grainy_page()
+    result = preprocess(page, ONLY_CLEAN)
+    assert result.steps == ["denoise", "contrast:skipped-grainy", "threshold"]
+    boosted = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(cv2.medianBlur(page, 3))
+    assert speckle_ratio(result.ocr_image) < 0.5 < speckle_ratio(adaptive_threshold(boosted))
+
+
+def test_contrast_still_lifts_a_faded_page() -> None:
+    faded = Image.new("L", (1400, 900), 235)
+    draw = ImageDraw.Draw(faded)
+    for row in range(6):
+        draw.text((60, 80 + row * 130), "SURNAME  DELA CRUZ  1990-01-01", fill=175, font=font(44))
+    result = preprocess(np.asarray(faded).copy(), ONLY_CLEAN)
+    assert result.steps == ["denoise", "contrast", "threshold"]
 
 
 @pytest.mark.ocr

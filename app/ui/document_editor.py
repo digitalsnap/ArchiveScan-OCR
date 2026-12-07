@@ -9,11 +9,16 @@ what the scan was read as (shown in its tooltip) until the user changes that wor
 Pictures cut from the scan are inline images: a picture line is a paragraph of images, and a
 letterhead row is a borderless three-cell table (pictures | text | pictures). They can be
 removed with Delete/Backspace or the right-click menu.
+
+A form row keeps its tab stops, so its labels sit where they do on the paper; a tab to a
+dotted stop is drawn with a dotted underline (Qt has no tab leaders), the way Word draws the
+fill-in line. Headings printed white on a dark bar are shown that way.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, Signal
@@ -23,6 +28,9 @@ from PySide6.QtGui import (
     QFont,
     QImage,
     QKeyEvent,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
     QTextBlock,
     QTextBlockFormat,
     QTextCharFormat,
@@ -31,6 +39,7 @@ from PySide6.QtGui import (
     QTextFormat,
     QTextImageFormat,
     QTextLength,
+    QTextOption,
     QTextTable,
     QTextTableCell,
     QTextTableFormat,
@@ -38,8 +47,8 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QTextEdit, QWidget
 
 from app.engine.document import Block, EditableDocument, Picture, Run
-from app.engine.geometry import PageSetup
-from app.ui.theme import AI_MARK_BG, AI_MARK_LINE, RULE, WEAK_BG
+from app.engine.geometry import WORD_LINE, PageSetup, Shape
+from app.ui.theme import AI_MARK_BG, AI_MARK_LINE, INK, MUTED, PAPER, RULE, WEAK_BG
 
 _USER = QTextFormat.Property.UserProperty.value
 REF = _USER + 1
@@ -58,6 +67,11 @@ ALIGNMENT = _USER + 13
 COLUMN_WIDTHS = _USER + 14  # table property: column widths in points, comma-separated
 AI_FROM = _USER + 15       # word changed automatically: what the scan was read as
 AI_TEXT = _USER + 16       # ... and the word it was changed to (the mark goes when edited)
+TABS = _USER + 17          # block property: form tab stops, "points:dotted;..." from the margin
+FONT_SIZE = _USER + 18     # block property: font size measured on the paper (points)
+BAR = _USER + 19           # character property: printed white on a dark bar
+BAR_SIZE = _USER + 20      # block property: font size of the words on a dark bar (points)
+SHAPES = _USER + 21        # block property: the row's lines and bars to draw (JSON)
 OBJECT = "￼"          # character Qt uses for an inline image
 SCREEN_DPI = 96
 LINE_PICTURE_PX = 620      # widest picture on its own line
@@ -88,6 +102,58 @@ def _set_spacing(fmt: QTextBlockFormat, block: Block) -> None:
             fmt.setAlignment(ALIGN[block.alignment])
 
 
+def _encode_shapes(shapes: list[Shape]) -> str:
+    return json.dumps([dataclasses.asdict(s) for s in shapes], separators=(",", ":"))
+
+
+def _decode_shapes(text: str) -> list[Shape]:
+    try:
+        return [Shape.from_dict(s) for s in json.loads(text)] if text else []
+    except (ValueError, TypeError, KeyError):
+        return []
+
+
+def _encode_tabs(tabs: list[tuple[float, bool]]) -> str:
+    return ";".join(f"{position:g}:{int(dotted)}" for position, dotted in tabs)
+
+
+def _decode_tabs(text: str) -> list[tuple[float, bool]]:
+    tabs = []
+    for part in text.split(";") if text else []:
+        position, _, dotted = part.partition(":")
+        try:
+            tabs.append((float(position), dotted == "1"))
+        except ValueError:
+            return []
+    return tabs
+
+
+def _set_tabs(fmt: QTextBlockFormat, block: Block) -> None:
+    """Form tab stops. Word measures them from the margin, Qt from the paragraph's indent.
+
+    A form row is also spaced as on the paper (space above it, a line as tall as its
+    letters need), so the lines and bars drawn behind it sit where they are printed.
+    """
+    if block.font_size:
+        fmt.setProperty(FONT_SIZE, float(block.font_size))
+        size = max(block.font_size, block.bar_size or 0.0)
+        fmt.setTopMargin((block.space_before or 0.0) * PT_TO_PX)
+        fmt.setBottomMargin(0)
+        fmt.setLineHeight(WORD_LINE * size * PT_TO_PX,
+                          QTextBlockFormat.LineHeightTypes.MinimumHeight.value)
+    if block.bar_size:
+        fmt.setProperty(BAR_SIZE, float(block.bar_size))
+    if block.shapes:
+        fmt.setProperty(SHAPES, _encode_shapes(block.shapes))
+    if not block.tabs:
+        return
+    fmt.setProperty(TABS, _encode_tabs(block.tabs))
+    shift = fmt.leftMargin()
+    fmt.setTabPositions([QTextOption.Tab(position * PT_TO_PX - shift,
+                                         QTextOption.TabType.LeftTab)
+                         for position, _ in block.tabs if position * PT_TO_PX > shift])
+
+
 def _spacing_of(fmt: QTextFormat) -> dict:
     """Spacing fields of a Block, read back from a text block (or table) format."""
     return {"space_before": fmt.doubleProperty(SPACE_BEFORE)
@@ -95,7 +161,11 @@ def _spacing_of(fmt: QTextFormat) -> dict:
             "line_spacing": fmt.doubleProperty(LINE_SPACING)
             if fmt.hasProperty(LINE_SPACING) else None,
             "indent": fmt.doubleProperty(INDENT), "first_indent": fmt.doubleProperty(FIRST_INDENT),
-            "alignment": fmt.stringProperty(ALIGNMENT)}
+            "alignment": fmt.stringProperty(ALIGNMENT),
+            "tabs": _decode_tabs(fmt.stringProperty(TABS)),
+            "font_size": fmt.doubleProperty(FONT_SIZE) if fmt.hasProperty(FONT_SIZE) else None,
+            "bar_size": fmt.doubleProperty(BAR_SIZE) if fmt.hasProperty(BAR_SIZE) else None,
+            "shapes": _decode_shapes(fmt.stringProperty(SHAPES))}
 
 
 def _column_widths(table: QTextTable) -> list[float]:
@@ -108,16 +178,36 @@ def _column_widths(table: QTextTable) -> list[float]:
     return widths if len(widths) == table.columns() else []
 
 
-def _char_format(ref: str | None = None, weak: bool = False, heading: int = 0) -> QTextCharFormat:
+def _char_format(ref: str | None = None, weak: bool = False, heading: int = 0,
+                 size: float | None = None, bar: bool = False) -> QTextCharFormat:
     fmt = QTextCharFormat()
     if ref:
         fmt.setProperty(REF, ref)
+    if bar:  # white on dark, as printed (a word still to check shows its yellow mark instead)
+        fmt.setProperty(BAR, True)
+        fmt.setFontWeight(QFont.Weight.Bold)
+        if not weak:
+            fmt.setBackground(QColor(INK))
+            fmt.setForeground(QColor(PAPER))
     if weak:
         fmt.setProperty(WEAK, True)
         fmt.setBackground(QColor(WEAK_BG))
     if heading:
         fmt.setFontWeight(QFont.Weight.Bold)
         fmt.setFontPointSize(HEADING_SIZES.get(heading, 12.5))
+    if size:
+        fmt.setFontPointSize(size)
+    return fmt
+
+
+def _tab_format(dotted: bool, size: float | None) -> QTextCharFormat:
+    """A tab; along a fill-in line it gets a dotted underline, like Word's dotted leader."""
+    fmt = QTextCharFormat()
+    if dotted:
+        fmt.setUnderlineStyle(QTextCharFormat.UnderlineStyle.DotLine)
+        fmt.setUnderlineColor(QColor(MUTED))
+    if size:
+        fmt.setFontPointSize(size)
     return fmt
 
 
@@ -196,23 +286,33 @@ class DocumentEditor(QTextEdit):
             if heading == 1:
                 fmt.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         _set_spacing(fmt, block)
+        _set_tabs(fmt, block)
         return fmt
 
     def _insert_runs(self, cursor: QTextCursor, block: Block) -> None:
         heading = block.level if block.kind == "heading" else 0
+        tab = 0  # which of the block's tab stops the next tab goes to
         for run in block.runs:
             text = run.text.replace("\r\n", "\n").replace("\n", LINE_BREAK).replace(OBJECT, "")
-            if text:
-                fmt = _char_format(run.ref, run.weak, heading)
+            for n, piece in enumerate(text.split("\t")):
+                if n:
+                    dotted = tab < len(block.tabs) and block.tabs[tab][1]
+                    cursor.insertText("\t", _tab_format(dotted, block.font_size))
+                    tab += 1
+                if not piece:
+                    continue
+                fmt = _char_format(run.ref, run.weak, heading, block.size_of(run), run.bar)
                 if run.ai_from and run.ref and not run.weak:
-                    self._mark_ai_change(fmt, run.ai_from, text)
-                cursor.insertText(text, fmt)
+                    self._mark_ai_change(fmt, run.ai_from, piece)
+                cursor.insertText(piece, fmt)
 
     def _mark_ai_change(self, fmt: QTextCharFormat, reading: str, text: str) -> None:
         """Lavender with a dotted underline; the tooltip says what the scan was read as."""
         fmt.setProperty(AI_FROM, reading)
         fmt.setProperty(AI_TEXT, text)
         fmt.setBackground(QColor(AI_MARK_BG))
+        if fmt.boolProperty(BAR):  # dark letters on the mark; white again once it goes
+            fmt.setForeground(QColor(INK))
         fmt.setUnderlineStyle(QTextCharFormat.UnderlineStyle.DotLine)
         fmt.setUnderlineColor(QColor(AI_MARK_LINE))
         fmt.setToolTip(self.tr("Changed automatically. The scan was read as: {reading}")
@@ -388,6 +488,7 @@ class DocumentEditor(QTextEdit):
         """The edited text as an EditableDocument."""
         doc = EditableDocument(page_setups=list(self._page_setups))
         page = 0
+        drawn = ""  # shapes of the row before: a row split in two keeps them on its first part
         block = self.document().begin()
         while block.isValid():
             table = QTextCursor(block).currentTable()
@@ -407,12 +508,17 @@ class DocumentEditor(QTextEdit):
                 doc.blocks.append(Block(kind="page_break", page=page))
             runs, pictures = self._block_content(block)
             spacing = _spacing_of(fmt)
+            shapes = fmt.stringProperty(SHAPES)
+            if shapes and shapes == drawn:
+                spacing["shapes"] = []
+            drawn = shapes
             if pictures:
                 doc.blocks.append(Block(kind="picture", pictures=pictures, page=page,
                                         **spacing))
                 if spacing["space_before"] is not None:
                     spacing["space_before"] = 0.0  # text typed after the pictures
-            if "".join(r.text for r in runs).strip():
+            text = "".join(r.text for r in runs)
+            if text.strip() or (spacing["tabs"] and "\t" in text):  # a blank answer line stays
                 level = fmt.headingLevel()
                 doc.blocks.append(Block(kind="heading" if level else "paragraph", runs=runs,
                                         level=level, page=page, **spacing))
@@ -476,10 +582,12 @@ class DocumentEditor(QTextEdit):
                 and text == self._ocr_text.get(ref)
             ai_from = fmt.stringProperty(AI_FROM) if fmt.hasProperty(AI_FROM) and ref \
                 and fragment.text() == fmt.stringProperty(AI_TEXT) else None
-            if runs and runs[-1].ref == ref and runs[-1].weak == weak and ref is None:
+            bar = fmt.boolProperty(BAR)
+            if runs and runs[-1].ref == ref and runs[-1].weak == weak and ref is None \
+                    and runs[-1].bar == bar:
                 runs[-1].text += text
             else:
-                runs.append(Run(text, ref, weak, ai_from=ai_from or None))
+                runs.append(Run(text, ref, weak, ai_from=ai_from or None, bar=bar))
         return runs, pictures
 
     @staticmethod
@@ -547,6 +655,9 @@ class DocumentEditor(QTextEdit):
         fmt = cursor.charFormat()
         fmt.setProperty(WEAK, False)
         fmt.clearBackground()
+        if fmt.boolProperty(BAR):  # back to white on the dark bar
+            fmt.setBackground(QColor(INK))
+            fmt.setForeground(QColor(PAPER))
         if fmt.hasProperty(AI_FROM):
             fmt.clearProperty(AI_FROM)
             fmt.clearProperty(AI_TEXT)
@@ -640,6 +751,39 @@ class DocumentEditor(QTextEdit):
             self.word_activated.emit(ref)
 
     # ----------------------------------------------------------------- typing
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Draw the form's lines and bars first, behind the text, from each row's baseline."""
+        painter = QPainter(self.viewport())
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.translate(-self.horizontalScrollBar().value(),
+                              -self.verticalScrollBar().value())
+            left = self.document().documentMargin()
+            drawn = ""
+            block = self.document().begin()
+            while block.isValid():
+                text = block.blockFormat().stringProperty(SHAPES)
+                layout = block.layout()
+                if text and text != drawn and layout is not None and layout.lineCount():
+                    line = layout.lineAt(0)
+                    baseline = layout.position().y() + line.y() + line.ascent()
+                    for shape in _decode_shapes(text):
+                        path = QPainterPath()
+                        path.setFillRule(Qt.FillRule.OddEvenFill)
+                        for points in shape.paths:
+                            path.moveTo(left + points[0][0] * PT_TO_PX,
+                                        baseline + points[0][1] * PT_TO_PX)
+                            for x, y in points[1:]:
+                                path.lineTo(left + x * PT_TO_PX, baseline + y * PT_TO_PX)
+                            path.closeSubpath()
+                        painter.fillPath(path, QColor("#" + shape.fill))
+                drawn = text
+                block = block.next()
+        finally:
+            painter.end()
+        super().paintEvent(event)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Enter after a heading or page break starts a plain paragraph."""
         super().keyPressEvent(event)

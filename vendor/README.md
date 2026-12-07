@@ -25,7 +25,8 @@ Populate it on a Windows PC:
    `C:\Program Files\Tesseract-OCR`, and downloads any missing `eng`, `fil`, `ceb`
    and `osd` `.traineddata` files from the official
    [tesseract-ocr/tessdata](https://github.com/tesseract-ocr/tessdata) repository
-   (tag 4.1.0).
+   (tag 4.1.0). It also copies `eng_id.traineddata` (English trained on ID print,
+   kept in `resources/tessdata`, made with `tools/id_training`) and its notice.
 
 Expected layout:
 
@@ -37,9 +38,12 @@ vendor/tesseract/
 └── tessdata/
     ├── configs/  tessconfigs/  pdf.ttf
     ├── eng.traineddata
+    ├── eng_id.traineddata
     ├── fil.traineddata
     ├── ceb.traineddata
     └── osd.traineddata
 ```
 
 Tesseract is licensed under Apache 2.0; the language data under Apache 2.0 as well.
+`eng_id` is derived from tessdata_best's `eng` and stays under Apache 2.0
+(`doc/NOTICE-eng_id.txt`).

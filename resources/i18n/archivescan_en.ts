@@ -1362,6 +1362,10 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Phone photos: find the page and cut away what is around it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Straighten slightly tilted pages</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1383,6 +1387,10 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Find tables with ruled lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forms: skip dotted fill-in lines and read headings on dark bars</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

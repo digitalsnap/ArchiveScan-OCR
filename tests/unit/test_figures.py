@@ -105,6 +105,18 @@ def test_shaded_box_with_three_readable_lines_is_text_but_one_line_is_a_banner()
     assert len(shaded(1)) == 1
 
 
+def test_heading_bar_already_read_as_text_is_not_a_picture() -> None:
+    page = _page()
+    cv2.rectangle(page, (300, 300), (1300, 420), 40, -1)  # a dark bar with a white heading
+    words = [*_body(page), _word("PERSONAL", 340, 335, line=2), _word("DATA", 620, 335, line=2)]
+    bar = [(300, 300, 1001, 121)]
+    assert len(detect_figures(page, words, (), 300)) == 1  # otherwise a banner
+    assert detect_figures(page, words, (), 300, text_boxes=bar) == []
+    _seal(page, centre=(1500, 360))  # a seal beside the bar is still a picture
+    figures = detect_figures(page, words, (), 300, text_boxes=bar)
+    assert len(figures) == 1 and figures[0].left >= 1300 and figures[0].right >= 1650
+
+
 def test_scanner_edge_band_and_small_marks_are_not_pictures() -> None:
     page = _page()
     page[:, :150] = 30  # dark lid shadow along the whole left edge

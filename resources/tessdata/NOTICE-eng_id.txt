@@ -1,0 +1,24 @@
+eng_id.traineddata - English for the printing on IDs
+=====================================================
+
+What it is
+  Tesseract's English model, fine-tuned for the small print on passports, driver's
+  licenses and ID cards. ArchiveScan OCR reads a page with it only after the page is
+  found to be an ID; every other page is read with the usual English model.
+
+Where it comes from
+  Base model: eng.traineddata from https://github.com/tesseract-ocr/tessdata_best
+  (Apache License 2.0, Copyright the Tesseract OCR authors; the full licence text is
+  the LICENSE file that comes with Tesseract, in the program's tesseract\doc folder).
+
+  Changes: the base model was trained further (tools/id_training in the ArchiveScan
+  OCR source: make_lines.py, then train.py; 3,000 iterations at learning rate 0.0001)
+  on 10,000 synthetic text lines - made-up names, addresses, dates, ID numbers, MRZ
+  rows and the usual printed field labels - rendered in common fonts on printed
+  patterns and degraded like phone photos. No text or image of any real person's ID
+  was used. Converted to an integer model for size and speed.
+
+  The result is distributed under the same Apache License 2.0.
+
+Measured (2026-12-07), character error on 1,000 held-out synthetic lines:
+  before 18.70%, after 5.67%.

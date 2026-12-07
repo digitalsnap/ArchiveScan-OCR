@@ -343,10 +343,15 @@ TRANSLATIONS: dict[str, str] = {
     "Turn pages that are sideways or upside down": "Iikot ang pahinang patagilid o baligtad",
     "Straighten slightly tilted pages": "Ituwid ang bahagyang tagilid na pahina",
     "Cut off dark scanner borders": "Tanggalin ang madilim na gilid mula sa scanner",
+    "Phone photos: find the page and cut away what is around it":
+        "Litrato mula sa telepono: hanapin ang pahina at alisin ang nasa paligid nito",
     "Remove small specks": "Alisin ang maliliit na batik",
     "Improve faded text": "Pagandahin ang kupas na teksto",
     "Convert to black and white for reading": "Gawing itim at puti para basahin",
     "Find tables with ruled lines": "Hanapin ang mga talahanayang may linya",
+    "Forms: skip dotted fill-in lines and read headings on dark bars":
+        "Mga form: laktawan ang may tuldok na linya para sa sagot at basahin ang mga "
+        "pamagat sa madilim na guhit",
     "Copy logos, seals and pictures into the Word file":
         "Kopyahin ang mga logo, selyo at larawan sa Word file",
     "Picture copied from the scan. Right-click it to remove it from the Word file.":

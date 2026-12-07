@@ -8,7 +8,8 @@ Runs on the geometry-corrected display image after OCR, using the OCR words:
 3. What is left is merged into blobs. A blob is a picture when it is clearly taller than a
    line of text and at least about 0.3 inch on each side, has some ink in it, is not mostly
    faint words (ink under OCR word boxes), does not hold three or more lines of readable text
-   (a table or boxed note), is not a band along the page edge and is not most of the page.
+   (a table or boxed note), is not a band along the page edge, is not most of the page and
+   is not mostly a heading bar that was already read as text.
 
 Words whose centre falls inside a picture (usually junk read from a seal's lettering, or a
 banner's own text) are dropped from the text: the picture already carries them.
@@ -40,6 +41,7 @@ MAX_PAGE_SHARE = 0.6       # bigger blobs are the page itself, not a picture on 
 MIN_INK_DENSITY = 0.04     # emptier boxes are frames or stray lines
 MAX_WORD_COVER = 0.5       # blobs mostly under OCR word boxes are faint text
 MAX_TEXT_LINES = 2         # more lines of readable text inside: a table, form or boxed note
+TEXT_BAR_INK = 0.8         # blobs with this much of their ink on a heading bar read as text
 CONFIDENT_WORD = 60.0      # words at or above this confidence are real text
 EDGE_BAND_SHARE = 0.8      # blobs along an edge covering this much of it are scan borders
 PAPER_MARGIN = 35          # ink must be at least this much darker than the paper
@@ -166,8 +168,13 @@ def _text_lines(words: list[OcrWord], unit: float) -> int:
 
 
 def detect_figures(image: np.ndarray, words: Sequence[OcrWord],
-                   tables: Sequence[TableRegion] = (), dpi: int | None = None) -> list[Figure]:
-    """Boxes of the pictures on a page (logos, seals, banners, photos), top to bottom."""
+                   tables: Sequence[TableRegion] = (), dpi: int | None = None,
+                   text_boxes: Sequence[tuple[int, int, int, int]] = ()) -> list[Figure]:
+    """Boxes of the pictures on a page (logos, seals, banners, photos), top to bottom.
+
+    ``text_boxes`` (x, y, width, height) were already read as text, such as headings on
+    dark bars: a blob that is mostly one of them is not a picture.
+    """
     dpi = dpi or DEFAULT_DPI
     height, width = image.shape[:2]
     scale = dpi / DEFAULT_DPI
@@ -187,6 +194,11 @@ def detect_figures(image: np.ndarray, words: Sequence[OcrWord],
         x0, y0, x1, y1 = _clip((table.left - pad, table.top - pad, table.left + table.width + pad,
                                 table.top + table.height + pad), width, height)
         mask[y0:y1, x0:x1] = 0
+    on_text = np.zeros((height, width), dtype=bool)  # heading bars already read as text
+    for left, top, w, h in text_boxes:
+        x0, y0, x1, y1 = _clip((left - pad, top - pad, left + w + pad, top + h + pad),
+                               width, height)
+        on_text[y0:y1, x0:x1] = True
 
     k = max(3, round(dpi * MERGE_INCH)) | 1
     joined = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
@@ -210,6 +222,8 @@ def detect_figures(image: np.ndarray, words: Sequence[OcrWord],
         if ink_pixels < MIN_INK_DENSITY * w * h:
             continue
         if int((ink & covered[y0:y1, x0:x1]).sum()) > MAX_WORD_COVER * ink_pixels:
+            continue
+        if int((ink & on_text[y0:y1, x0:x1]).sum()) >= TEXT_BAR_INK * ink_pixels:
             continue
         box = Figure(x0, y0, w, h)
         inside = [word for word in readable if box.covers(word)]

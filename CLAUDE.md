@@ -48,12 +48,12 @@ Read this before any task.
 
 | Path | What |
 | --- | --- |
-| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/PDF), `preprocess`, `ocr/`, `layout`, `tables`, `figures` (logos/pictures to copy), `document` (editable document model), `exporters/`, `correct/` (automatic correction: word lists, dictionary rule, guard rails, language-model helper), `pipeline` (+ CLI) |
+| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/PDF), `preprocess`, `paper` (find the page in phone photos, guess its size), `forms` (fill-in lines, dark heading bars, form rows), `idcard` (which pages are IDs, the passport MRZ read and checked by its check digits), `drawing` (a form's rules, boxes and bars traced as shapes), `ocr/`, `layout`, `tables`, `figures` (logos/pictures to copy), `document` (editable document model), `exporters/`, `correct/` (automatic correction: word lists, dictionary rule, guard rails, `idfields` for ID dates and numbers, language-model helper), `pipeline` (+ CLI) |
 | `app/data/` | `db.py` (connections, migrations), `models.py`, `migrations/NNNN_*.sql` |
 | `app/services/` | Business rules; each takes a `Database`, opens its own connection per call |
 | `app/ui/` | PySide6 widgets only; talk to services, never to SQL or pytesseract |
-| `resources/` | icons, `i18n/` (`.ts` source + compiled `.qm`), `lgu_template.docx` |
-| `tools/` | `make_samples.py`, `populate_vendor.ps1`, `populate_ai.ps1` (optional AI pack into `vendor\ai`, pinned SHA-256), `make_template.py`, `make_icon.py`, `i18n.py` + `i18n_fil.py` |
+| `resources/` | icons, `i18n/` (`.ts` source + compiled `.qm`), `lgu_template.docx`, `tessdata/eng_id.traineddata` (English trained on ID print, copied into `vendor` by `populate_vendor.ps1`) |
+| `tools/` | `make_samples.py`, `populate_vendor.ps1`, `populate_ai.ps1` (optional AI pack into `vendor\ai`, pinned SHA-256), `make_template.py`, `make_icon.py`, `i18n.py` + `i18n_fil.py`, `id_training/` (`make_lines.py` + `train.py`: remake `eng_id` on a PC with Tesseract and the tessdata_best `eng` model) |
 | `build/` | `archivescan.spec`, `installer.iss`, `build.ps1` |
 
 ## Conventions

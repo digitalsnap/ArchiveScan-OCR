@@ -8,6 +8,18 @@ the image. No PDF step, and no internet: nothing ever leaves the computer.
 - Import JPG, PNG, TIFF (multi-page) or PDF scans, one file at a time or a whole folder.
 - Automatic clean-up: turn sideways pages, straighten, cut scanner borders, remove specks,
   improve faded text.
+- Phone photos: the page is found on its background (table, desk, rack), cut out and
+  squared up, and its paper size is worked out from its shape.
+- Blank forms: the Word file follows the printed form row by row, with labels on tab
+  stops, dotted leaders for fill-in lines, white-on-dark section headings and the measured
+  letter size and row spacing. Section rules, boxes and the dark bars are drawn as printed,
+  and words cut off at the edge of a photo get their missing letters back where the word
+  lists allow.
+- IDs and passports: a page that reads as an ID is read with an English model trained on
+  ID print, without the form clean-up; a passport's machine-readable lines are read again
+  and checked by their check digits, and the printed number and dates are checked against
+  them. Dates, license numbers and blood types are put right where a look-alike character
+  slipped in, and impossible values (a year 7031) are highlighted.
 - Review screen: scan on the left, text on the right. Words the reader was unsure of are
   highlighted; click a word on either side to find it on the other.
 - Automatic correction: after reading, unsure words that the word lists can put right are
@@ -44,7 +56,7 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for what it does not do yet.
 2. IT staff can install silently on many PCs:
 
    ```powershell
-   .\ArchiveScanOCR-Setup-0.5.0.exe /VERYSILENT /NORESTART
+   .\ArchiveScanOCR-Setup-0.6.0.exe /VERYSILENT /NORESTART
    ```
 
    Add `/TASKS="desktopicon"` for a desktop shortcut, or `/CURRENTUSER` to install without

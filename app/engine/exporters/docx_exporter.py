@@ -7,6 +7,11 @@ When the document carries measurements from the scan, each page becomes a Word s
 the scan's paper size and margins, and each paragraph gets the measured space above it, line
 spacing, indents and alignment. Fonts stay the template's. Documents without measurements
 (saved by older versions) keep the template's page and paragraph spacing.
+
+A form row gets the font size measured on the paper and tab stops where its labels sit,
+dotted where the paper has a fill-in line, so the form can be filled in in Word. Headings
+printed white on a dark bar are written white on dark. The form's lines, boxes and dark bars
+are drawn behind the text as shapes anchored to their row, so they move with it.
 """
 
 from __future__ import annotations
@@ -22,18 +27,26 @@ from docx import Document as new_docx
 from docx.document import Document as DocxDocument
 from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX, WD_LINE_SPACING, WD_UNDERLINE
+from docx.enum.text import (
+    WD_ALIGN_PARAGRAPH,
+    WD_COLOR_INDEX,
+    WD_LINE_SPACING,
+    WD_TAB_ALIGNMENT,
+    WD_TAB_LEADER,
+    WD_UNDERLINE,
+)
 from docx.image.exceptions import UnrecognizedImageError
-from docx.oxml import OxmlElement
+from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.section import Section
-from docx.shared import Emu, Inches, Pt
+from docx.shared import Emu, Inches, Pt, RGBColor
 from docx.table import Table
 from docx.text.paragraph import Paragraph as DocxParagraph
 from docx.text.run import Run as DocxRun
 
 from app.engine.document import Block, EditableDocument, Picture
-from app.engine.geometry import PageSetup
+from app.engine.drawing import INK
+from app.engine.geometry import TAB_ROOM, WORD_DESCENT, WORD_LINE, PageSetup, Shape
 from app.fsutil import atomic_path
 
 log = logging.getLogger(__name__)
@@ -41,6 +54,13 @@ log = logging.getLogger(__name__)
 _XML_INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1fï¿¾ï¿¿]")
 AI_MARK_FILL = "DDCFF4"  # the review screen's mark (app.ui.theme.AI_MARK_BG)
 AI_MARK_LINE = "6A4FA3"  # app.ui.theme.AI_MARK_LINE
+BAR_FILL = INK           # a dark heading bar (app.ui.theme.INK), with white letters
+EMU_PER_POINT = 12700
+SHAPE_NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+            'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"')
+WPS_URI = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
 ALIGNMENT = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
              "right": WD_ALIGN_PARAGRAPH.RIGHT, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY}
 SIDE_SHARE = 0.25     # a picture beside text takes at most this share of the text width
@@ -87,36 +107,134 @@ def _style_or_default(doc: DocxDocument, name: str, fallback: str = "Normal") ->
     return name if name in names else fallback
 
 
-def _mark_ai_change(run: DocxRun) -> None:
-    """Shade a word automatic correction changed and give it a dotted underline."""
-    run.font.underline = WD_UNDERLINE.DOTTED
-    rpr = run._r.get_or_add_rPr()
-    rpr.find(qn("w:u")).set(qn("w:color"), AI_MARK_LINE)
+def _shade(run: DocxRun, fill: str) -> None:
     shading = OxmlElement("w:shd")
     shading.set(qn("w:val"), "clear")
     shading.set(qn("w:color"), "auto")
-    shading.set(qn("w:fill"), AI_MARK_FILL)
-    rpr.insert_element_before(shading, "w:fitText", "w:vertAlign", "w:rtl", "w:cs", "w:em",
-                              "w:lang", "w:eastAsianLayout", "w:specVanish", "w:oMath")
+    shading.set(qn("w:fill"), fill)
+    run._r.get_or_add_rPr().insert_element_before(
+        shading, "w:fitText", "w:vertAlign", "w:rtl", "w:cs", "w:em", "w:lang",
+        "w:eastAsianLayout", "w:specVanish", "w:oMath")
+
+
+def _mark_ai_change(run: DocxRun, shade: bool = True) -> None:
+    """Shade a word automatic correction changed and give it a dotted underline."""
+    run.font.underline = WD_UNDERLINE.DOTTED
+    run._r.get_or_add_rPr().find(qn("w:u")).set(qn("w:color"), AI_MARK_LINE)
+    if shade:
+        _shade(run, AI_MARK_FILL)
 
 
 def _add_runs(paragraph: DocxParagraph, block: Block, highlight_weak: bool) -> None:
     """Add the block's runs, merging neighbours with the same mark. Before approval, words to
-    check are highlighted yellow and words automatic correction changed are shaded."""
-    def mark(run) -> str:
+    check are highlighted yellow and words automatic correction changed are shaded. Words
+    on a dark bar are white on dark; a measured font size is kept."""
+    def mark(run) -> tuple[str, bool]:
         if not highlight_weak:
-            return ""
-        return "weak" if run.weak else "ai" if run.ai_from else ""
+            return "", run.bar
+        return "weak" if run.weak else "ai" if run.ai_from else "", run.bar
 
-    for kind, group in groupby(block.runs, key=mark):
-        text = clean_text("".join(r.text for r in group))
+    for (kind, bar), group in groupby(block.runs, key=mark):
+        runs = list(group)
+        text = clean_text("".join(r.text for r in runs))
         if not text:
             continue
         run = paragraph.add_run(text)
+        size = block.size_of(runs[0])
+        if size:
+            run.font.size = Pt(size)
+        if bar:
+            run.font.bold = True
+            run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+            _shade(run, BAR_FILL)
         if kind == "weak":
             run.font.highlight_color = WD_COLOR_INDEX.YELLOW
         elif kind == "ai":
-            _mark_ai_change(run)
+            _mark_ai_change(run, shade=not bar)
+
+
+def _apply_tabs(paragraph: DocxParagraph, block: Block, text_width: float) -> None:
+    """Tab stops of a form row (points from the left margin), dotted along fill-in lines."""
+    stops = paragraph.paragraph_format.tab_stops
+    for position, dotted in block.tabs:
+        stops.add_tab_stop(Pt(max(1.0, min(position, text_width - TAB_ROOM))),
+                           WD_TAB_ALIGNMENT.LEFT,
+                           WD_TAB_LEADER.DOTS if dotted else WD_TAB_LEADER.SPACES)
+
+
+def _row_lines(paragraph: DocxParagraph, block: Block) -> None:
+    """A form row's line as its measured letters need it (the template's 1.15 lines and
+    space after would stretch the form), with the space between rows all in space before.
+
+    Word also makes a line as tall as its paragraph mark, so the mark gets the measured size
+    too; else a row of small labels, or a blank row, grows to the template's size.
+    """
+    size = block.font_size or 0.0
+    fmt = paragraph.paragraph_format
+    fmt.space_after = Pt(0)
+    fmt.line_spacing = Pt(WORD_LINE * max(size, block.bar_size or 0.0))
+    fmt.line_spacing_rule = WD_LINE_SPACING.AT_LEAST
+    ppr = paragraph._p.get_or_add_pPr()
+    rpr = ppr.find(qn("w:rPr"))
+    if rpr is None:
+        rpr = OxmlElement("w:rPr")
+        ppr.insert_element_before(rpr, "w:sectPr", "w:pPrChange")
+    for tag in ("w:sz", "w:szCs"):
+        element = OxmlElement(tag)
+        element.set(qn("w:val"), str(round(size * 2)))
+        rpr.append(element)
+
+
+def _add_shapes(doc: DocxDocument, paragraph: DocxParagraph, block: Block) -> None:
+    """Draw a form row's lines and bars behind the text, where they are on the paper.
+
+    Each shape is anchored to the row: across from the margin, down from the top of the
+    row's line. Word counts that top from above the space before, and a row's baseline sits
+    ``(WORD_LINE - WORD_DESCENT)`` times its size below the line's own top (see geometry),
+    while the shapes are measured from the baseline.
+    """
+    size = max(block.font_size or 0.0, block.bar_size or 0.0)
+    baseline = (block.space_before or 0.0) + (WORD_LINE - WORD_DESCENT) * size
+    for shape in block.shapes:
+        if shape.paths and shape.paths[0]:
+            paragraph._p.append(_shape_run(shape, baseline, doc.part.next_id))
+
+
+def _shape_run(shape: Shape, baseline: float, shape_id: int):
+    """A run holding ``shape`` as a Word drawing (filled outline, no border, behind text)."""
+    xs = [x for path in shape.paths for x, _ in path]
+    ys = [y for path in shape.paths for _, y in path]
+    left, top = min(xs), min(ys)
+    width = max(1, round((max(xs) - left) * EMU_PER_POINT))
+    height = max(1, round((max(ys) - top) * EMU_PER_POINT))
+
+    def emu(value: float, origin: float) -> int:
+        return round((value - origin) * EMU_PER_POINT)
+
+    outline = "".join(
+        f'<a:moveTo><a:pt x="{emu(path[0][0], left)}" y="{emu(path[0][1], top)}"/></a:moveTo>'
+        + "".join(f'<a:lnTo><a:pt x="{emu(x, left)}" y="{emu(y, top)}"/></a:lnTo>'
+                  for x, y in path[1:]) + "<a:close/>"
+        for path in shape.paths if path)
+    fill = re.sub("[^0-9A-Fa-f]", "", shape.fill)[:6] or INK
+    return parse_xml(
+        f'<w:r {SHAPE_NS}><w:drawing>'
+        f'<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" '
+        f'relativeHeight="{shape_id}" behindDoc="1" locked="0" layoutInCell="1" '
+        f'allowOverlap="1"><wp:simplePos x="0" y="0"/>'
+        f'<wp:positionH relativeFrom="margin"><wp:posOffset>{emu(left, 0)}</wp:posOffset>'
+        f'</wp:positionH><wp:positionV relativeFrom="line">'
+        f'<wp:posOffset>{emu(top, -baseline)}</wp:posOffset></wp:positionV>'
+        f'<wp:extent cx="{width}" cy="{height}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
+        f'<wp:wrapNone/><wp:docPr id="{shape_id}" name="Form line {shape_id}"/>'
+        f'<wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="{WPS_URI}"><wps:wsp>'
+        f'<wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/>'
+        f'<a:ext cx="{width}" cy="{height}"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst/>'
+        f'<a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst>'
+        f'<a:path w="{width}" h="{height}">{outline}</a:path></a:pathLst></a:custGeom>'
+        f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill><a:ln><a:noFill/></a:ln>'
+        f'</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor>'
+        f'</w:drawing></w:r>')
 
 
 def _set_properties(doc: DocxDocument, meta: DocxMetadata) -> None:
@@ -349,7 +467,13 @@ def build_docx(document: EditableDocument, metadata: DocxMetadata, *,
         else:
             paragraph = doc.add_paragraph(style=style)
             _apply_spacing(paragraph, block)
+            if block.tabs:
+                _apply_tabs(paragraph, block, _text_width(doc) * 72)
+            if block.font_size:
+                _row_lines(paragraph, block)
             _add_runs(paragraph, block, highlight_weak)
+            if block.shapes:
+                _add_shapes(doc, paragraph, block)
     _set_properties(doc, metadata)
     return doc
 

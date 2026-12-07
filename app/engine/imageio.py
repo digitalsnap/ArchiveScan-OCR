@@ -20,6 +20,7 @@ PDF_EXTENSIONS = {".pdf"}
 SUPPORTED_EXTENSIONS = IMAGE_EXTENSIONS | PDF_EXTENSIONS
 MIN_RECOMMENDED_DPI = 250
 PDF_RENDER_DPI = 300
+LARGEST_PAGE = (12.5, 17.5)  # inches (short, long side); a little over A3
 
 Image.MAX_IMAGE_PIXELS = 300_000_000  # large-format maps and plans are legitimate scans
 
@@ -62,7 +63,12 @@ def is_supported(path: Path) -> bool:
 
 
 def image_dpi(img: Image.Image) -> int | None:
-    """Horizontal DPI stored in the image, or None when missing/implausible."""
+    """Horizontal DPI stored in the image, or None when missing/implausible.
+
+    Cameras and phones write 72 or 96 DPI whatever they photograph, which would make a
+    4000-pixel photo a page over 40 inches long. A DPI that makes the image larger than
+    any paper an office scans (a little over A3) is such a placeholder and is ignored.
+    """
     dpi = img.info.get("dpi")
     if not dpi:
         return None
@@ -70,7 +76,12 @@ def image_dpi(img: Image.Image) -> int | None:
         value = round(float(dpi[0]))
     except (TypeError, ValueError, IndexError):
         return None
-    return value if 30 <= value <= 4800 else None
+    if not 30 <= value <= 4800:
+        return None
+    short, long_ = sorted(img.size)
+    if short / value > LARGEST_PAGE[0] or long_ / value > LARGEST_PAGE[1]:
+        return None
+    return value
 
 
 def to_array(img: Image.Image) -> np.ndarray:

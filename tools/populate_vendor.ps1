@@ -12,7 +12,9 @@
          tessdata\ configs) - training tools, HTML manuals, Java viewers and the uninstaller are
          left out;
       2. downloads any missing language files from the official tesseract-ocr/tessdata
-         repository (tag 4.1.0, the same models Linux distributions package).
+         repository (tag 4.1.0, the same models Linux distributions package);
+      3. copies eng_id.traineddata (English trained on ID print, made with
+         tools\id_training) and its notice from resources\tessdata.
 
     Install Tesseract first with the UB Mannheim build:
         winget install --id UB-Mannheim.TesseractOCR -e
@@ -72,6 +74,15 @@ foreach ($lang in $Languages) {
     }
     Move-Item "$target.part" $target -Force
 }
+
+# English trained on ID print (tools\id_training), kept in the repository with its notice
+$idModel = Join-Path $root "resources\tessdata\eng_id.traineddata"
+if (-not (Test-Path $idModel)) {
+    throw "resources\tessdata\eng_id.traineddata is missing (see tools\id_training)."
+}
+Copy-Item $idModel $tessdata -Force
+New-Item -ItemType Directory -Force (Join-Path $dest "doc") | Out-Null
+Copy-Item (Join-Path $root "resources\tessdata\NOTICE-eng_id.txt") (Join-Path $dest "doc") -Force
 
 Write-Host ""
 Write-Host "vendor\tesseract is ready:"

@@ -1,4 +1,5 @@
-"""Correction engine: guard rails, dictionary rule, spans, corrector, word lists, helper."""
+"""Correction engine: guard rails, dictionary rule, spans, corrector, cut-off words, word
+lists, helper."""
 
 from __future__ import annotations
 
@@ -9,13 +10,16 @@ import pytest
 
 from app.engine.correct.base import Chooser, ChooserStopped, Question
 from app.engine.correct.corrector import Cancelled, Corrector
-from app.engine.correct.guards import acceptable
+from app.engine.correct.guards import acceptable, completes
 from app.engine.correct.lexicon import Lexicon, read_traineddata_words
 from app.engine.correct.llama_corrector import options_grammar, valid_job
 from app.engine.correct.model_helper import ModelHelper
-from app.engine.correct.spans import targets
-from app.engine.correct.spelling import fix_number, split_token, suggest
-from app.engine.document import Block, EditableDocument, Run
+from app.engine.correct.spans import confident_words, targets
+from app.engine.correct.spelling import complete, fix_number, split_token, suggest
+from app.engine.document import Block, EditableDocument, Run, document_from_layout
+from app.engine.layout import build_page_layout
+from app.engine.ocr.base import OcrWord
+from app.engine.pipeline import mark_cut_words
 
 ROOT = Path(__file__).resolve().parents[2]
 TESSDATA = ROOT / "vendor" / "tesseract" / "tessdata"
@@ -61,6 +65,14 @@ def test_page_words_count_as_known() -> None:
     page = Lexicon(["Bagumbayan"])
     assert suggest("Bagumbayan", WORDS).kind == "none"
     assert suggest("Bagumbayan", WORDS, [page]).kind == "keep"
+
+
+def test_hyphenated_real_words_are_kept() -> None:
+    words = Lexicon(["bio", "data", "blo"])
+    page = Lexicon(["blo-data"])  # small print misread with confidence elsewhere on the page
+    assert suggest("BIO-DATA", words, [page]).kind == "keep"
+    assert suggest("BIO-DATA", words).kind == "keep"
+    assert suggest("Departrnent-of", WORDS).kind != "keep"  # every part must be a word
 
 
 def test_numbers_and_punctuation() -> None:
@@ -164,6 +176,107 @@ def test_document_round_trip_keeps_ai_marks_and_reads_old_documents() -> None:
     old = '{"schema": 3, "blocks": [{"kind": "paragraph", "runs": [{"text": "a", "ref": null,' \
           ' "weak": false}]}], "pages": []}'
     assert EditableDocument.from_json(old).blocks[0].runs[0].ai_from is None
+
+
+# --------------------------------------------------------------------------- cut-off words
+CUT_WORDS = Lexicon(["character", "references", "number", "member", "lumber", "graduate",
+                     "graduated", "education"])
+
+
+def test_words_at_the_sides_of_a_photo_are_marked() -> None:
+    words = [OcrWord("ORT", 0, 100, 80, 30, 95.0),              # its ink touches the side
+             OcrWord("HARACTER", 21, 200, 350, 53, 92.0),       # near it, on a bar
+             OcrWord("NAME", 60, 300, 100, 28, 95.0),           # in the margin: whole
+             OcrWord("GRADUATE", 2210, 400, 190, 29, 96.0),     # touches the right side
+             OcrWord("TO", 2330, 500, 48, 30, 96.0)]            # near it
+    marked = mark_cut_words(words, 2400, 300)
+    assert [(w.cut, w.at_edge) for w in marked] == [
+        ("start", True), ("start", False), ("", False), ("end", True), ("end", False)]
+    assert marked[2] is words[2]
+    # a word the photo cut through is to be checked even when read surely
+    doc = document_from_layout([build_page_layout(marked, 2400, 3000)], 70)
+    runs = {r.text: r for b in doc.blocks for r in b.runs if r.ref}
+    assert runs["ORT"].weak and runs["ORT"].cut == "start"
+    assert not runs["HARACTER"].weak and runs["HARACTER"].cut == "start"
+    assert not runs["NAME"].weak and not runs["NAME"].cut
+    assert EditableDocument.from_json(doc.to_json()) == doc
+
+
+@pytest.mark.parametrize(("ocr", "answer", "cut", "ok"), [
+    ("HARACTER", "CHARACTER", "start", True),
+    ("JMBER", "NUMBER", "start", True),           # the half-cut letter at the edge misread
+    ("GRADUATE", "GRADUATED", "end", True),
+    ("EFERENCES", "REFERENCES", "start", True),
+    ("ACTER", "CHARACTER", "start", False),       # more letters lost than can be guessed
+    ("HARACTER", "CHARACTERS", "start", False),   # a letter added on the other side too
+    ("HARACTER", "CHARACTER", "end", False),      # the wrong side
+    ("JMBER", "NUMBERS", "start", False),
+    ("ER", "PER", "start", False),                # too little left to go on
+    ("2O16", "12O16", "start", False),
+    ("HARACTER", "CHARACTER", "", False),
+])
+def test_cut_off_words_only_get_letters_back_on_the_cut_side(ocr: str, answer: str, cut: str,
+                                                              ok: bool) -> None:
+    assert completes(ocr, answer, cut) is ok
+
+
+def test_cut_off_words_are_completed_from_the_page_first() -> None:
+    assert complete("HARACTER", "start", CUT_WORDS).word == "CHARACTER"
+    assert complete("GRADUAT", "end", CUT_WORDS).word == "GRADUATE"   # fewest letters first
+    assert complete("EDUCATION", "start", CUT_WORDS).kind == "keep"   # whole, at the side
+    tie = complete("JMBER", "start", CUT_WORDS)
+    assert tie.kind == "choose" and tie.options == ["LUMBER", "MEMBER", "NUMBER"]
+    page = [Lexicon(["NBI", "NUMBER"])]                               # "NBI NUMBER" nearby
+    assert complete("JMBER", "start", CUT_WORDS, page).word == "NUMBER"
+    many = Lexicon(["bort", "fort", "mort", "port", "sort", "tort", "wort"])
+    assert complete("RT", "start", many).kind == "none"               # too short
+    assert complete("ORX", "start", many).kind == "none"
+    assert complete("OOR", "start", Lexicon(["door", "hoor", "poor", "moor", "boor",
+                                             "noor", "goor"])).kind == "none"  # too many
+
+
+def _cut_doc(*words: tuple[str, str, bool]) -> EditableDocument:
+    runs = []
+    for n, (text, cut, weak) in enumerate(words):
+        if n:
+            runs.append(Run(" "))
+        runs.append(Run(text, ref=f"0:{n}", weak=weak, cut=cut))
+    return EditableDocument([Block(kind="paragraph", runs=runs)])
+
+
+def test_corrector_puts_back_letters_cut_off_at_the_photo_edge() -> None:
+    doc = _cut_doc(("HARACTER", "start", False), ("REFERENCES", "", False),
+                   ("JMBER", "start", True), ("NBI", "", False), ("NUMBER", "", False),
+                   ("EDUCATION", "start", False),      # whole word near the side
+                   ("GRADUATE", "end", True),          # a real word the photo cut through
+                   ("XQZW", "start", False))           # nothing fits
+    assert "HARACTER" not in confident_words(doc) and "NUMBER" in confident_words(doc)
+    report = Corrector(CUT_WORDS).correct(doc)
+    runs = {r.ai_from or r.text: r for r in doc.blocks[0].runs if r.ref}
+    assert runs["HARACTER"].text == "CHARACTER" and not runs["HARACTER"].weak
+    assert runs["JMBER"].text == "NUMBER" and not runs["JMBER"].weak  # from the page
+    assert not runs["EDUCATION"].weak and runs["EDUCATION"].ai_from is None
+    assert runs["GRADUATE"].weak and runs["GRADUATE"].text == "GRADUATE"
+    assert runs["XQZW"].weak and runs["XQZW"].ai_from is None         # left for the approver
+    assert (report.checked, report.by_dictionary, report.left) == (4, 2, 2)
+
+
+def test_the_model_chooses_how_a_cut_off_word_ends() -> None:
+    chooser = PickLast()
+    doc = _cut_doc(("JMBER", "start", True), ("TIN", "", False))
+    report = Corrector(CUT_WORDS).correct(doc, chooser)
+    assert chooser.asked[0].options == ("JMBER", "LUMBER", "MEMBER", "NUMBER")
+    assert doc.blocks[0].runs[0].text == "NUMBER" and report.by_model == 1
+
+    doc = _cut_doc(("JMBER", "start", False), ("TIN", "", False))
+    Corrector(CUT_WORDS).correct(doc, PickLast(answer="JMBER"))       # kept as read
+    assert doc.blocks[0].runs[0].weak and doc.blocks[0].runs[0].ai_from is None
+    doc = _cut_doc(("JMBER", "start", False))
+    report = Corrector(CUT_WORDS).correct(doc)                        # no model
+    assert report.note == "model_off" and doc.blocks[0].runs[0].weak
+    doc = _cut_doc(("JMBER", "start", False))
+    Corrector(CUT_WORDS).correct(doc, PickLast(stop="model_timeout"))  # model stopped
+    assert doc.blocks[0].runs[0].weak
 
 
 # --------------------------------------------------------------------------- word lists

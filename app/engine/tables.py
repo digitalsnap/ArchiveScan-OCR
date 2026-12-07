@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from app.engine.paper import even_light
 from app.engine.preprocess import text_mask
 
 
@@ -73,7 +74,8 @@ def _line_positions(profile: np.ndarray, min_value: float) -> list[int]:
 
 def rule_masks(gray: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Masks of long horizontal and vertical strokes (table rules)."""
-    mask = text_mask(gray)
+    evened = even_light(gray)  # a shadow on a photo is not a thick rule
+    mask = text_mask(gray if evened is None else evened)
     h, w = mask.shape
     # Kernels must be longer than any glyph stroke (a 16 pt capital is ~50 px at 300 DPI).
     horizontal = cv2.morphologyEx(

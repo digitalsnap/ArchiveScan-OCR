@@ -1,11 +1,18 @@
 """Rebuild reading structure from OCR words: words -> lines -> paragraphs, headings, tables,
-plus the pictures (logos, banners) found on the page."""
+plus the pictures (logos, banners) found on the page.
+
+A form page (see :mod:`app.engine.forms`) is laid out row by row instead: each row keeps its
+labels where they sit on the paper, with tab stops between them, and its dotted fill-in
+lines become dotted tab leaders, so the document mirrors the form and can be filled in.
+"""
 
 from __future__ import annotations
 
+import math
 import statistics
 from dataclasses import dataclass, field
 
+from app.engine.drawing import Drawn
 from app.engine.figures import Figure
 from app.engine.ocr.base import OcrWord
 from app.engine.tables import TableRegion
@@ -15,6 +22,11 @@ HEADING1_RATIO = 1.6
 HEADING_MAX_WORDS = 16
 PARAGRAPH_GAP_RATIO = 1.15  # vertical gap (in line heights) that splits a paragraph
 COLUMN_REACH = 2.5          # line heights: text this close above/below column text joins it
+LABEL_GAP = 2.0             # text heights: a wider gap between words on a form starts a label
+LINE_REACH = 0.8            # text heights: a fill-in line this close to a row's words is on it
+LINE_GAP = 1.0              # text heights: a wider blank before a fill-in line is kept blank
+LINE_STOP = 3.0             # text heights: a word this far past a line's end has its own place
+SAME_ROW = 1.0              # text heights: fill-in lines this close in height share a row
 
 
 @dataclass
@@ -150,7 +162,72 @@ class FigureBlock:
         return (min(b[0] for b in boxes) + max(b[2] for b in boxes)) / 2
 
 
-LayoutBlock = Paragraph | TableBlock | FigureBlock
+Box = tuple[int, int, int, int]  # x, y, width, height
+
+
+@dataclass
+class FormMarks:
+    """What :mod:`app.engine.forms` found on a form page (boxes in page pixels)."""
+
+    lines: list[Box] = field(default_factory=list)  # dotted or thin fill-in lines
+    bars: list[Box] = field(default_factory=list)   # words printed white on dark bars
+    drawn: list[Drawn] = field(default_factory=list)  # rules, boxes and bars to draw
+
+
+@dataclass
+class TabStop:
+    """A tab in a form row: to ``x`` (page pixels), along a dotted line when ``leader``."""
+
+    x: int
+    leader: bool
+
+
+Label = list[tuple[int, OcrWord]]  # (page word index, word), left to right
+
+
+@dataclass
+class FormRow:
+    """One row of a form: its labels where they sit, and tabs (dotted where the paper has a
+    fill-in line) from one to the next. A row of only tabs is a blank answer line."""
+
+    items: list[Label | TabStop]
+    box: tuple[int, int, int, int]     # (left, top, right, bottom) of words and lines
+    bar_words: set[int] = field(default_factory=set)  # indices printed white on a dark bar
+    text_height: float = 0.0           # height of its letters, in pixels
+    kind: str = "paragraph"            # "paragraph" | "heading"
+    level: int = 0
+    bar_height: float = 0.0            # height of its words on a dark bar, in pixels (0: none)
+
+    @property
+    def bbox(self) -> tuple[int, int, int, int]:
+        """(left, top, right, bottom)."""
+        return self.box
+
+    @property
+    def top(self) -> int:
+        """Top edge."""
+        return self.box[1]
+
+    @property
+    def words(self) -> list[tuple[int, OcrWord]]:
+        """(page word index, word) pairs, left to right."""
+        return [pair for item in self.items if isinstance(item, list) for pair in item]
+
+    @property
+    def baseline(self) -> float:
+        """Where its letters stand, in pixels from the top (a blank row: its lines' middle)."""
+        words = self.words
+        if words:
+            return float(statistics.median(w.bottom for _, w in words))
+        return (self.box[1] + self.box[3]) / 2
+
+    @property
+    def stops(self) -> list[TabStop]:
+        """The row's tabs, in order."""
+        return [item for item in self.items if isinstance(item, TabStop)]
+
+
+LayoutBlock = Paragraph | TableBlock | FigureBlock | FormRow
 
 
 @dataclass
@@ -163,6 +240,7 @@ class PageLayout:
     blocks: list[LayoutBlock] = field(default_factory=list)
     dpi: int = 300        # resolution of the page image
     skew: float = 0.0     # degrees the page was straightened by (its canvas grew)
+    drawn: list[Drawn] = field(default_factory=list)  # a form's lines and bars, as printed
 
 
 def group_lines(words: list[OcrWord], indices: list[int]) -> list[Line]:
@@ -289,13 +367,146 @@ def order_cell_words(items: list[tuple[int, OcrWord]]) -> list[tuple[int, OcrWor
     return [item for line in lines for item in sorted(line, key=lambda it: it[1].left)]
 
 
+def _middle(boxes: list[Box]) -> float:
+    """Mean height of the middles of some boxes (x, y, width, height)."""
+    return statistics.mean(y + h / 2 for _, y, _, h in boxes)
+
+
+def _row_items(words: Label, lines: list[tuple[int, int]], unit: float,
+               on_bar: frozenset[int] = frozenset()) -> list[Label | TabStop]:
+    """Labels and tabs of one form row, from its words and fill-in lines (x0, x1).
+
+    Words after a dark bar (indices in ``on_bar``) start at their own tab stop: the bar's
+    heading is set in the template's font, often wider than the printed one.
+    """
+    events = sorted([(w.left, 1, (i, w)) for i, w in words] +
+                    [(x0, 0, (x0, x1)) for x0, x1 in lines], key=lambda e: (e[0], e[1]))
+    items: list[Label | TabStop] = []
+    right: int | None = None     # right edge of the last word placed
+    line_end: int | None = None  # end of a fill-in line since the last word
+    for _, kind, payload in events:
+        if kind == 0:
+            start, end = payload
+            reach = line_end if line_end is not None else right
+            if reach is not None and start - reach > LINE_GAP * unit:
+                # a blank gap before this line, as between two columns: keep it blank
+                if line_end is not None:
+                    items.append(TabStop(line_end, True))
+                items.append(TabStop(start, False))
+                line_end = None
+            line_end = max(line_end or 0, end)
+            continue
+        index, word = payload
+        last = items[-1] if items else None
+        if isinstance(last, list) and line_end is None and right is not None \
+                and word.left - right <= LABEL_GAP * unit \
+                and (index in on_bar) == (last[-1][0] in on_bar):
+            last.append((index, word))
+        else:
+            if line_end is not None and word.left - line_end > LINE_STOP * unit:
+                # the line stops well before this word (at the box for a photo): dots to its
+                # end, then a blank gap
+                items += [TabStop(line_end, True), TabStop(word.left, False)]
+            elif right is not None or line_end is not None:
+                items.append(TabStop(word.left, line_end is not None))
+            items.append([(index, word)])
+        line_end = None
+        right = word.right if right is None else max(right, word.right)
+    if line_end is not None and (right is None or line_end > right):
+        items.append(TabStop(line_end, True))
+    return items
+
+
+def build_form_rows(words: list[OcrWord], indices: list[int], marks: FormMarks) -> list[FormRow]:
+    """A form page's rows, top to bottom (words already numbered by row, see forms.form_rows).
+
+    Each fill-in line joins the row whose words it runs beside; lines with no words beside
+    them become blank answer rows.
+    """
+    lines = group_lines([words[i] for i in indices], indices)
+    heights = [w.height for line in lines for w in line.words]
+    unit = float(statistics.median(heights)) if heights else 30.0
+    # first the pieces of each row of fill-in lines (on a tilted photo a row drifts down
+    # across the page, so a piece is compared with its row's middle)...
+    line_rows: list[list[Box]] = []
+    for box in sorted(marks.lines, key=lambda b: b[1] + b[3] / 2):
+        x, y, w, h = box
+        last = line_rows[-1] if line_rows else []
+        near = bool(last) and abs(y + h / 2 - _middle(last)) <= SAME_ROW * unit
+        if near and not any(x < bx + bw and bx < x + w for bx, _, bw, _ in last):
+            last.append(box)
+        else:
+            line_rows.append([box])
+    # ...then each row of lines joins the text it runs along or under (a fill-in line is
+    # written on, so it is never above its text); the others are blank answer rows
+    attached: list[list[Box]] = [[] for _ in lines]
+    groups: list[list[Box]] = []
+    for group in line_rows:
+        cy = _middle(group)
+        distance = [max(cy - line.bottom, 0.0) if cy >= line.top else math.inf
+                    for line in lines]
+        best = min(range(len(lines)), key=distance.__getitem__, default=None)
+        if best is not None and distance[best] <= LINE_REACH * unit:
+            attached[best].extend(group)
+        else:
+            groups.append(group)
+
+    def in_bar(word: OcrWord) -> bool:
+        cx, cy = word.center
+        return any(x <= cx <= x + w and y <= cy <= y + h for x, y, w, h in marks.bars)
+
+    on_bars = [words[i].height for i in indices if in_bar(words[i])]
+    bar_unit = float(statistics.median(on_bars)) if on_bars else unit
+    rows: list[FormRow] = []
+    pieces: list[tuple[Line | None, list[Box]]] = [*zip(lines, attached, strict=True)]
+    pieces += [(None, group) for group in groups]
+    for line, boxes in pieces:
+        pairs = list(zip(line.indices, line.words, strict=True)) if line else []
+        spans = [(x, x + w) for x, _, w, _ in boxes]
+        edges = [(w.left, w.top, w.right, w.bottom) for _, w in pairs] + \
+            [(x, y, x + w, y + h) for x, y, w, h in boxes]
+        # labels share one size, as on a printed form (one tall OCR box must not change it);
+        # a heading on its own keeps its own size
+        bar_words = frozenset(i for i, w in pairs if in_bar(w))
+        row = FormRow(_row_items(pairs, spans, unit, bar_words),
+                      (min(e[0] for e in edges), min(e[1] for e in edges),
+                       max(e[2] for e in edges), max(e[3] for e in edges)),
+                      set(bar_words), unit)
+        own = float(statistics.median(w.height for _, w in pairs)) if pairs else unit
+        if pairs and len(row.items) == 1 and own >= HEADING_RATIO * unit:
+            row.kind = "heading"
+            row.level = 1 if own >= HEADING1_RATIO * unit else 2
+            row.text_height = own
+        if row.bar_words:
+            # the section bars of a form share one size (OCR boxes on a bar vary); a title
+            # on a bar, much larger than the others, keeps its own
+            title = row.kind == "heading" and own >= HEADING1_RATIO * bar_unit
+            row.bar_height = own if title else bar_unit
+            if row.kind == "heading":
+                row.level = 1 if title else 2
+                row.text_height = row.bar_height
+        rows.append(row)
+    return sorted(rows, key=lambda r: (r.top, r.box[0]))
+
+
 def build_page_layout(
     words: list[OcrWord], width: int, height: int, page_index: int = 0,
     tables: list[TableRegion] | None = None, figures: list[Figure] | None = None,
-    dpi: int | None = None, skew: float = 0.0,
+    dpi: int | None = None, skew: float = 0.0, form: FormMarks | None = None,
 ) -> PageLayout:
-    """Build the reading-order layout of one page from its OCR words (and pictures)."""
+    """Build the reading-order layout of one page from its OCR words (and pictures).
+
+    With ``form`` the page is laid out as form rows (see :func:`build_form_rows`).
+    """
     table_blocks, flow = assign_table_words(words, tables or [])
+    if form is not None:
+        rows: list[LayoutBlock] = list(build_form_rows(words, flow, form))
+        rows += [t for t in table_blocks if any(cell for row in t.cells for cell in row)]
+        ordered = sorted(rows, key=lambda b: (b.bbox[1], b.bbox[0]))
+        if figures:
+            ordered = place_figures(ordered, figures)
+        return PageLayout(page_index=page_index, width=width, height=height, blocks=ordered,
+                          dpi=dpi or 300, skew=skew, drawn=list(form.drawn))
     lines = group_lines([words[i] for i in flow], flow)
     paragraphs = group_paragraphs(lines)
     mark_headings(paragraphs)

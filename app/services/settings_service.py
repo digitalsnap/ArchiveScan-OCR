@@ -28,12 +28,14 @@ class AppSettings:
     workers: int = 2
     energy_saver: bool = False
     auto_rotate: bool = True
+    find_paper: bool = True     # phone photos: find the page, cut away what is around it
     deskew: bool = True
     crop_borders: bool = True
     denoise: bool = True
     contrast: bool = True
     threshold: bool = True
     detect_tables: bool = True
+    clean_forms: bool = True    # skip dotted fill-in lines, read headings on dark bars
     copy_pictures: bool = True
     auto_correct: bool = True   # correct unsure words after OCR, then send for approval
     ai_model: bool = True       # language model chooses when several dictionary words fit
@@ -46,9 +48,10 @@ class AppSettings:
 
     def preprocess_options(self) -> PreprocessOptions:
         """Pre-processing toggles."""
-        return PreprocessOptions(auto_rotate=self.auto_rotate, deskew=self.deskew,
-                                 crop_borders=self.crop_borders, denoise=self.denoise,
-                                 contrast=self.contrast, threshold=self.threshold)
+        return PreprocessOptions(auto_rotate=self.auto_rotate, find_paper=self.find_paper,
+                                 deskew=self.deskew, crop_borders=self.crop_borders,
+                                 denoise=self.denoise, contrast=self.contrast,
+                                 threshold=self.threshold)
 
     def pipeline_options(self, languages: str | None = None) -> PipelineOptions:
         """Options for the OCR pipeline, optionally with a record's own languages."""
@@ -56,7 +59,8 @@ class AppSettings:
                                preprocess=self.preprocess_options(),
                                confidence_threshold=float(self.confidence_threshold),
                                detect_tables=self.detect_tables,
-                               detect_figures=self.copy_pictures)
+                               detect_figures=self.copy_pictures,
+                               clean_forms=self.clean_forms)
 
     def validate(self) -> None:
         """Raise ValidationError for out-of-range values."""

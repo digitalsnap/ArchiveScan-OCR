@@ -1,4 +1,4 @@
-# Known limitations (v0.5.0)
+# Known limitations (v0.7.0)
 
 ## Reading text
 
@@ -15,11 +15,61 @@
   scan. Not copied: fonts and font sizes (the Word template's are used, so lines can wrap
   at different words), bold and italic, and columns (two-column pages come out as one
   column). Signature blocks may sit a little left of where they were, so a wider font still
-  fits on their lines. The paper size is a guess from the scan's size: a phone photo or a
-  partly cropped page is matched to the nearest standard paper, and a page with little text
-  gets its bottom margin from its top margin. The original scan is kept in the archive.
+  fits on their lines. The paper size is a guess from the scan's size: a partly cropped page
+  is matched to the nearest standard paper (for phone photos see below), and a page with
+  little text gets its bottom margin from its top margin. The original scan is kept in the
+  archive.
 - **Records read before this version** keep the template's A4 page, margins and spacing
   when exported. To get the scan's layout, import the scan again as a new record.
+- **Phone photos work, but a scanner is still better.** The page is found on what is
+  around it (a table, desk or wire rack) and cut out. When its top and bottom edges, or all
+  four, are in the photo, a page shot at an angle is squared up. Phones do not record the
+  real size of the page, so it is worked out from the page's shape (A4, Letter, Folio or
+  Legal). Not handled: a page no lighter than what is around it (white paper on a white
+  desk) or one that fills the whole photo is left as it is; a curled or folded page is only
+  squared up along its straight edges; text cut off in the photo itself cannot be read; and
+  strong shadows or glare still cause misread words. This step only runs when the image
+  has no real resolution stored (photos), never on scanner files; it can be turned off in
+  **Settings** ("Phone photos: find the page and cut away what is around it").
+- **IDs and other security-printed papers are not read perfectly.** Passports, driver's
+  licenses, ID cards and certificates have a fine pattern printed behind the text, very
+  small print, holograms and a photo of the holder, and a phone photo of one adds glare
+  and blur. ID pages are read with a model trained on ID print, and a passport's
+  machine-readable lines are checked by their check digits. On two test photos, a
+  passport gave all 13 data values exactly and a driver's license 11 of 14 (92% of the
+  letters and digits). The license photo was small and blurred: a year read with a wrong
+  first digit is highlighted but not guessed, the decimal point of the height was lost,
+  and an official's tiny printed name was not read. The small printed field labels are
+  read less well (about 44% of the letters on the passport photo, 81% on the license).
+  Only the machine-readable lines can prove a value right; names have no check digit. The
+  language model works with words only and does not see the picture, so it cannot put
+  right a misread name or number. The approver must check every value against the
+  original. Where possible, scan the ID flat, or photograph it close up and sharp.
+- **Turning pages upright.** A page is turned only when it reads better turned, so a page
+  with very little readable text may be left upside down or sideways. Rotate such an image
+  before importing it.
+- **Blank forms.** Dotted and thin fill-in lines are skipped when reading (they used to come
+  out as rows of letters such as `aaaasaaa`) and are not copied into the Word file. A page
+  with five or more fill-in lines counts as a form: it is read row by row
+  (`GIVEN NAME   SURNAME`) instead of column by column, and its white headings on dark bars
+  are read as text and shown white on a dark band. Labels are placed with tab stops and
+  the fill-in lines become dotted leaders, at the letter size and row spacing measured on
+  the page; the bar headings use the template's font, not the printed one. Numbers or
+  letters the reader cannot make out (small row numbers such as `2.` to `6.`, an `M.I.`
+  read as `MU.`) are left out or shown unsure. Words cut off by the edge of the photo get
+  back at most two missing letters, and only when the word lists leave one choice (or the
+  language model picks one): `HARACTER` becomes `CHARACTER`, but `ERT.` (`CERT.`) or `ORT`
+  (`PASSPORT`) cannot be guessed and are highlighted for the approver; text the photo left
+  out entirely cannot be brought back. Rules, boxes and the dark bars are traced from the
+  page and drawn as shapes; they follow the paper as photographed, so a photo taken at a
+  slight angle or of curled paper gives slightly wavy lines, and a very faint line may be
+  missed. Lines are only drawn on form pages. The language model works with words only:
+  it does not see the page and does not draw anything. On other pages a dark banner is
+  still copied as a picture.
+  Handwritten answers on the lines are still not read. A dark bar with very small or faint
+  lettering may still be copied as a picture. It can be turned off in **Settings** ("Forms:
+  skip dotted fill-in lines and read headings on dark bars"). Records read before this
+  change are not updated: import the photo or scan again.
 - **Pictures are copied as cut-outs of the scan.** Logos, seals, banners and photos are cut
   from the cleaned page and placed in the Word file: a logo beside the letterhead lines
   becomes a borderless table (logo | lines | logo), other pictures get a line of their own,

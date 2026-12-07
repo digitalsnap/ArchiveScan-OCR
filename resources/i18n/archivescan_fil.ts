@@ -1374,6 +1374,10 @@ Archive: {archive}</translation>
             <translation type="unfinished">Iikot ang pahinang patagilid o baligtad</translation>
         </message>
         <message>
+            <source>Phone photos: find the page and cut away what is around it</source>
+            <translation type="unfinished">Litrato mula sa telepono: hanapin ang pahina at alisin ang nasa paligid nito</translation>
+        </message>
+        <message>
             <source>Straighten slightly tilted pages</source>
             <translation type="unfinished">Ituwid ang bahagyang tagilid na pahina</translation>
         </message>
@@ -1396,6 +1400,10 @@ Archive: {archive}</translation>
         <message>
             <source>Find tables with ruled lines</source>
             <translation type="unfinished">Hanapin ang mga talahanayang may linya</translation>
+        </message>
+        <message>
+            <source>Forms: skip dotted fill-in lines and read headings on dark bars</source>
+            <translation type="unfinished">Mga form: laktawan ang may tuldok na linya para sa sagot at basahin ang mga pamagat sa madilim na guhit</translation>
         </message>
         <message>
             <source>Copy logos, seals and pictures into the Word file</source>
