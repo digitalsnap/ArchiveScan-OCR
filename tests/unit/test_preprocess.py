@@ -13,6 +13,7 @@ from app.engine import imageio
 from app.engine.ocr.base import OcrWord, Orientation
 from app.engine.pipeline import checked_orientation
 from app.engine.preprocess import (
+    SMALL_PRINT,
     PreprocessOptions,
     _normalise_rect_angle,
     adaptive_threshold,
@@ -21,6 +22,7 @@ from app.engine.preprocess import (
     preprocess,
     rotate_by,
     speckle_ratio,
+    tall_letter_height,
     to_gray,
 )
 from tests.fakes import FakeEngine
@@ -222,3 +224,75 @@ def test_tesseract_osd_makes_page_upright(samples_dir: Path, engine, turn, expec
                         detect_orientation=engine.detect_orientation)
     assert result.rotation == expected
     assert np.array_equal(result.display, upright)
+
+
+# --------------------------------------------------------------------------- low resolution
+def _shrunk_page(samples_dir: Path, dpi: int = 90) -> np.ndarray:
+    """A synthetic sample on a whole A4 page at 300 DPI, shrunk the way a chat app does."""
+    sample = to_gray(_sample(samples_dir, "clean_eng_01.png"))
+    page = np.full((3508, 2480), 255, np.uint8)
+    page[300:300 + sample.shape[0], :sample.shape[1]] = sample
+    return cv2.resize(page, None, fx=dpi / 300, fy=dpi / 300, interpolation=cv2.INTER_AREA)
+
+
+def _card(px_per_inch: int = 300) -> np.ndarray:
+    """An ID-card-sized item scanned at 300 DPI: small, but its print is not."""
+    card = Image.new("L", (round(3.37 * px_per_inch), round(2.13 * px_per_inch)), 255)
+    draw = ImageDraw.Draw(card)
+    for row, text in enumerate(("REPUBLIKA NG PILIPINAS", "SURNAME  DELA CRUZ",
+                                "GIVEN NAMES  JUAN MIGUEL", "DATE OF BIRTH  1990/01/15",
+                                "ADDRESS  123 MABINI ST., SAN ISIDRO")):
+        draw.text((40, 40 + row * 100), text, fill=0, font=font(36))
+    return np.asarray(card).copy()
+
+
+def test_a_page_shrunk_to_a_small_image_is_measured_and_enlarged(samples_dir: Path) -> None:
+    small = _shrunk_page(samples_dir)
+    assert small.shape == (1052, 744)
+    result = preprocess(small, ALL_OFF)
+    assert result.steps == ["dpi:90", "enlarge:3.3"]
+    assert result.dpi == 300
+    assert abs(result.display.shape[0] - 3508) <= 2 and abs(result.display.shape[1] - 2480) <= 2
+
+
+def test_small_items_with_ordinary_print_are_not_enlarged(samples_dir: Path) -> None:
+    for image in (_card(), to_gray(_sample(samples_dir, "clean_eng_01.png"))):
+        result = preprocess(image, ALL_OFF)
+        assert result.steps == [] and result.dpi is None
+        assert result.display.shape == image.shape
+
+
+def test_the_dots_of_fill_in_lines_are_not_taken_for_small_print(samples_dir: Path) -> None:
+    from tests.form_photo import render_form
+
+    assert tall_letter_height(render_form(dpi=300).image) >= SMALL_PRINT
+    assert tall_letter_height(_card()) >= SMALL_PRINT
+    assert tall_letter_height(_shrunk_page(samples_dir)) < SMALL_PRINT
+
+
+@pytest.mark.parametrize(("recorded", "steps", "dpi"), [
+    (72, ["enlarge:4.0"], 288),   # at most four times
+    (100, ["enlarge:3.0"], 300),
+    (150, [], None),              # the file's own resolution holds
+    (200, [], None),
+])
+def test_a_page_recorded_at_low_resolution_is_enlarged(samples_dir: Path, recorded: int,
+                                                       steps: list[str], dpi: int | None) -> None:
+    small = _shrunk_page(samples_dir)
+    result = preprocess(small, ALL_OFF, dpi=recorded)
+    assert result.steps == steps and result.dpi == dpi
+    factor = result.display.shape[1] / small.shape[1]
+    assert abs(factor - (dpi or recorded) / recorded) < 0.01
+
+
+@pytest.mark.ocr
+def test_a_shrunk_page_reads_as_well_as_a_scan(samples_dir: Path, engine) -> None:
+    from app.engine.pipeline import DEFAULT_THRESHOLD, PipelineOptions, build_document, process_page
+    from tests.accuracy.metrics import score
+
+    truth = (samples_dir / "clean_eng_01.txt").read_text(encoding="utf-8")
+    page = imageio.PageImage(_shrunk_page(samples_dir), None, 0)
+    result = process_page(page, engine, PipelineOptions())
+    assert result.dpi == 300 and "enlarge:3.3" in result.steps
+    text = build_document([result], DEFAULT_THRESHOLD, {}).plain_text()
+    assert score("shrunk", "clean", "eng", truth, text, 0).char_accuracy >= 98  # read: 99.5

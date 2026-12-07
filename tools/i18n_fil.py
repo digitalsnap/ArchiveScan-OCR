@@ -149,9 +149,9 @@ TRANSLATIONS: dict[str, str] = {
         "buksan ang archive.",
     "Open anyway": "Buksan pa rin",
     # --- import
-    "Add scanned pages (JPG, PNG, TIFF or PDF), or drag them here. The original files are "
-    "copied into the archive and are never changed.":
-        "Magdagdag ng mga na-scan na pahina (JPG, PNG, TIFF o PDF), o i-drag dito. Kinokopya "
+    "Add scanned pages (JPG, PNG, TIFF, WebP or PDF), or drag them here. The original "
+    "files are copied into the archive and are never changed.":
+        "Magdagdag ng mga na-scan na pahina (JPG, PNG, TIFF, WebP o PDF), o i-drag dito. Kinokopya "
         "sa archive ang mga orihinal na file at hindi kailanman binabago.",
     "Add files…": "Magdagdag ng file…",
     "Add folder…": "Magdagdag ng folder…",
@@ -448,8 +448,8 @@ TRANSLATIONS: dict[str, str] = {
     "Add at least one scan to import.": "Magdagdag ng kahit isang scan na i-import.",
     "The file {name} cannot be found. Was it moved, or is the USB drive unplugged?":
         "Hindi makita ang file na {name}. Nailipat ba ito, o natanggal ang USB drive?",
-    "{name} is not a supported scan. Use JPG, PNG, TIFF or PDF files.":
-        "Hindi suportadong scan ang {name}. Gumamit ng JPG, PNG, TIFF o PDF.",
+    "{name} is not a supported scan. Use JPG, PNG, TIFF, WebP or PDF files.":
+        "Hindi suportadong scan ang {name}. Gumamit ng JPG, PNG, TIFF, WebP o PDF.",
     "A scan could not be opened. The file may be damaged; scan the page again.":
         "Hindi mabuksan ang isang scan. Maaaring sira ang file; i-scan muli ang pahina.",
     "{name} could not be opened. The file may be damaged, or it is a PDF protected with a "

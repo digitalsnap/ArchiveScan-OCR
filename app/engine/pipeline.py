@@ -20,6 +20,7 @@ import cv2
 import numpy as np
 
 from app.engine import idcard, imageio
+from app.engine.combs import Comb, comb_words, erase_combs, find_combs, squeeze
 from app.engine.document import EditableDocument, Picture, PictureMap, document_from_layout
 from app.engine.drawing import Drawn, off_drawn, trace_lines
 from app.engine.figures import (
@@ -66,6 +67,8 @@ EDGE_TOUCH = 0.005  # inches (at least 1 px): a word this close to a side touche
 TURN_CHECK = 2000  # px: a page is read at most this large to see which way up reads better
 LEGIBLE_CONF = 60.0  # a word read this surely, with 3+ letters or digits, counts as legible
 ID_MODEL = "eng_id"  # English trained on ID print (tools/id_training), used on ID pages
+BOXED_SHARE = 0.3  # a word this much inside rows of boxes was read from them
+ROW_SHARE = 0.5  # words sharing this much of the smaller height sit on one row
 
 ProgressCallback = Callable[[int, int], None]
 
@@ -104,9 +107,12 @@ def process_page(page: imageio.PageImage, engine: OcrEngine, options: PipelineOp
     prep: PreprocessResult = preprocess(page.image, options.preprocess,
                                         checked_orientation(engine, options.languages),
                                         dpi=page.dpi)
-    dpi = page.dpi or prep.dpi
+    dpi = prep.dpi or page.dpi  # an enlarged page: its new resolution
     ocr_input = prep.ocr_image
     gray = to_gray(prep.display)
+    # rows of little boxes, one character in each; found before table rules are erased,
+    # which can take the boxes' edges with them
+    combs: list[Comb] = find_combs(ocr_input, dpi or DEFAULT_DPI) if options.clean_forms else []
     tables = []
     if options.detect_tables:
         tables = detect_tables(gray)
@@ -117,11 +123,13 @@ def process_page(page: imageio.PageImage, engine: OcrEngine, options: PipelineOp
     bar_shapes: list[Drawn] = []  # their outlines, to draw them as printed
     plain_input = ocr_input  # before the form clean-up, for ID pages
     if options.clean_forms:
+        ocr_input = erase_combs(ocr_input, combs, dpi or DEFAULT_DPI)
         ocr_input, fill_lines = erase_fill_lines(ocr_input, dpi or DEFAULT_DPI)
         ocr_input, bars, on_bars, bar_shapes = flip_dark_bars(ocr_input, gray,
                                                               dpi or DEFAULT_DPI)
         fill_lines = off_bars(fill_lines, bars)  # a bar's own edge is not a fill-in line
-        prep.steps.extend(f"{name}:{n}" for name, n in (("fill-lines", len(fill_lines)),
+        prep.steps.extend(f"{name}:{n}" for name, n in (("boxes", len(combs)),
+                                                        ("fill-lines", len(fill_lines)),
                                                         ("dark-bars", len(bars))) if n)
     words = engine.recognize(ocr_input, options.languages, dpi=dpi)
     kind = idcard.kind_of([w.text for w in words], form=len(fill_lines) >= FORM_LINES
@@ -132,10 +140,11 @@ def process_page(page: imageio.PageImage, engine: OcrEngine, options: PipelineOp
         again = languages != options.languages
         if again:
             prep.steps.append(f"model:{ID_MODEL}")
-        if fill_lines or bars:  # the pattern behind an ID's text is not a form's lines
+        if fill_lines or bars or combs:  # the pattern behind an ID's text is not a form's
             ocr_input, fill_lines, bars, on_bars, bar_shapes = plain_input, [], [], [], []
+            combs = []
             prep.steps[:] = [s for s in prep.steps
-                             if not s.startswith(("fill-lines:", "dark-bars:"))]
+                             if not s.startswith(("boxes:", "fill-lines:", "dark-bars:"))]
             again = True
         if again:
             words = engine.recognize(ocr_input, languages, dpi=dpi)
@@ -157,6 +166,10 @@ def process_page(page: imageio.PageImage, engine: OcrEngine, options: PipelineOp
             prep.steps.append(f"read-again:{len(found)}")
         words = join_bar_pieces(words, on_bars)    # "EM PLOYM E NT" read on a dark bar
         words = drop_form_junk(words, fill_lines)  # dot leftovers, photo-box corners
+    if combs:  # what was read in the boxes gives way to the boxes read one by one
+        boxed, done = read_combs(engine, ocr_input, combs, options.languages, dpi)
+        words = put_boxed(words, boxed, done)
+    if is_form:
         words = form_rows(words)  # the engine reads a form's labels column by column
     figures: list[Figure] = []
     if options.detect_figures:
@@ -252,6 +265,92 @@ def read_again(engine: OcrEngine, image: np.ndarray, boxes: list[tuple[int, int,
     return found
 
 
+def read_combs(engine: OcrEngine, image: np.ndarray, combs: list[Comb], languages: str,
+               dpi: int | None) -> tuple[list[OcrWord], list[Comb]]:
+    """The characters in rows of boxes, read in one call: each row's characters are set side
+    by side (:func:`app.engine.combs.squeeze`) and the rows stacked on a blank strip.
+
+    Also returns the rows whose page reading these words replace: the rows read, and the
+    empty ones (whatever was read there was their walls). A row with writing that gives
+    nothing here keeps the page reading.
+    """
+    rows = [(comb, *squeeze(image, comb)) for comb in combs]
+    done = [comb for comb, _, places in rows if not places]
+    rows = [row for row in rows if row[2]]
+    if not rows:
+        return [], done
+    gap = max(20, (dpi or DEFAULT_DPI) // 8)
+    strip = np.full((sum(img.shape[0] for _, img, _ in rows) + gap * (len(rows) + 1),
+                     max(img.shape[1] for _, img, _ in rows) + 2 * gap), 255, np.uint8)
+    spans = []
+    y = gap
+    for _, img, _ in rows:
+        strip[y:y + img.shape[0], gap:gap + img.shape[1]] = img
+        spans.append((y, y + img.shape[0]))
+        y += img.shape[0] + gap
+    read = engine.recognize(strip, languages, dpi=dpi)
+    words = []
+    for (comb, _, places), (top, bottom) in zip(rows, spans, strict=True):
+        mine = [dataclasses.replace(w, left=w.left - gap, top=w.top - top)
+                for w in read if top <= w.center[1] < bottom]
+        found = comb_words(comb, mine, places)
+        if found:
+            words += found
+            done.append(comb)
+    return words, done
+
+
+def put_boxed(words: list[OcrWord], boxed: list[OcrWord], combs: list[Comb]) -> list[OcrWord]:
+    """The page's words with whatever was read inside ``combs`` replaced by ``boxed``.
+
+    A boxed word joins the line of the nearest word beside it (its label, usually), so the
+    reading order holds; with none beside it, it takes the place of what was read there.
+    """
+    def row_of(word: OcrWord) -> int | None:
+        """The row of boxes the word was read in: it lies mostly in rows of boxes (a reading
+        can run across several), this one holding the largest part of it."""
+        inside = []
+        for x, y, w, h in (c.box for c in combs):
+            across = min(word.right, x + w) - max(word.left, x)
+            down = min(word.bottom, y + h) - max(word.top, y)
+            inside.append(max(0, across) * max(0, down))
+        if sum(inside) < BOXED_SHARE * word.width * word.height:
+            return None
+        return max(range(len(combs)), key=inside.__getitem__)
+
+    def on_line(word: OcrWord, line: OcrWord) -> OcrWord:
+        return dataclasses.replace(word, block=line.block, par=line.par, line=line.line,
+                                   word=line.word)
+
+    out: list[OcrWord] = []
+    replaced: dict[int, tuple[int, OcrWord]] = {}  # row of boxes -> where its reading was
+    for word in words:
+        row = row_of(word)
+        if row is None:
+            out.append(word)
+        elif row not in replaced:
+            replaced[row] = (len(out), word)
+    placed: list[tuple[int, OcrWord]] = []  # (index to insert at, word)
+    alone: list[OcrWord] = []
+    for word in boxed:
+        beside = [w for w in out if min(w.bottom, word.bottom) - max(w.top, word.top)
+                  >= ROW_SHARE * min(w.height, word.height)]
+        row = row_of(word)
+        if beside:
+            near = min(beside, key=lambda w, word=word: max(w.left - word.right,
+                                                            word.left - w.right, 0))
+            placed.append((out.index(near) + 1, on_line(word, near)))
+        elif row is not None and row in replaced:
+            index, first = replaced[row]
+            placed.append((index, on_line(word, first)))
+        else:
+            block = max((w.block for w in words), default=0) + 1 + len(alone)
+            alone.append(dataclasses.replace(word, block=block, par=1, line=1, word=1))
+    for index, word in sorted(placed, key=lambda p: p[0], reverse=True):
+        out.insert(index, word)
+    return out + alone
+
+
 def mark_cut_words(words: list[OcrWord], width: int, dpi: int) -> list[OcrWord]:
     """Mark words at the left or right side of the image: a photo that cut the paper off may
     have cut letters off them too ("HARACTER" on a bar running off the photo). Automatic
@@ -317,7 +416,7 @@ def build_document(results: list[PageResult], threshold: float,
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m app.engine.pipeline",
-        description="OCR a scan (JPG, PNG, TIFF or PDF) straight to an editable Word file.")
+        description="OCR a scan (JPG, PNG, TIFF, WebP or PDF) straight to an editable Word file.")
     parser.add_argument("input", type=Path, help="scan to read")
     parser.add_argument("--out", type=Path, help="output .docx (default: next to the input)")
     parser.add_argument("--txt", type=Path, help="also write plain text here")

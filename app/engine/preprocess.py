@@ -1,13 +1,17 @@
 """Image clean-up before OCR.
 
-Order: auto-rotate (Tesseract OSD) -> find the paper (photos only) -> deskew -> border crop
--> median denoise -> CLAHE contrast -> adaptive threshold. The first four change geometry
-and are applied to the display image too, so OCR word boxes line up with what the reviewer
-sees. The last three only change pixel values and are applied to the OCR image alone.
+Order: auto-rotate (Tesseract OSD) -> find the paper (photos only) -> enlarge (low
+resolution only) -> deskew -> border crop -> median denoise -> CLAHE contrast -> adaptive
+threshold. The first five change geometry and are applied to the display image too, so OCR
+word boxes line up with what the reviewer sees. The last three only change pixel values and
+are applied to the OCR image alone.
 
 A page whose resolution is unknown (a phone photo: cameras record no real DPI) is looked at
 for paper on a background (:mod:`app.engine.paper`), and its resolution is estimated from
 the size of the paper, so page size, margins and the OCR engine's sense of scale are right.
+A whole page shrunk to a small image (a copy sent through a chat app) is recognised by its
+tiny print and measured the same way. A page under :data:`MIN_READ_DPI` is enlarged to
+:data:`ASSUMED_DPI` first: the OCR engine cannot read letters only a few pixels tall.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ import numpy as np
 
 from app.engine.imageio import LARGEST_PAGE
 from app.engine.ocr.base import Orientation
-from app.engine.paper import estimate_dpi, find_paper, flatten
+from app.engine.paper import PAPERS, estimate_dpi, find_paper, flatten
 
 OrientationDetector = Callable[[np.ndarray], Orientation]
 
@@ -33,6 +37,12 @@ NOISY_SPECKLE_RATIO = 2.0  # specks per glyph above which thresholding is skippe
 ASSUMED_DPI = 300          # resolution assumed for pages that do not record one
 GRAINIER = 1.5             # contrast is left alone when it makes a page this much grainier
 GRAIN_FLOOR = 0.5          # ... and leaves more specks per glyph than this
+MIN_READ_DPI = 150         # pages below this resolution are enlarged to ASSUMED_DPI...
+MAX_ENLARGE = 4.0          # ... at most this many times
+SMALL_PRINT = 12           # px: tall letters (90th percentile) shorter than this are
+                           # shrunk print; 300-DPI pages and ID photos measured 15-37,
+                           # a page sent through a chat app at about 90 DPI 8
+MIN_LETTERS = 20           # letter-like blobs needed to judge the print size
 
 
 @dataclass(frozen=True)
@@ -58,7 +68,8 @@ class PreprocessResult:
     skew: float = 0.0            # degrees applied by deskew (positive = counter-clockwise)
     crop: tuple[int, int, int, int] | None = None  # (x, y, w, h) kept after border crop
     steps: list[str] = field(default_factory=list)
-    dpi: int | None = None       # estimated resolution, for pages that record none
+    dpi: int | None = None       # the page's resolution when estimated (none recorded) or
+                                 # changed by enlarging; None: the file's own holds
 
 
 def to_gray(image: np.ndarray) -> np.ndarray:
@@ -259,6 +270,48 @@ def too_big_for_assumed_dpi(width: int, height: int) -> bool:
     return short / ASSUMED_DPI > LARGEST_PAGE[0] or long_ / ASSUMED_DPI > LARGEST_PAGE[1]
 
 
+def too_small_for_assumed_dpi(width: int, height: int) -> bool:
+    """True when a page this many pixels across would be smaller than any paper at 300 DPI."""
+    short, long_ = sorted((width, height))
+    return (short / ASSUMED_DPI < min(p[0] for p in PAPERS)
+            and long_ / ASSUMED_DPI < min(p[1] for p in PAPERS))
+
+
+def tall_letter_height(gray: np.ndarray) -> float | None:
+    """Height in px of the taller letters (capitals, ascenders: the 90th percentile of
+    letter-like ink blobs), or None with too few blobs. The tall ones are measured because
+    the dots of fill-in lines can outnumber the letters."""
+    background = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    flat = cv2.divide(gray, background, scale=255)
+    _, ink = cv2.threshold(flat, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    _, _, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    w, h = stats[1:, cv2.CC_STAT_WIDTH], stats[1:, cv2.CC_STAT_HEIGHT]
+    area = stats[1:, cv2.CC_STAT_AREA]
+    fill = area / np.maximum(1, w * h)
+    letters = ((h >= 3) & (h <= min(150, 0.2 * gray.shape[0])) & (w <= 3 * h) & (area >= 6)
+               & (fill > 0.15) & (fill < 0.9))
+    if letters.sum() < MIN_LETTERS:
+        return None
+    return float(np.percentile(h[letters], 90))
+
+
+def _small_print(image: np.ndarray) -> bool:
+    height = tall_letter_height(to_gray(image))
+    return height is not None and height < SMALL_PRINT
+
+
+def enlarge(image: np.ndarray, dpi: int) -> tuple[np.ndarray, int, float]:
+    """``image`` enlarged towards ASSUMED_DPI (at most MAX_ENLARGE times) when it is under
+    MIN_READ_DPI, its resolution afterwards, and the factor (1.0: left as it is)."""
+    if dpi >= MIN_READ_DPI:
+        return image, dpi, 1.0
+    factor = min(MAX_ENLARGE, ASSUMED_DPI / max(1, dpi))
+    height, width = image.shape[:2]
+    big = cv2.resize(image, (round(width * factor), round(height * factor)),
+                     interpolation=cv2.INTER_CUBIC)
+    return big, round(dpi * factor), factor
+
+
 def preprocess(
     image: np.ndarray,
     options: PreprocessOptions | None = None,
@@ -268,7 +321,8 @@ def preprocess(
     """Run the enabled clean-up steps on a copy of ``image`` (never modified in place).
 
     ``dpi`` is the resolution the file records, or None when it records none (photos);
-    only then is the paper looked for and the resolution estimated (``result.dpi``).
+    only then is the paper looked for and the resolution estimated (``result.dpi``). A page
+    under MIN_READ_DPI is enlarged, and ``result.dpi`` is then its new resolution.
     """
     opts = options or PreprocessOptions()
     display = image.copy()
@@ -292,9 +346,17 @@ def preprocess(
             display = flatten(display, paper)
             steps.append("paper:flatten" if paper.corners is not None else "paper:cut")
         height, width = display.shape[:2]
-        if paper is not None or too_big_for_assumed_dpi(width, height):
+        if (paper is not None or too_big_for_assumed_dpi(width, height)
+                or (too_small_for_assumed_dpi(width, height) and _small_print(display))):
             estimated = estimate_dpi(width, height)
             steps.append(f"dpi:{estimated}")
+
+    known = dpi if dpi is not None else estimated
+    if known is not None:
+        display, resolution, factor = enlarge(display, known)
+        if factor > 1:
+            estimated = resolution
+            steps.append(f"enlarge:{factor:.1f}")
 
     if opts.deskew:
         measured = estimate_skew(to_gray(display))

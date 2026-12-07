@@ -33,7 +33,7 @@ from app.ui.messages import friendly_error, show_error
 from app.ui.metadata_form import MetadataForm
 
 log = logging.getLogger(__name__)
-FILE_FILTER = "Scans (*.jpg *.jpeg *.png *.tif *.tiff *.pdf)"
+FILE_FILTER = "Scans (*.jpg *.jpeg *.png *.tif *.tiff *.webp *.pdf)"
 
 
 def _log_unexpected(exc: BaseException) -> None:
@@ -58,8 +58,8 @@ class ImportView(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(page_title(self.tr("Import scans")))
         layout.addWidget(hint(self.tr(
-            "Add scanned pages (JPG, PNG, TIFF or PDF), or drag them here. The original files "
-            "are copied into the archive and are never changed.")))
+            "Add scanned pages (JPG, PNG, TIFF, WebP or PDF), or drag them here. The original "
+            "files are copied into the archive and are never changed.")))
 
         buttons = QHBoxLayout()
         for text, slot in ((self.tr("Add files…"), self.add_files_dialog),

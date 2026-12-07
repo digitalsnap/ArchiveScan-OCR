@@ -175,7 +175,7 @@ class ProcessingService:
             result = process_page(scan, engine, options, page_index=n)
             display = imageio.save_display(result.display_image,
                                            record_dir / "processed" / f"page-{page.page_no:03d}",
-                                           scan.dpi)
+                                           result.dpi or scan.dpi)
             pictures.update(save_pictures(result, record_dir, "processed", page.page_no))
             layouts.append(result.layout)
             self._store_page(page.id, display, result, scan.dpi, scan.low_dpi,

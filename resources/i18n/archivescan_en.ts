@@ -310,7 +310,7 @@ Records will be stored in:
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add scanned pages (JPG, PNG, TIFF or PDF), or drag them here. The original files are copied into the archive and are never changed.</source>
+        <source>Add scanned pages (JPG, PNG, TIFF, WebP or PDF), or drag them here. The original files are copied into the archive and are never changed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -644,7 +644,7 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>{name} is not a supported scan. Use JPG, PNG, TIFF or PDF files.</source>
+        <source>{name} is not a supported scan. Use JPG, PNG, TIFF, WebP or PDF files.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

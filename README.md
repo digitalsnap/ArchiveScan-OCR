@@ -5,16 +5,19 @@ the app cleans each image, reads the text with Tesseract (English, Filipino, Ceb
 the text beside the scan for checking, and saves an editable Word (.docx) file straight from
 the image. No PDF step, and no internet: nothing ever leaves the computer.
 
-- Import JPG, PNG, TIFF (multi-page) or PDF scans, one file at a time or a whole folder.
+- Import JPG, PNG, TIFF (multi-page), WebP or PDF scans, one file at a time or a whole
+  folder.
 - Automatic clean-up: turn sideways pages, straighten, cut scanner borders, remove specks,
   improve faded text.
 - Phone photos: the page is found on its background (table, desk, rack), cut out and
-  squared up, and its paper size is worked out from its shape.
+  squared up, and its paper size is worked out from its shape. A page shrunk to a small
+  image (as chat apps send it) is enlarged before reading.
 - Blank forms: the Word file follows the printed form row by row, with labels on tab
   stops, dotted leaders for fill-in lines, white-on-dark section headings and the measured
   letter size and row spacing. Section rules, boxes and the dark bars are drawn as printed,
   and words cut off at the edge of a photo get their missing letters back where the word
-  lists allow.
+  lists allow. Numbers written one character per box (a TIN, dates, ZIP codes) are read box
+  by box, without the walls.
 - IDs and passports: a page that reads as an ID is read with an English model trained on
   ID print, without the form clean-up; a passport's machine-readable lines are read again
   and checked by their check digits, and the printed number and dates are checked against

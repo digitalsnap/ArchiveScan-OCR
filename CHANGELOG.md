@@ -3,7 +3,7 @@
 What changed in each version of ArchiveScan OCR, newest first. The version is shown in
 Help > About, in the installer's file name, and in the program's file properties.
 
-## 0.7.0 (2026-12-06)
+## 0.7.0 (2026-12-08)
 
 **Forms look like the paper**
 
@@ -89,8 +89,46 @@ Help > About, in the installer's file name, and in the program's file properties
   read less well (about 44% on the passport photo, 81% on the license). On made-up test
   photos, every data value is read exactly. See Known limitations.
 
+**Small images and WebP**
+
+- **WebP images can be imported**, as sent by chat apps and saved from web pages.
+- **A page shrunk to a small image is read at the right size.** A copy of a whole page
+  sent through a chat app is often only 700 to 1,300 pixels across, about 70 to 100 DPI,
+  with letters a few pixels tall: almost nothing was read. Such a page is now recognised
+  by its tiny print, its resolution is worked out from its shape like a phone photo's,
+  and it is enlarged to 300 DPI before reading (step list: `dpi:90`, `enlarge:3.3`). A
+  scan or photo whose resolution is below 150 DPI is enlarged the same way, at most four
+  times. Small items with ordinary print, such as an ID card scanned at 300 DPI, are left
+  as they are.
+- On a test image of a tax certificate (BIR Form 2316) sent as a 769-pixel-wide WebP,
+  6 of 17 filled-in values are now read exactly, with 85% of their letters and digits
+  right (before: none; the file could not even be imported), and 89% of the letters of
+  the printed labels (before: 38%, which is what unreadable text scores). A synthetic page
+  shrunk to 90 DPI reads at 99.5% (78.7% without enlarging).
+
+**Digits in boxes**
+
+- Numbers written one character per box, as on tax and government forms (a TIN, the
+  year, a date of birth, a ZIP code), are read box by box. A row of boxes is recognised
+  by its walls and the short ticks between its cells. The walls are taken out before
+  reading, so they are no longer read as `|`, `1`, `l` or `)`, and the characters are read
+  together as one number (`2024`, `07141990`). Groups of boxes with a dash between them
+  (a TIN) come out as separate numbers: `123 456 789 00000`.
+- Empty rows of boxes (an unused contact number or ZIP code) no longer turn into junk
+  letters.
+- A number with more or fewer characters than the boxes filled is highlighted for the
+  approver.
+- Single tick boxes, ruled tables, small grids with a number in each cell and names written
+  on a line are not taken for rows of boxes. The step belongs to the forms setting
+  ("Forms: skip dotted fill-in lines and read headings on dark bars"); the step list shows
+  `boxes:N`.
+- On the BIR Form 2316 test image every boxed value is now read exactly, and 14 of the 17
+  filled-in values (95% of their letters and digits; before: 6 of 17, 85%). On made-up
+  forms every boxed value is read exactly from a scan, a 90-DPI chat copy and a phone
+  photo.
+
 Records read earlier are not changed: import the photo or scan again to get the new
-layout and the ID reading.
+layout, the ID reading and the boxes read one by one.
 
 ## 0.6.0 (2026-12-05)
 

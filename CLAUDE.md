@@ -48,7 +48,7 @@ Read this before any task.
 
 | Path | What |
 | --- | --- |
-| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/PDF), `preprocess`, `paper` (find the page in phone photos, guess its size), `forms` (fill-in lines, dark heading bars, form rows), `idcard` (which pages are IDs, the passport MRZ read and checked by its check digits), `drawing` (a form's rules, boxes and bars traced as shapes), `ocr/`, `layout`, `tables`, `figures` (logos/pictures to copy), `document` (editable document model), `exporters/`, `correct/` (automatic correction: word lists, dictionary rule, guard rails, `idfields` for ID dates and numbers, language-model helper), `pipeline` (+ CLI) |
+| `app/engine/` | Pure processing: `imageio` (load JPG/PNG/TIFF/WebP/PDF), `preprocess`, `paper` (find the page in phone photos, guess its size), `forms` (fill-in lines, dark heading bars, form rows), `combs` (rows of boxes, one character each: walls erased, characters read side by side), `idcard` (which pages are IDs, the passport MRZ read and checked by its check digits), `drawing` (a form's rules, boxes and bars traced as shapes), `ocr/`, `layout`, `tables`, `figures` (logos/pictures to copy), `document` (editable document model), `exporters/`, `correct/` (automatic correction: word lists, dictionary rule, guard rails, `idfields` for ID dates and numbers, language-model helper), `pipeline` (+ CLI) |
 | `app/data/` | `db.py` (connections, migrations), `models.py`, `migrations/NNNN_*.sql` |
 | `app/services/` | Business rules; each takes a `Database`, opens its own connection per call |
 | `app/ui/` | PySide6 widgets only; talk to services, never to SQL or pytesseract |

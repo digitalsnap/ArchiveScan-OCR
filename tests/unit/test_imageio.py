@@ -70,6 +70,17 @@ def test_rgba_and_16bit_become_8bit(tmp_path: Path) -> None:
     assert arr16.dtype == np.uint8 and arr16.max() == 255
 
 
+def test_webp_loads(samples_dir: Path, tmp_path: Path) -> None:
+    page = _page(samples_dir)
+    path = tmp_path / "sent-by-chat.WEBP"
+    page.save(path, format="WEBP", lossless=True)
+    assert imageio.is_supported(path)
+    pages = imageio.load_pages(path)
+    assert len(pages) == 1 and pages[0].dpi is None
+    assert np.array_equal(pages[0].image[..., 0], np.asarray(page))
+    assert imageio.scan_info(path).pages == 1
+
+
 def test_unsupported_and_corrupt_files_raise(tmp_path: Path) -> None:
     doc = tmp_path / "notes.docx"
     doc.write_bytes(b"PK")

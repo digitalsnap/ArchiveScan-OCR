@@ -94,6 +94,22 @@
   abbreviations and mixed-language documents produce more highlighted words.
 - **PDF resolution is assumed.** PDF pages are rendered at 300 DPI, so a low-resolution
   scan saved inside a PDF does not trigger the "below 250 DPI" warning.
+- **Small images are enlarged, not sharpened.** A page shrunk to a small image (a copy sent
+  through a chat app) is enlarged to 300 DPI before reading, which brings back most of the
+  text, but detail lost in shrinking cannot come back: expect more unsure words than from
+  a scan, and use the original file (often a PDF) when there is one. Only a page whose tall
+  letters are under 12 pixels is treated this way; a page shrunk less (letters 12 pixels
+  or more, about 110 DPI and over) that records no resolution is read as it is and taken
+  to be 300 DPI.
+- **Rows of boxes are read box by box only when the boxes are closed.** A TIN, date or ZIP
+  code written one character per box is read without the walls when its boxes have a top
+  and a bottom edge and evenly spaced walls or ticks. Not handled, and read as before
+  (walls as `|`, `1`, `l` or `)`): boxes drawn as ticks on a line with no top edge, and
+  boxes bent by a curled or folded page. A character written over a wall loses the part on
+  the wall. The dash printed between groups of boxes is not kept, so a TIN comes out as
+  `123 456 789 00000`.
+  Handwritten entries in boxes are not read. A number with more or fewer characters than
+  the boxes filled is highlighted; check every boxed number against the original.
 - **PDFs protected with a password cannot be imported.** The Import screen names the file
   and says so; save a copy of the PDF without the password, or scan the pages again.
 

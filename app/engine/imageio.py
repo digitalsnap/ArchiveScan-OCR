@@ -1,4 +1,5 @@
-"""Read scans (JPG, PNG, TIFF incl. multi-page, PDF) into page arrays without touching the source.
+"""Read scans (JPG, PNG, TIFF incl. multi-page, WebP, PDF) into page arrays without touching
+the source.
 
 Images are opened read-only through Pillow (OpenCV's imread cannot open non-ASCII paths on
 Windows). PDF pages are rasterised with pypdfium2.
@@ -15,7 +16,7 @@ from PIL import Image, ImageOps, ImageSequence
 
 from app.fsutil import atomic_path
 
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}  # WebP: chat apps, web
 PDF_EXTENSIONS = {".pdf"}
 SUPPORTED_EXTENSIONS = IMAGE_EXTENSIONS | PDF_EXTENSIONS
 MIN_RECOMMENDED_DPI = 250

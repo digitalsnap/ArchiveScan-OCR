@@ -69,7 +69,8 @@ MESSAGES: dict[str, str] = {
         "Messages", "The file {name} cannot be found. Was it moved, or is the USB drive "
         "unplugged?"),
     "file_unsupported": QT_TRANSLATE_NOOP(
-        "Messages", "{name} is not a supported scan. Use JPG, PNG, TIFF or PDF files."),
+        "Messages",
+        "{name} is not a supported scan. Use JPG, PNG, TIFF, WebP or PDF files."),
     "file_unreadable": QT_TRANSLATE_NOOP(
         "Messages", "A scan could not be opened. The file may be damaged; scan the page "
         "again."),

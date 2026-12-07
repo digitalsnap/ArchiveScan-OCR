@@ -315,8 +315,8 @@ Dito itatago ang mga rekord:
             <translation type="unfinished">Mag-import ng scan</translation>
         </message>
         <message>
-            <source>Add scanned pages (JPG, PNG, TIFF or PDF), or drag them here. The original files are copied into the archive and are never changed.</source>
-            <translation type="unfinished">Magdagdag ng mga na-scan na pahina (JPG, PNG, TIFF o PDF), o i-drag dito. Kinokopya sa archive ang mga orihinal na file at hindi kailanman binabago.</translation>
+            <source>Add scanned pages (JPG, PNG, TIFF, WebP or PDF), or drag them here. The original files are copied into the archive and are never changed.</source>
+            <translation type="unfinished">Magdagdag ng mga na-scan na pahina (JPG, PNG, TIFF, WebP o PDF), o i-drag dito. Kinokopya sa archive ang mga orihinal na file at hindi kailanman binabago.</translation>
         </message>
         <message>
             <source>Add files…</source>
@@ -654,8 +654,8 @@ Archive: {archive}</translation>
             <translation type="unfinished">Hindi makita ang file na {name}. Nailipat ba ito, o natanggal ang USB drive?</translation>
         </message>
         <message>
-            <source>{name} is not a supported scan. Use JPG, PNG, TIFF or PDF files.</source>
-            <translation type="unfinished">Hindi suportadong scan ang {name}. Gumamit ng JPG, PNG, TIFF o PDF.</translation>
+            <source>{name} is not a supported scan. Use JPG, PNG, TIFF, WebP or PDF files.</source>
+            <translation type="unfinished">Hindi suportadong scan ang {name}. Gumamit ng JPG, PNG, TIFF, WebP o PDF.</translation>
         </message>
         <message>
             <source>A scan could not be opened. The file may be damaged; scan the page again.</source>
