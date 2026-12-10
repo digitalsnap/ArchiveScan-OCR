@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QDialog, QMessageBox, QPushButton
 
 from app.config import AiPack, BootstrapConfig, find_ai_pack
 from app.data.models import AiState, RecordStatus, Role
+from app.engine import fontfit
 from app.engine.correct.lexicon import Lexicon
 from app.engine.correct.model_helper import ModelHelper
 from app.engine.exporters import doc_converter
@@ -105,8 +106,7 @@ def test_sign_out_and_close_emit_signals(session, qtbot, monkeypatch) -> None:
 
 def test_idle_timeout_locks_and_unlocks(session, qtbot) -> None:
     services, _jobs, users, context = session
-    window = MainWindow(context(users["encoder"]))
-    qtbot.addWidget(window)
+    window = MainWindow(context(users["encoder"]))  # closed below; Qt deletes it on close
     window.show()
     assert not window.check_idle()
     later = dt.datetime.now(dt.UTC) + IDLE_TIMEOUT + dt.timedelta(seconds=5)
@@ -124,6 +124,8 @@ def test_idle_timeout_locks_and_unlocks(session, qtbot) -> None:
     assert not window.centralWidget().isHidden()
     actions = [e.action for e in list_audit(services.db, username="encoder1")]
     assert "idle_lock" in actions
+    with qtbot.waitSignal(window.closed, timeout=2000):  # as the program does: Qt deletes it
+        window.close()
 
 
 # --------------------------------------------------------------------------- dialogs
@@ -282,13 +284,18 @@ def test_review_edit_approve_and_export(session, qtbot, tmp_path, monkeypatch) -
 
     monkeypatch.setattr(ExportDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
     monkeypatch.setattr(QMessageBox, "exec", lambda self: 0)
-    reviewer_view.export()
+    reviewer_view.export()  # as the Export window comes: a mirror copy, Word and PDF
     record = services.documents.get_record(record_id)
     assert record.status == RecordStatus.ARCHIVED
     docx = services.exports.output_dir(record) / "ORD-page.docx"
+    manifest = json.loads((docx.parent / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["layout"] == "mirror" and (docx.parent / "ORD-page.pdf").is_file()
+
+    monkeypatch.setattr(ExportDialog, "layout", lambda self: "flowing")  # chosen instead
+    monkeypatch.setattr(ExportDialog, "formats", lambda self: ("docx",))
+    reviewer_view.export()
     text = "\n".join(p.text for p in Document(str(docx)).paragraphs)
     assert "KATIBAYAN" in text
-    assert (docx.parent / "manifest.json").is_file()
 
     def fake_doc(_docx: Path, out: Path) -> Path:
         out.write_bytes(b"doc")
@@ -300,6 +307,65 @@ def test_review_edit_approve_and_export(session, qtbot, tmp_path, monkeypatch) -
     monkeypatch.setattr(ExportDialog, "formats", lambda self: ("docx", "doc"))
     reviewer_view.export()
     assert (docx.parent / "ORD-page.doc").read_bytes() == b"doc"
+
+    # so does a mirror copy (the page picture with the text laid over it)
+    monkeypatch.setattr(ExportDialog, "formats", lambda self: ("docx",))
+    monkeypatch.setattr(ExportDialog, "layout", lambda self: "mirror")
+    reviewer_view.export()
+    manifest = json.loads((docx.parent / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["layout"] == "mirror"
+
+
+def test_export_dialog_offers_a_mirror_copy_when_it_can(qtbot) -> None:
+    dialog = ExportDialog({"doc": False}, final=False, can_mirror=False)
+    qtbot.addWidget(dialog)
+    assert dialog.layout() == "flowing" and not dialog.mirror.isEnabled()
+    assert not dialog.pdf.isEnabled() and "pdf" not in dialog.formats()
+    dialog = ExportDialog({"doc": False}, final=True)
+    qtbot.addWidget(dialog)
+    assert dialog.mirror.isChecked()  # the mirror copy unless someone chooses otherwise
+    assert dialog.layout() == "mirror" and dialog.formats() == ("docx", "pdf")
+    dialog.pdf.setChecked(False)  # a mirror copy comes as a PDF too, unless unticked
+    assert dialog.formats() == ("docx",)
+    dialog.flowing.setChecked(True)
+    assert not dialog.pdf.isEnabled() and dialog.formats() == ("docx",)
+    dialog.mirror.setChecked(True)
+    assert dialog.formats() == ("docx", "pdf")
+
+
+@pytest.mark.skipif("Arial" not in fontfit.installed(), reason="Windows fonts not installed")
+def test_review_shows_the_mirror_copy_on_its_own_tab(session, qtbot, tmp_path) -> None:
+    services, _jobs, users, context = session
+    record_id = _read_record(services, tmp_path, users["encoder"])
+    view = ReviewEditor(context(users["encoder"]))
+    qtbot.addWidget(view)
+    view.open_record(record_id)
+    assert view.text_tabs.currentWidget() is view.editor  # the text comes first
+    assert view.mirror_view._pixmap is None               # nothing made until asked
+
+    view.text_tabs.setCurrentWidget(view.mirror_side)     # made in the background
+    qtbot.waitUntil(lambda: view.mirror_view._pixmap is not None, timeout=20000)
+    shown = view.mirror_view._pixmap.pixmap()
+    assert (shown.width(), shown.height()) == (view.scan._pixmap.pixmap().width(),
+                                               view.scan._pixmap.pixmap().height())
+    first = view._mirror_key
+    view.text_tabs.setCurrentWidget(view.editor)          # back and forth: nothing changed,
+    view.text_tabs.setCurrentWidget(view.mirror_side)     # so nothing is made again
+    assert view._mirror_key == first and not view._mirror_busy
+
+    katibayan = next(i for i, w in enumerate(view.words[0]) if w.text == "Katibayan")
+    view.mirror_view.word_clicked.emit(katibayan)         # a word clicked on the mirror ...
+    assert view.text_tabs.currentWidget() is view.editor  # ... is shown in the text to fix
+    assert view.editor.textCursor().selectedText() == "Katibayan"
+    view.editor.textCursor().insertText("KATIBAYAN")      # an edit, not saved yet
+    view.text_tabs.setCurrentWidget(view.mirror_side)     # the mirror is made again
+    assert view._mirror_key != first
+    qtbot.waitUntil(lambda: not view._mirror_busy and view.mirror_view._pixmap is not None,
+                    timeout=20000)
+
+    view.text_tabs.setCurrentWidget(view.editor)
+    view.next_weak()                                      # F3 always works on the text
+    assert view.text_tabs.currentWidget() is view.editor
 
 
 def test_return_with_note_shows_banner(session, qtbot, tmp_path, monkeypatch) -> None:
@@ -446,6 +512,225 @@ def test_settings_switch_automatic_correction(session, qtbot) -> None:
     assert view.save()
     saved = services.settings.load()
     assert (saved.auto_correct, saved.ai_model, saved.ai_cores) == (False, False, 2)
+
+
+def test_pages_dialog_turns_moves_splits_and_saves(session, qtbot, tmp_path,
+                                                   monkeypatch) -> None:
+    from app.ui.pages_dialog import PagesDialog
+    from app.ui.review_editor import ReviewEditor
+
+    services, _jobs, users, context = session
+    encoder = users["encoder"]
+    record = services.documents.import_record(
+        encoder, [_scan(tmp_path / "in", f"p{i}.png") for i in (1, 2, 3)],
+        RecordMetadata(ref_no="PG-UI-1"))
+    services.processing.process_record(record.id)
+    one, two, three = services.documents.pages(record.id)
+    ctx = context(encoder)
+    dialog = PagesDialog(ctx, services.documents.get_record(record.id))
+    qtbot.addWidget(dialog)
+    dialog.load()
+    assert dialog.list.count() == 3 and not dialog.save_button.isHidden()
+    item = dialog.list.item(2)
+    item.setSelected(True)
+    dialog.move(-1)                                   # third page now second
+    dialog.list.clearSelection()
+    dialog.list.item(0).setSelected(True)
+    dialog.turn(90)
+    dialog.split()                                    # the first page cut in two
+    assert dialog.list.count() == 4
+    assert "left half" in dialog.list.item(0).text()
+    dialog.list.clearSelection()
+    dialog.list.item(3).setSelected(True)
+    dialog.toggle_removed()
+    assert "taken out" in dialog.list.item(3).text()
+    dialog._save()
+    edits = dialog.edits
+    assert [e.uuid for e in edits] == [one.uuid, "", three.uuid, two.uuid]
+    assert edits[0].part == "left" and edits[1].split_of == one.uuid
+    assert edits[0].rotation == edits[1].rotation == 90 and edits[3].removed
+
+    review = ReviewEditor(ctx)
+    qtbot.addWidget(review)
+    assert review.open_record(record.id) and review.pages_button.isEnabled()
+    monkeypatch.setattr("app.ui.review_editor.confirm", lambda *_: True)
+    review._apply_pages(edits)
+    # the turned and split pages are queued and read; the moved one keeps its text
+    qtbot.waitUntil(lambda: services.documents.get_record(record.id).status
+                    == RecordStatus.NEEDS_REVIEW, timeout=20000)
+    pages = services.documents.pages(record.id)
+    assert [p.uuid for p in pages[::2]] == [one.uuid, three.uuid] and len(pages) == 3
+    assert not any(p.needs_read for p in pages)
+
+
+def test_review_offers_to_remove_or_read_blank_pages(session, qtbot, tmp_path) -> None:
+    from app.ui.review_editor import ReviewEditor
+
+    services, _jobs, users, context = session
+    encoder = users["encoder"]
+    page = _scan(tmp_path / "in", "p1.png")
+    blank = tmp_path / "in" / "blank.png"
+    Image.new("L", (1240, 1754), 250).save(blank, dpi=(300, 300))
+    record = services.documents.import_record(encoder, [page, blank],
+                                              RecordMetadata(ref_no="PG-UI-2"))
+    services.processing.process_record(record.id)
+    review = ReviewEditor(context(encoder))
+    qtbot.addWidget(review)
+    review.open_record(record.id)
+    assert review.blank_bar.isVisibleTo(review) and "2" in review.blank_label.text()
+    assert "(blank)" in review.page_box.itemText(1)
+    review.remove_blank_pages()
+    assert len(services.documents.pages(record.id)) == 1
+    assert not review.blank_bar.isVisibleTo(review)
+
+
+def test_redact_dialog_marks_finds_saves_and_exports(session, qtbot, tmp_path) -> None:
+    from PySide6.QtCore import QRectF, Qt
+
+    from app.services.settings_service import AppSettings
+    from app.ui.redact_dialog import RedactDialog
+    from app.ui.review_editor import ReviewEditor
+
+    services, _jobs, users, context = session
+    settings = services.settings.load()
+    services.settings.save(users["admin"], AppSettings(**{**settings.__dict__,
+                                                          "redact_terms": ["Katibayan"]}))
+    rid = _read_record(services, tmp_path, users["encoder"])
+    review = ReviewEditor(context(users["encoder"]))
+    qtbot.addWidget(review)
+    review.open_record(rid)
+    assert review.redact_button.isEnabled()
+    dialog = RedactDialog(context(users["encoder"]), services.documents.get_record(rid))
+    qtbot.addWidget(dialog)
+    assert not dialog.export_button.isEnabled()  # not approved yet
+    dialog._toggle_word(0)                       # "Republic" clicked
+    dialog._add_box(QRectF(10, 10, 120, 40))     # an area dragged over
+    dialog.find()                                # "Katibayan" is on the list
+    assert dialog.list.count() == 3 and "Name on the list" in dialog.list.item(2).text()
+    dialog.list.item(1).setCheckState(Qt.CheckState.Unchecked)  # the box may stay
+    assert dialog.save() and len(services.redactions.marks(rid)) == 2
+    dialog._toggle_word(0)                       # clicked again: no longer marked
+    assert dialog.save() and len(services.redactions.marks(rid)) == 1
+
+    services.documents.submit_for_review(users["encoder"], rid)
+    services.documents.approve(users["reviewer"], rid)
+    dialog = RedactDialog(context(users["reviewer"]), services.documents.get_record(rid))
+    qtbot.addWidget(dialog)
+    assert dialog.export_button.isEnabled() and dialog.list.count() == 1
+    dialog.export()
+    assert dialog.result is not None
+    assert {p.name for p in dialog.result.files.values()} == {
+        "ORD-page-redacted.pdf", "ORD-page-redacted.docx"}
+
+
+def test_redact_dialog_keeps_marks_per_page_and_draws_boxes(session, qtbot, tmp_path) -> None:
+    from PySide6.QtCore import QPoint, Qt
+
+    from app.ui.redact_dialog import RedactDialog
+
+    services, _jobs, users, context = session
+    record = services.documents.import_record(
+        users["encoder"], [_scan(tmp_path / "in", "one.png"), _scan(tmp_path / "in", "two.png")],
+        RecordMetadata(ref_no="ORD-two", title="Two pages"))
+    services.processing.process_record(record.id)
+    dialog = RedactDialog(context(users["encoder"]), services.documents.get_record(record.id))
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog._toggle_word(0)
+    dialog.page_box.setCurrentIndex(1)          # the scene is rebuilt for page 2
+    dialog._toggle_word(1)
+    dialog.draw_button.setChecked(True)
+    view = dialog.view.viewport()
+    middle = view.rect().center()               # the fitted page is centred in the view
+    qtbot.mousePress(view, Qt.MouseButton.LeftButton, pos=middle - QPoint(30, 20))
+    qtbot.mouseMove(view, middle + QPoint(30, 20))
+    qtbot.mouseRelease(view, Qt.MouseButton.LeftButton, pos=middle + QPoint(30, 20))
+    assert dialog.list.count() == 3
+    dialog.page_box.setCurrentIndex(0)          # and back: page 1's mark is drawn again
+    assert len(dialog.view._boxes) == 1
+    dialog.page_box.setCurrentIndex(1)
+    assert len(dialog.view._boxes) == 2
+    assert dialog.save()
+    pages = {m.page_id for m in services.redactions.marks(record.id)}
+    assert len(pages) == 2
+    dialog.close()
+
+    from PIL import Image, ImageDraw
+
+    for page in services.documents.pages(record.id):  # both pages come out differently
+        path = services.documents.abs_path(page.display_path)
+        with Image.open(path) as image:
+            changed = image.copy()
+        ImageDraw.Draw(changed).rectangle((0, 0, 60, 60), fill=0)
+        changed.save(path)
+    again = RedactDialog(context(users["encoder"]), services.documents.get_record(record.id))
+    qtbot.addWidget(again)
+    again.show()
+    assert not again.stale_bar.isHidden() and "1, 2" in again.stale_label.text()
+    assert all("check again" in item.text() for item in again._items())
+    assert not again.checked_button.isEnabled()  # page 2 not looked at yet
+    again.page_box.setCurrentIndex(1)
+    assert again.checked_button.isEnabled()
+    again.checked_button.click()
+    assert again.stale_bar.isHidden() and services.redactions.stale_pages(record.id) == []
+    assert not any("check again" in item.text() for item in again._items())
+
+
+def test_settings_lists_blank_pages_and_scanner_folder(session, qtbot, tmp_path,
+                                                        monkeypatch) -> None:
+    from app.services.audit import list_audit
+
+    errors: list[str] = []
+    monkeypatch.setattr("app.ui.settings_view.show_error",
+                        lambda _parent, exc, *_args: errors.append(exc.code))
+    services, _jobs, users, context = session
+    ctx = context(users["admin"])
+    view = SettingsView(ctx)
+    qtbot.addWidget(view)
+    assert view.toggles["skip_blank"].isChecked()
+    view.toggles["skip_blank"].setChecked(False)
+    view.office_words.setPlainText("Brgy. Tacloban\n  San  Jose \nsan jose\n\nCatbalogan")
+    assert view.office_count.text() == "3 entries"
+    view.redact_terms.setPlainText("Juana Santos")
+    view.watch_folder.setText(str(tmp_path / "missing"))
+    assert not view.save() and errors == ["watch_folder_missing"]
+    scanner = tmp_path / "scanner"
+    scanner.mkdir()
+    view.watch_folder.setText(str(scanner))
+    with qtbot.waitSignal(view.watch_folder_changed, timeout=1000):
+        assert view.save()
+    saved = services.settings.load()
+    assert saved.skip_blank is False
+    assert saved.office_words == ["Brgy. Tacloban", "San Jose", "Catbalogan"]
+    assert saved.redact_terms == ["Juana Santos"]
+    assert ctx.config.watch_folder == str(scanner.resolve())
+    assert view.office_words.toPlainText() == "Brgy. Tacloban\nSan Jose\nCatbalogan"
+    entry = next(e for e in list_audit(services.db) if e.action == "settings_change")
+    assert "Juana" not in str(entry.details) and "Tacloban" not in str(entry.details)
+    view.watch_folder.setText(str(services.archive_root))
+    assert not view.save() and errors[-1] == "watch_folder_in_archive"
+
+
+def test_main_window_watches_the_scanner_folder(session, qtbot, tmp_path) -> None:
+    from app.ui.main_window import MainWindow
+
+    _services, _jobs, users, context = session
+    scanner = tmp_path / "scanner"
+    scanner.mkdir()
+    ctx = context(users["encoder"])
+    ctx.config.watch_folder = str(scanner)
+    window = MainWindow(ctx)
+    qtbot.addWidget(window)
+    assert window.scanner.folder == scanner.resolve()
+    assert window.import_view.watch_label.isVisibleTo(window.import_view)
+    assert str(scanner.resolve()) in window.import_view.watch_label.text()
+    window.scanner.stop()
+    scanner.rmdir()  # gone (a network drive not connected): not watched, and said so
+    gone = MainWindow(context(users["reviewer"]))
+    qtbot.addWidget(gone)
+    assert gone.scanner.folder is None
+    assert not gone.import_view.watch_label.isVisibleTo(gone.import_view)
+    assert "not found" in gone.statusBar().currentMessage()
 
 
 # --------------------------------------------------------------------------- application

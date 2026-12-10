@@ -30,6 +30,7 @@ from app.services.correction import CorrectionService, ModelGate
 from app.services.document_service import RecordMetadata
 from tests.conftest import make_users
 from tests.fakes import FakeEngine
+from tests.form_photo import font
 
 ROOT = Path(__file__).resolve().parents[2]
 WORDS = Lexicon(["Republic", "of", "the", "Philippines", "Katibayan", "heel", "beet"])
@@ -57,7 +58,7 @@ def _scan(tmp_path: Path) -> Path:
     path = tmp_path / "scan.png"
     if not path.exists():
         image = Image.new("L", (1400, 400), 255)  # wide enough for the fake engine's words
-        ImageDraw.Draw(image).text((40, 40), "scan", fill=0)
+        ImageDraw.Draw(image).text((40, 40), "scan", fill=0, font=font(40))  # not blank
         image.save(path, dpi=(300, 300))
     return path
 
@@ -93,7 +94,7 @@ def test_migrating_a_0_3_database_keeps_records_and_versions(tmp_path: Path) -> 
         conn.execute("INSERT INTO versions (uuid, record_id, version_no, source, content_json,"
                      " plain_text, created_at) VALUES ('v1', 1, 1, 'ocr', '{}', 'text', 'now')")
     new = Database(tmp_path / "a.db")
-    assert new.migrate() == 2
+    assert new.migrate() == 4
     with new.read() as conn:
         row = conn.execute("SELECT queued_at, ai_state, created_at FROM records").fetchone()
         assert row["queued_at"] == row["created_at"] and row["ai_state"] == "none"
@@ -116,6 +117,32 @@ def test_ocr_queue_is_first_in_first_out_and_retry_goes_to_the_back(make_service
         conn.execute("UPDATE records SET status = 'failed' WHERE id = ?", (ids[0],))
     services.documents.retry(encoder, ids[0])
     assert services.processing.pending_ids() == ids[1:] + ids[:1]
+
+
+# --------------------------------------------------------------------------- office words
+def test_the_office_word_list_fixes_a_misread_place_name(make_services, tmp_path) -> None:
+    from app.services.settings_service import AppSettings
+
+    services = _services(make_services, MisreadEngine(word="Bagumbayau"))
+    services.correction = CorrectionService(services.db, services.documents,
+                                            lexicon_factory=lambda: WORDS,
+                                            settings=services.settings)
+    admin, encoder, _ = make_users(services)
+    settings = services.settings.load()
+    services.settings.save(admin, AppSettings(**{
+        **settings.__dict__, "office_words": ["Brgy. Bagumbayan", "  Juana  Santos "]}))
+    (rid,) = _import(services, encoder, tmp_path, 1)
+    services.processing.process_record(rid)
+    record = services.correction.claim_next()
+    assert services.correction.run(record) == AiState.DONE
+    version = services.documents.current_version(rid)
+    changed = [(r.text, r.ai_from) for b in version.content.blocks for r in b.runs if r.ai_from]
+    assert changed == [("Bagumbayan", "Bagumbayau")]
+    words = services.correction.local_words()
+    assert "juana" in words and "Santos" in words.forms("santos")
+    assert services.correction.local_words() is words  # kept until the list changes
+    entry = next(e for e in list_audit(services.db) if e.action == "settings_change")
+    assert entry.details["office_words"] == {"count": 2}
 
 
 # --------------------------------------------------------------------------- correction stage

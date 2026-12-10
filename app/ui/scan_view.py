@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtCore import QPoint, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QPixmap, QWheelEvent
+from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen, QPixmap, QWheelEvent
 from PySide6.QtWidgets import (
     QGraphicsPixmapItem,
     QGraphicsRectItem,
@@ -58,6 +59,18 @@ class ScanView(QGraphicsView):
                  weak: set[int] | None = None) -> bool:
         """Show a page image and mark the ``weak`` word indexes. Returns False if unreadable."""
         pixmap = QPixmap(str(image_path)) if image_path and image_path.is_file() else QPixmap()
+        return self._show(pixmap, words, weak)
+
+    def set_picture(self, rgb: np.ndarray, words: list[OcrWord],
+                    weak: set[int] | None = None) -> bool:
+        """Like :meth:`set_page`, for a picture held in memory (RGB, ``words`` in its
+        pixels)."""
+        rgb = np.ascontiguousarray(rgb[:, :, :3], dtype=np.uint8)
+        height, width = rgb.shape[:2]
+        image = QImage(rgb.data, width, height, 3 * width, QImage.Format.Format_RGB888)
+        return self._show(QPixmap.fromImage(image.copy()), words, weak)
+
+    def _show(self, pixmap: QPixmap, words: list[OcrWord], weak: set[int] | None) -> bool:
         if pixmap.isNull():
             self.clear_page(self.tr("The scan image is not available."))
             return False

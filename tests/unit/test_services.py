@@ -30,6 +30,7 @@ from app.services.errors import (
     PermissionDeniedError,
     ValidationError,
 )
+from app.services.processing import page_stem
 from tests.conftest import make_users
 from tests.fakes import FakeEngine
 
@@ -270,16 +271,16 @@ def test_letterhead_logos_are_saved_reviewed_and_exported(real_services, samples
     assert [p.align for p in row.pictures] == ["left", "right"]
     assert row.text.splitlines()[0] == "Republika ng Pilipinas"
     folder = services.documents.record_path(record)
-    assert [p.path for p in row.pictures] == ["processed/page-001-picture-1.png",
-                                              "processed/page-001-picture-2.png"]
+    stem = page_stem(services.documents.pages(record.id)[0])
+    names = [f"processed/{stem}-picture-1.png", f"processed/{stem}-picture-2.png"]
+    assert [p.path for p in row.pictures] == names
     assert all(p.resolve(folder) for p in row.pictures)
 
     result = services.exports.export(encoder, record.id, ("docx",))
     docx = Document(str(result.files["docx"]))
     assert len(docx.inline_shapes) == 2 and len(docx.tables) == 1
     manifest = json.loads(result.manifest.read_text(encoding="utf-8"))
-    assert {"processed/page-001-picture-1.png", "processed/page-001-picture-2.png"} <= \
-        {e["path"] for e in manifest["files"]}
+    assert set(names) <= {e["path"] for e in manifest["files"]}
 
 
 def _seal_scan(tmp_path: Path) -> Path:

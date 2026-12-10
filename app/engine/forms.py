@@ -57,7 +57,8 @@ BAR_MAX_TALL = 1.2
 BAR_MIN_WIDE = 0.5
 BAR_ASPECT = 1.5    # a bar is at least this many times as wide as it is tall
 BAR_SOLID = 0.18    # a bar holds a solid dark patch at least this share of its height across
-MIN_LETTERS = 0.08  # share of the bar that is light (its letters)
+MIN_LETTERS = 0.05  # share of the bar that is light (its letters; a bill's banner: about 6%)
+LETTER_SMOOTH = 3   # pixels: the letters are told from the bar less smoothed, so dots stay
 MAX_LETTERS = 0.6
 STROKE = 0.025      # dark strokes thinner than this (text, ruled lines) are not bars
 DARK = 0.5          # darker than this share of the nearby paper counts as dark
@@ -158,23 +159,33 @@ def erase_fill_lines(image: np.ndarray, dpi: int) -> tuple[np.ndarray, list[Box]
     return out, [b for b in found if edge <= b[1] + b[3] / 2 <= height - edge]
 
 
-def _relative_dark(gray: np.ndarray, dpi: int) -> np.ndarray:
-    """255 where the page is clearly darker than the paper around it (uneven light allowed)."""
+def _paper_light(gray: np.ndarray, dpi: int) -> np.ndarray:
+    """How bright the paper is around each pixel (uneven light allowed)."""
     h, w = gray.shape
     step = 8
     small = cv2.resize(gray, (max(1, w // step), max(1, h // step)), interpolation=cv2.INTER_AREA)
     k = max(3, round(LIGHT_SPREAD * dpi / step)) | 1
     paper = cv2.dilate(small, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
     paper = cv2.blur(paper, (k, k))
-    paper = cv2.resize(paper, (w, h), interpolation=cv2.INTER_LINEAR).astype(np.float32)
-    level = cv2.medianBlur(gray, 5).astype(np.float32) / np.maximum(paper, 1.0)
+    return cv2.resize(paper, (w, h), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+
+
+def _relative_dark(gray: np.ndarray, dpi: int, paper: np.ndarray | None = None,
+                   smooth: int = 5) -> np.ndarray:
+    """255 where the page, smoothed over ``smooth`` pixels, is clearly darker than the paper
+    around it (uneven light allowed)."""
+    if paper is None:
+        paper = _paper_light(gray, dpi)
+    level = cv2.medianBlur(gray, smooth).astype(np.float32) / np.maximum(paper, 1.0)
     return np.where(level < DARK, 255, 0).astype(np.uint8)
 
 
 def dark_bars(gray: np.ndarray, dpi: int) -> list[tuple[tuple[int, int, int, int], np.ndarray,
                                                        np.ndarray]]:
     """Dark heading bars: (box, bar mask, letter mask) with masks the size of the box."""
-    dark = _relative_dark(gray, dpi)
+    paper = _paper_light(gray, dpi)
+    dark = _relative_dark(gray, dpi, paper)
+    fine: np.ndarray | None = None  # for the letters, made once a bar is found
     k = _px(STROKE, dpi, 3) | 1
     core = cv2.morphologyEx(dark, cv2.MORPH_OPEN,
                             cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
@@ -200,7 +211,9 @@ def dark_bars(gray: np.ndarray, dpi: int) -> list[tuple[tuple[int, int, int, int
         bar = np.zeros_like(shape)
         cv2.drawContours(bar, outline, -1, 255, cv2.FILLED)
         inner = cv2.erode(bar, np.ones((k, k), np.uint8)) > 0
-        letters = inner & (dark[y:y + h, x:x + w] == 0)
+        if fine is None:
+            fine = _relative_dark(gray, dpi, paper, LETTER_SMOOTH)
+        letters = inner & (fine[y:y + h, x:x + w] == 0)
         share = float(letters.sum()) / max(1, int(inner.sum()))
         if not MIN_LETTERS <= share <= MAX_LETTERS or area < 0.4 * int((bar > 0).sum()):
             continue

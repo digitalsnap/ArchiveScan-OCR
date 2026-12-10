@@ -1,11 +1,17 @@
-"""Review screen: the scan on the left, the editable text on the right, workflow buttons below."""
+"""Review screen: the scan on the left, the editable text on the right (or, on its Mirror copy
+tab, how the Word and PDF copy will look), workflow buttons below."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+import dataclasses
+import logging
+import threading
+
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
+    QDialog,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -13,6 +19,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSplitter,
     QStackedWidget,
+    QTabWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -27,12 +34,15 @@ from app.data.models import (
     Record,
     RecordStatus,
 )
+from app.engine import imageio
 from app.engine.document import EditableDocument
 from app.engine.exporters.doc_converter import DocConversionError
 from app.engine.ocr.base import OcrWord
 from app.services.auth_service import Permission
-from app.services.errors import ServiceError
+from app.services.errors import ServiceError, ValidationError
 from app.services.export_service import ExportResult
+from app.services.page_service import ALLOWED as PAGE_STATUSES
+from app.services.page_service import PageEdit
 from app.ui.common import (
     StatusLabel,
     UiContext,
@@ -48,7 +58,19 @@ from app.ui.dialogs import ExportDialog, NoteDialog, make_primary
 from app.ui.document_editor import DocumentEditor
 from app.ui.messages import local_time, message_for, show_error
 from app.ui.metadata_form import MetadataForm
+from app.ui.pages_dialog import PagesDialog
+from app.ui.redact_dialog import RedactDialog
 from app.ui.scan_view import ScanView
+
+log = logging.getLogger(__name__)
+MIRROR_CACHE = 3  # mirror pictures kept (each is the size of a page picture)
+MirrorKey = tuple[int, int, int]  # record id, page index, text changes seen
+
+
+class _MirrorReady(QObject):
+    """Hands a mirror picture made on a worker thread to the review screen."""
+
+    done = Signal(object, object, object)  # key, RGB picture or None, error or None
 
 
 def parse_ref(ref: str) -> tuple[int, int] | None:
@@ -73,6 +95,14 @@ class ReviewEditor(QWidget):
         self.words: list[list[OcrWord]] = []
         self.version_no = 0
         self.current_page = 0
+        # the Mirror copy tab: made on a worker thread, one at a time, the last few kept
+        self._text_changes = 0
+        self._mirror_key: MirrorKey | None = None  # shown, or wanted next
+        self._mirror_document: EditableDocument | None = None  # the text for that key
+        self._mirror_busy = False
+        self._mirror_cache: dict[MirrorKey, object] = {}
+        self._mirror_ready = _MirrorReady()  # no parent: it outlives a worker still running
+        self._mirror_ready.done.connect(self._mirror_made, Qt.ConnectionType.QueuedConnection)
 
         self.stack = QStackedWidget()
         empty = QWidget()
@@ -112,6 +142,21 @@ class ReviewEditor(QWidget):
         self.banner.setWordWrap(True)
         self.banner.hide()
         outer.addWidget(self.banner)
+        self.blank_bar = QWidget()
+        blank_layout = QHBoxLayout(self.blank_bar)
+        blank_layout.setContentsMargins(0, 0, 0, 0)
+        self.blank_label = QLabel()
+        self.blank_label.setObjectName("hint")
+        self.blank_label.setWordWrap(True)
+        self.remove_blank_button = QPushButton(self.tr("Remove blank pages"))
+        self.remove_blank_button.clicked.connect(self.remove_blank_pages)
+        self.read_blank_button = QPushButton(self.tr("Read them anyway"))
+        self.read_blank_button.clicked.connect(self.read_blank_pages)
+        blank_layout.addWidget(self.blank_label, 1)
+        blank_layout.addWidget(self.remove_blank_button)
+        blank_layout.addWidget(self.read_blank_button)
+        self.blank_bar.hide()
+        outer.addWidget(self.blank_bar)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(self._build_scan_side())
@@ -139,6 +184,10 @@ class ReviewEditor(QWidget):
         self.page_box = QComboBox()
         self.page_box.currentIndexChanged.connect(self._show_page)
         bar.addWidget(self.page_box)
+        self.pages_button = QPushButton(self.tr("Pages…"))
+        self.pages_button.setToolTip(self.tr("Turn, move, take out or split pages"))
+        self.pages_button.clicked.connect(self.edit_pages)
+        bar.addWidget(self.pages_button)
         bar.addStretch(1)
         self.scan = ScanView()
         bar.addWidget(self._tool("−", self.tr("Zoom out (Ctrl + mouse wheel)"),
@@ -186,7 +235,22 @@ class ReviewEditor(QWidget):
         self.editor = DocumentEditor()
         self.editor.word_activated.connect(self._on_text_word)
         self.editor.document().modificationChanged.connect(self._update_title_dirty)
-        layout.addWidget(self.editor, 1)
+        self.editor.document().contentsChanged.connect(self._text_changed)
+        self.text_tabs = QTabWidget()
+        self.text_tabs.addTab(self.editor, self.tr("Text"))
+        self.mirror_side = QWidget()
+        mirror_layout = QVBoxLayout(self.mirror_side)
+        mirror_layout.setContentsMargins(0, 4, 0, 0)
+        mirror_layout.addWidget(hint(self.tr(
+            "How the Word and PDF copy will look: logos, photos and boxes copied from the "
+            "scan, the text laid over them where it is printed. Words still to check are "
+            "shaded; click a word to fix it in the text.")))
+        self.mirror_view = ScanView()
+        self.mirror_view.word_clicked.connect(self._on_mirror_word)
+        mirror_layout.addWidget(self.mirror_view, 1)
+        self.text_tabs.addTab(self.mirror_side, self.tr("Mirror copy"))
+        self.text_tabs.currentChanged.connect(lambda _index: self._refresh_mirror())
+        layout.addWidget(self.text_tabs, 1)
 
         self.details_box = QGroupBox(self.tr("Record details"))
         self.details_box.setCheckable(True)
@@ -223,13 +287,17 @@ class ReviewEditor(QWidget):
         self.reopen_button.clicked.connect(self.reopen)
         self.export_button = QPushButton(self.tr("Export…"))
         self.export_button.clicked.connect(self.export)
+        self.redact_button = QPushButton(self.tr("Redacted copy…"))
+        self.redact_button.setToolTip(self.tr(
+            "Black out names, ID numbers and other details, then export a copy to release"))
+        self.redact_button.clicked.connect(self.redacted_copy)
         self.folder_button = QPushButton(self.tr("Open folder"))
         self.folder_button.clicked.connect(self.open_record_folder)
         for button in (self.save_button, self.submit_button):
             bar.addWidget(button)
         bar.addStretch(1)
         for button in (self.return_button, self.approve_button, self.reopen_button,
-                       self.export_button, self.folder_button):
+                       self.export_button, self.redact_button, self.folder_button):
             bar.addWidget(button)
         return bar
 
@@ -260,6 +328,8 @@ class ReviewEditor(QWidget):
         self.pages, self.words = [], []
         self.editor.load(EditableDocument(), {})
         self.scan.clear_page()
+        self._mirror_key = None
+        self.mirror_view.clear_page()
         self.stack.setCurrentIndex(0)
 
     def _load(self, record_id: int) -> None:
@@ -280,9 +350,11 @@ class ReviewEditor(QWidget):
         self.editor.setPlaceholderText(self._placeholder(record))
         self.page_box.blockSignals(True)
         self.page_box.clear()
-        for page in pages:
-            self.page_box.addItem(self.tr("Page {n} of {total}").format(n=page.page_no,
-                                                                         total=len(pages)))
+        for n, page in enumerate(pages, 1):
+            label = self.tr("Page {n} of {total}").format(n=n, total=len(pages))
+            if page.blank and not page.needs_read:
+                label += " " + self.tr("(blank)")
+            self.page_box.addItem(label)
         self.page_box.blockSignals(False)
         self.current_page = 0
         self._show_page(0)
@@ -305,12 +377,95 @@ class ReviewEditor(QWidget):
         page = self.pages[index]
         if page.display_path is None:
             self.scan.clear_page(self.tr("This page has not been read yet."))
-            return
+        else:
+            self.scan.set_page(self.ctx.services.documents.abs_path(page.display_path),
+                               self.words[index], self._weak_on(index))
+        self._refresh_mirror()
+
+    def _weak_on(self, index: int) -> set[int]:
+        """Indexes of the words on page ``index`` that still need checking."""
         prefix = f"{index}:"
-        weak = {int(ref[len(prefix):]) for ref in self.editor.weak_refs()
+        return {int(ref[len(prefix):]) for ref in self.editor.weak_refs()
                 if ref.startswith(prefix)}
-        self.scan.set_page(self.ctx.services.documents.abs_path(page.display_path),
-                           self.words[index], weak)
+
+    # ----------------------------------------------------------------- mirror tab
+    def _text_changed(self) -> None:
+        self._text_changes += 1
+
+    def _refresh_mirror(self) -> None:
+        """When the Mirror copy tab is open, show the mirror of the page shown, making it
+        in the background first if the page or the text changed since."""
+        if self.text_tabs.currentWidget() is not self.mirror_side:
+            return
+        if not self.record or not 0 <= self.current_page < len(self.pages):
+            self.mirror_view.clear_page()
+            return
+        key = (self.record.id, self.current_page, self._text_changes)
+        if key == self._mirror_key:
+            return  # shown already, or being made
+        self._mirror_key = key
+        if key in self._mirror_cache:
+            self._show_mirror(key, self._mirror_cache[key])
+            return
+        if not self.ctx.services.exports.can_mirror(self.record.id):
+            self.mirror_view.clear_page(message_for("mirror_unavailable"))
+            return
+        self._mirror_document = self.editor.to_document()  # as it is now, saved or not
+        self.mirror_view.clear_page(self.tr("Making the mirror copy of page {n}…").format(
+            n=self.current_page + 1))
+        if not self._mirror_busy:
+            self._make_mirror(key, self._mirror_document)
+
+    def _make_mirror(self, key: MirrorKey, document: EditableDocument) -> None:
+        record_id, page, _changes = key
+        exports, ready = self.ctx.services.exports, self._mirror_ready
+        self._mirror_busy = True
+
+        def work() -> None:  # on a worker thread: never touches widgets
+            try:
+                picture = exports.mirror_preview(record_id, page, document)
+            except Exception as exc:  # handed to the GUI thread, shown on the tab
+                ready.done.emit(key, None, exc)
+            else:
+                ready.done.emit(key, picture, None)
+
+        threading.Thread(target=work, name="mirror-preview", daemon=True).start()
+
+    def _mirror_made(self, key: MirrorKey, picture: object, error: object) -> None:
+        self._mirror_busy = False
+        if picture is not None:
+            self._mirror_cache[key] = picture
+            while len(self._mirror_cache) > MIRROR_CACHE:
+                self._mirror_cache.pop(next(iter(self._mirror_cache)))
+        wanted = self._mirror_key
+        if wanted is not None and wanted != key:  # the page or the text changed meanwhile
+            if wanted not in self._mirror_cache and self._mirror_document is not None:
+                self._make_mirror(wanted, self._mirror_document)
+            return
+        if wanted is None:
+            return
+        if picture is not None:
+            self._show_mirror(key, picture)
+            return
+        if isinstance(error, ServiceError):
+            self.mirror_view.clear_page(message_for(error.code, **error.params))
+        else:
+            log.error("mirror preview failed: %s", type(error).__name__)
+            self.mirror_view.clear_page(self.tr(
+                "The mirror copy of this page could not be made. The scan and the text are "
+                "not affected."))
+        self._mirror_key = None  # try again next time the tab is opened
+
+    def _show_mirror(self, key: MirrorKey, picture: object) -> None:
+        _record_id, page, _changes = key
+        if 0 <= page < len(self.words):
+            self.mirror_view.set_picture(picture, self.words[page], self._weak_on(page))
+
+    def _on_mirror_word(self, index: int) -> None:
+        """A word clicked on the mirror: show it in the text, to be fixed there."""
+        self.text_tabs.setCurrentWidget(self.editor)
+        self._on_scan_word(index)
+        self.scan.highlight_word(index)
 
     def _update_title_dirty(self, dirty: bool) -> None:
         if self.record:
@@ -332,6 +487,13 @@ class ReviewEditor(QWidget):
                           .format(pages=len(self.pages), version=self.version_no,
                                   when=local_time(record.updated_at)))
         self._update_banner(record)
+        blank = [n for n, p in enumerate(self.pages, 1) if p.blank and not p.needs_read]
+        self.blank_bar.setVisible(bool(blank) and editable)
+        if blank:
+            self.blank_label.setText(self.tr(
+                "Page(s) {pages} look blank and were not read.").format(
+                pages=", ".join(map(str, blank))))
+        self.pages_button.setEnabled(status in PAGE_STATUSES and can(Permission.EDIT))
         weak = self.editor.weak_count()
         self.weak_label.setText(self.tr("{n} word(s) to check").format(n=weak) if weak
                                 else self.tr("No words left to check"))
@@ -347,6 +509,9 @@ class ReviewEditor(QWidget):
         self.return_button.setEnabled(review)
         self.reopen_button.setEnabled(status in FINAL_STATUSES and can(Permission.REOPEN))
         self.export_button.setEnabled(status in HAS_TEXT_STATUSES and can(Permission.EXPORT))
+        self.redact_button.setEnabled(status in HAS_TEXT_STATUSES and can(Permission.EXPORT)
+                                      and bool(self.pages)
+                                      and all(p.display_path for p in self.pages))
         final_needs_reviewer = status in FINAL_STATUSES and not can(Permission.APPROVE)
         details_ok = status != RecordStatus.PROCESSING and can(Permission.EDIT) \
             and not final_needs_reviewer
@@ -392,6 +557,71 @@ class ReviewEditor(QWidget):
         self.banner.setText(text)
         self.banner.setVisible(bool(text))
 
+    # ----------------------------------------------------------------- pages
+    def edit_pages(self) -> None:
+        """Turn, move, take out or split the record's pages."""
+        if self.record is None or not self.maybe_save():
+            return
+        dialog = PagesDialog(self.ctx, self.record, self)
+        try:
+            dialog.load()
+        except (ServiceError, OSError, imageio.UnsupportedFileError) as exc:
+            show_error(self, exc)
+            return
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._apply_pages(dialog.edits)
+
+    def _page_edits(self) -> list[PageEdit]:
+        docs = self.ctx.services.documents
+        return [PageEdit(p.uuid, p.user_rotation, p.part, p.removed_at is not None,
+                         p.read_anyway) for p in docs.pages(self.record.id, include_removed=True)]
+
+    def remove_blank_pages(self) -> None:
+        """Take the pages found blank out of the record (they can be put back)."""
+        if self.record is None or not self.maybe_save():
+            return
+        blank = {p.uuid for p in self.pages if p.blank}
+        self._apply_pages([dataclasses.replace(e, removed=True) if e.uuid in blank else e
+                           for e in self._page_edits()])
+
+    def read_blank_pages(self) -> None:
+        """Read the pages that were skipped as blank."""
+        if self.record is None or not self.maybe_save():
+            return
+        blank = {p.uuid for p in self.pages if p.blank}
+        self._apply_pages([dataclasses.replace(e, read_anyway=True) if e.uuid in blank else e
+                           for e in self._page_edits()])
+
+    def _apply_pages(self, edits: list[PageEdit]) -> None:
+        record_id = self.record.id
+        apply = self.ctx.services.pages.apply
+        base = self.version_no or None
+        try:
+            try:
+                with busy():
+                    record = apply(self.ctx.user, record_id, edits, base_version_no=base)
+            except ValidationError as exc:
+                if exc.code != "pages_reread_edits" or not confirm(
+                        self, self.tr("Read pages again"), message_for(exc.code)):
+                    raise
+                with busy():
+                    record = apply(self.ctx.user, record_id, edits, base_version_no=base,
+                                   reread_ok=True)
+        except ValidationError as exc:
+            if exc.code != "pages_reread_edits":
+                show_error(self, exc)
+            return
+        except ServiceError as exc:
+            show_error(self, exc)
+            return
+        if record.status == RecordStatus.IMPORTED:
+            self.ctx.jobs.enqueue([record_id])
+            self.status_message.emit(self.tr("Pages saved. The changed pages are being read."))
+        else:
+            self.status_message.emit(self.tr("Pages saved."))
+        self.reload()
+        self.record_changed.emit(record_id)
+
     # ----------------------------------------------------------------- word links
     def _on_scan_word(self, index: int) -> None:
         if not self.editor.select_ref(f"{self.current_page}:{index}"):
@@ -408,21 +638,25 @@ class ReviewEditor(QWidget):
 
     def next_weak(self) -> None:
         """Jump to the next word that needs checking."""
+        self.text_tabs.setCurrentWidget(self.editor)
         if self.record and not self.editor.next_weak():
             self.status_message.emit(self.tr("No words left to check."))
 
     def next_change(self) -> None:
         """Jump to the next word automatic correction changed."""
+        self.text_tabs.setCurrentWidget(self.editor)
         if self.record and not self.editor.next_ai():
             self.status_message.emit(self.tr("No automatic changes in this text."))
 
     def previous_change(self) -> None:
         """Jump to the previous word automatic correction changed."""
+        self.text_tabs.setCurrentWidget(self.editor)
         if self.record and not self.editor.next_ai(backward=True):
             self.status_message.emit(self.tr("No automatic changes in this text."))
 
     def mark_checked(self) -> None:
         """Accept the selected weak word(s) as correct."""
+        self.text_tabs.setCurrentWidget(self.editor)
         if self.record and not self.editor.isReadOnly() and self.editor.mark_checked():
             self._update_state()
             self._show_page(self.current_page)
@@ -546,18 +780,26 @@ class ReviewEditor(QWidget):
             return
         exports = self.ctx.services.exports
         dialog = ExportDialog(exports.available_formats(),
-                              final=self.record.status in FINAL_STATUSES, parent=self)
+                              final=self.record.status in FINAL_STATUSES, parent=self,
+                              can_mirror=exports.can_mirror(self.record.id))
         if dialog.exec() != ExportDialog.DialogCode.Accepted:
             return
         user, record_id, formats = self.ctx.user, self.record.id, dialog.formats()
+        layout = dialog.layout()
 
         def work() -> ExportResult:
-            return exports.export(user, record_id, formats)
+            return exports.export(user, record_id, formats, layout)
 
         try:
             if "doc" in formats:  # Word or LibreOffice takes a while to start
                 result = run_with_wait(self, self.tr("Export"), self.tr(
                     "Making the old Word (.doc) file. This can take a minute."), work)
+            elif layout == "mirror":  # a few seconds a page
+                result = run_with_wait(self, self.tr("Export"), self.tr(
+                    "Making the mirror copy, page by page."), work)
+            elif "pdfa" in formats:  # pictures and original scans packed into the file
+                result = run_with_wait(self, self.tr("Export"), self.tr(
+                    "Making the archive PDF."), work)
             else:
                 with busy():
                     result = work()
@@ -569,6 +811,10 @@ class ReviewEditor(QWidget):
                 "The .docx file was saved, but it could not be converted to .doc. "
                 "Try again, or use the .docx file."))
             return
+        self._export_finished(result)
+
+    def _export_finished(self, result: ExportResult) -> None:
+        exports = self.ctx.services.exports
         self.record = result.record
         self._update_state()
         self.record_changed.emit(self.record.id)
@@ -581,6 +827,14 @@ class ReviewEditor(QWidget):
         box.exec()
         if box.clickedButton() is open_button:
             open_folder(exports.output_dir(self.record))
+
+    def redacted_copy(self) -> None:
+        """Mark what to black out and export a copy to release."""
+        if not self.record or not self.maybe_save():
+            return
+        dialog = RedactDialog(self.ctx, self.record, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.result is not None:
+            self._export_finished(dialog.result)
 
     def open_record_folder(self) -> None:
         """Show the record's folder in Explorer."""

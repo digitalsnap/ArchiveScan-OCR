@@ -8,6 +8,7 @@ transaction. If the app dies mid-job the record stays ``processing`` and
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import threading
@@ -15,9 +16,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app.data.db import Database
-from app.data.models import Record, RecordStatus
-from app.engine import imageio
-from app.engine.document import Picture, document_from_layout
+from app.data.models import Page, Record, RecordStatus
+from app.engine import imageio, pageops
+from app.engine.document import EditableDocument, Picture, document_from_layout
 from app.engine.layout import PageLayout
 from app.engine.ocr.base import EngineUnavailableError, OcrEngine, OcrError
 from app.engine.pipeline import process_page, save_pictures
@@ -51,6 +52,11 @@ def error_code(exc: BaseException) -> str:
     if isinstance(exc, OcrError):
         return "ocr_failed"
     return "unexpected"
+
+
+def page_stem(page: Page) -> str:
+    """File name stem of a page's pictures: ``page-`` and the start of its uuid."""
+    return f"page-{page.uuid.replace('-', '')[:8]}"
 
 
 class ProcessingService:
@@ -157,33 +163,77 @@ class ProcessingService:
         if missing:
             raise EngineUnavailableError(f"missing languages: {missing}")
         pages = self.documents.pages(record.id)
+        # pages turned, split or put back since the record was read: only they are read,
+        # the other pages keep their text (edits included)
+        kept = self._kept_text(record, pages)
+        todo = [n for n, page in enumerate(pages) if kept is None or page.needs_read]
         verified: set[str] = set()
-        layouts: list[PageLayout] = []
+        layouts: dict[int, PageLayout] = {}
         pictures: dict[tuple[int, int], Picture] = {}
+        blank = 0
         record_dir = self.documents.record_path(record)
-        for n, page in enumerate(pages):
+        for done, n in enumerate(todo):
+            page = pages[n]
             if cancel is not None and cancel.is_set():
                 raise Cancelled
             if progress:
-                progress(n, len(pages))
+                progress(done, len(todo))
             source = self.documents.abs_path(page.source_file)
             if page.source_file not in verified:
                 if not source.is_file() or sha256_file(source) != page.source_sha256:
                     raise OriginalChangedError(page=page.page_no)
                 verified.add(page.source_file)
             scan = imageio.load_page(source, page.source_page_index)
-            result = process_page(scan, engine, options, page_index=n)
+            scan = pageops.apply(scan, page.user_rotation, page.part)  # as a person set it
+            page_options = options
+            if page.read_anyway:  # a person asked for it to be read though it looks blank
+                page_options = dataclasses.replace(page_options, skip_blank=False)
+            if page.user_rotation is not None:  # a person turned it: leave it so
+                page_options = dataclasses.replace(page_options, preprocess=dataclasses.replace(
+                    page_options.preprocess, auto_rotate=False))
+            result = process_page(scan, engine, page_options, page_index=n)
+            blank += int(result.blank)
+            # files are named after the page itself, not its place in the record: a page
+            # moved by a person never writes over another page's pictures
+            stem = page_stem(page)
             display = imageio.save_display(result.display_image,
-                                           record_dir / "processed" / f"page-{page.page_no:03d}",
+                                           record_dir / "processed" / stem,
                                            result.dpi or scan.dpi)
-            pictures.update(save_pictures(result, record_dir, "processed", page.page_no))
-            layouts.append(result.layout)
+            pictures.update(save_pictures(result, record_dir, "processed", stem))
+            layouts[n] = result.layout
             self._store_page(page.id, display, result, scan.dpi, scan.low_dpi,
                              options.confidence_threshold)
-        document = document_from_layout(layouts, options.confidence_threshold, pictures)
-        self._store_document(record, document)
+        if kept is None:
+            document = document_from_layout(list(layouts.values()),
+                                             options.confidence_threshold, pictures)
+        else:
+            document = self._splice(kept, layouts, options.confidence_threshold, pictures)
+        self._store_document(record, document, blank, partial=kept is not None,
+                             pages_read=len(todo))
         if progress:
-            progress(len(pages), len(pages))
+            progress(len(todo), len(todo))
+
+    def _kept_text(self, record: Record, pages: list[Page]) -> EditableDocument | None:
+        """The current text when only some pages are to be read (it has one part per page
+        and some pages are marked to be read again); None: read every page."""
+        if not any(p.needs_read for p in pages) or all(p.needs_read for p in pages):
+            return None
+        current = self.documents.current_version(record.id)
+        if current is None or len(pageops.page_texts(current.content)) != len(pages):
+            return None
+        return current.content
+
+    @staticmethod
+    def _splice(kept: EditableDocument, layouts: dict[int, PageLayout], threshold: float,
+                pictures: dict[tuple[int, int], Picture]) -> EditableDocument:
+        """``kept`` with the pages just read in place of their parts."""
+        texts = pageops.page_texts(kept)
+        setups = pageops.setups_of(kept, len(texts))
+        for n, layout in layouts.items():
+            fresh = document_from_layout([layout], threshold, pictures)
+            texts[n] = fresh.blocks
+            setups[n] = fresh.page_setups[0] if fresh.page_setups else None
+        return pageops.join_pages(texts, setups)
 
     def _store_page(self, page_id: int, display: Path, result, dpi: int | None, low_dpi: bool,
                     threshold: float) -> None:
@@ -200,14 +250,18 @@ class ProcessingService:
                  ocr.mean_confidence, ocr.weak_words(threshold), ocr.rotation, ocr.skew,
                  ",".join(result.steps), result.seconds, stamp))
             conn.execute("UPDATE pages SET display_path = ?, width = ?, height = ?, dpi = ?,"
-                         " low_dpi = ?, version = version + 1, updated_at = ? WHERE id = ?",
-                         (rel, ocr.width, ocr.height, dpi, int(low_dpi), stamp, page_id))
+                         " low_dpi = ?, blank = ?, needs_read = 0, version = version + 1,"
+                         " updated_at = ? WHERE id = ?",
+                         (rel, ocr.width, ocr.height, dpi, int(low_dpi), int(result.blank),
+                          stamp, page_id))
 
-    def _store_document(self, record: Record, document) -> None:
+    def _store_document(self, record: Record, document, blank: int = 0,
+                        partial: bool = False, pages_read: int = 0) -> None:
         stamp = iso(self.clock())
         vid = new_uuid()
         # Queue rule 1: OCR never waits for correction. It only puts the record in the
-        # correction line (same transaction) and returns.
+        # correction line (same transaction) and returns. Pages read again for a person
+        # at work on the record are not corrected (nor the record sent on) automatically.
         ai_state = "queued" if self.settings.load().auto_correct else "none"
         with self.db.transaction() as conn:
             current = conn.execute("SELECT MAX(version_no) FROM versions WHERE record_id = ?",
@@ -218,14 +272,22 @@ class ProcessingService:
                 (vid, record.id, current + 1, document.to_json(), document.plain_text(), stamp))
             write_outbox(conn, "version", vid, 1, "insert",
                          {"record_uuid": record.uuid, "version_no": current + 1}, stamp)
-            conn.execute("UPDATE records SET status = 'needs_review', error = NULL,"
-                         " ai_state = ?, ai_note = NULL, ai_attempts = 0,"
-                         " version = version + 1, updated_at = ? WHERE id = ?",
-                         (ai_state, stamp, record.id))
+            if partial:  # the correction stage's state is left as it was
+                conn.execute("UPDATE records SET status = 'needs_review', error = NULL,"
+                             " version = version + 1, updated_at = ? WHERE id = ?",
+                             (stamp, record.id))
+            else:
+                conn.execute("UPDATE records SET status = 'needs_review', error = NULL,"
+                             " ai_state = ?, ai_note = NULL, ai_attempts = 0,"
+                             " version = version + 1, updated_at = ? WHERE id = ?",
+                             (ai_state, stamp, record.id))
             self.documents._reindex(conn, record.id)
-            write_audit(conn, None, AuditAction.OCR_COMPLETE, "record", record.uuid,
-                        {"ref_no": record.ref_no, "version_no": current + 1,
-                         "weak_words": document.weak_count()}, at=stamp)
+            details = {"ref_no": record.ref_no, "version_no": current + 1,
+                       "weak_words": document.weak_count(), "blank_pages": blank}
+            if partial:
+                details["pages_read"] = pages_read
+            write_audit(conn, None, AuditAction.OCR_COMPLETE, "record", record.uuid, details,
+                        at=stamp)
             write_outbox(conn, "record", record.uuid, record.version + 1, "update",
                          {"status": "needs_review"}, stamp)
 

@@ -173,6 +173,17 @@ class Page:
     height: int | None
     dpi: int | None
     low_dpi: bool
+    user_rotation: int | None = None  # clockwise degrees set by a person; None: automatic
+    part: str = ""                    # "left"/"right": one half of a two-page spread
+    blank: bool = False               # found blank and not read
+    read_anyway: bool = False         # a person asked for it to be read even if blank
+    removed_at: str | None = None     # taken out of the record by a person
+    needs_read: bool = False          # changed since it was read: read it (only it) again
+
+    @property
+    def changed(self) -> bool:
+        """Turned or split by a person: the original page is not used as it is."""
+        return self.user_rotation is not None or bool(self.part)
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Page:
@@ -183,7 +194,10 @@ class Page:
                    source_sha256=row["source_sha256"],
                    source_page_index=row["source_page_index"],
                    display_path=row["display_path"], width=row["width"], height=row["height"],
-                   dpi=row["dpi"], low_dpi=bool(row["low_dpi"]))
+                   dpi=row["dpi"], low_dpi=bool(row["low_dpi"]),
+                   user_rotation=row["user_rotation"], part=row["part"],
+                   blank=bool(row["blank"]), read_anyway=bool(row["read_anyway"]),
+                   removed_at=row["removed_at"], needs_read=bool(row["needs_read"]))
 
 
 @dataclass

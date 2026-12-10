@@ -13,6 +13,8 @@ from app.engine import imageio
 from app.engine.ocr.base import OcrWord, Orientation
 from app.engine.pipeline import checked_orientation
 from app.engine.preprocess import (
+    MAX_READ_SCALE,
+    MIN_READ_SCALE,
     SMALL_PRINT,
     PreprocessOptions,
     _normalise_rect_angle,
@@ -20,6 +22,8 @@ from app.engine.preprocess import (
     estimate_skew,
     find_border_crop,
     preprocess,
+    reading_copy,
+    reading_scale,
     rotate_by,
     speckle_ratio,
     tall_letter_height,
@@ -268,6 +272,36 @@ def test_the_dots_of_fill_in_lines_are_not_taken_for_small_print(samples_dir: Pa
     assert tall_letter_height(render_form(dpi=300).image) >= SMALL_PRINT
     assert tall_letter_height(_card()) >= SMALL_PRINT
     assert tall_letter_height(_shrunk_page(samples_dir)) < SMALL_PRINT
+
+
+def test_small_print_is_read_from_a_larger_copy(samples_dir: Path) -> None:
+    from tests.bill_page import render_bill
+    from tests.form_photo import render_form
+
+    assert reading_scale(to_gray(_sample(samples_dir, "clean_eng_01.png"))) == 1.0  # 12 pt
+    assert reading_scale(_card()) == 1.0                    # ordinary print stays as it is
+    assert reading_scale(to_gray(render_form(dpi=300).image)) == 1.0  # dots are not print
+    assert reading_scale(np.full((3300, 2550), 255, np.uint8)) == 1.0  # nothing to judge
+    bill = to_gray(render_bill(300))                       # 6- to 9-point print
+    at_300 = reading_scale(bill)
+    assert MIN_READ_SCALE <= at_300 < 2.5
+    half = cv2.resize(bill, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+    assert reading_scale(half) == pytest.approx(min(MAX_READ_SCALE, 2 * at_300), rel=0.15)
+    tiny = cv2.resize(bill, None, fx=0.2, fy=0.2, interpolation=cv2.INTER_AREA)
+    assert reading_scale(tiny) == MAX_READ_SCALE           # at most this much
+
+
+def test_the_larger_copy_keeps_the_form_clean_up() -> None:
+    gray = np.full((200, 400), 255, np.uint8)
+    cv2.putText(gray, "Due 02/26", (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 0, 1, cv2.LINE_AA)
+    cv2.line(gray, (0, 150), (399, 150), 0, 2)             # a table rule
+    before = adaptive_threshold(gray)
+    cleaned = before.copy()
+    cleaned[145:156, :] = 255                              # ... erased by the form clean-up
+    big = reading_copy(gray, cleaned, before, 2.0, PreprocessOptions())
+    assert big.shape == (400, 800)
+    assert (big[290:312, :] == 255).all()                  # the rule stays erased
+    assert (big[60:130, 10:220] < 128).sum() > 400         # the letters are there, larger
 
 
 @pytest.mark.parametrize(("recorded", "steps", "dpi"), [

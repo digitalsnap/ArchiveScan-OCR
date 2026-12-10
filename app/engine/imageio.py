@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps, ImageSequence
 
+from app.engine.ocr.base import OcrWord
 from app.fsutil import atomic_path
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}  # WebP: chat apps, web
@@ -37,6 +38,7 @@ class PageImage:
     image: np.ndarray
     dpi: int | None
     source_index: int
+    words: list[OcrWord] | None = None  # a PDF page's own text, in pixels of ``image``
 
     @property
     def low_dpi(self) -> bool:
@@ -141,6 +143,19 @@ def iter_pages(path: Path) -> Iterator[PageImage]:
         raise UnsupportedFileError(path.name) from exc
 
 
+def _pdf_page(pdf, index: int) -> PageImage:  # type: ignore[no-untyped-def]
+    """Page ``index`` of an open PDF, rendered, with its own words when it carries text."""
+    from app.engine.pdftext import safe_page_words
+
+    page = pdf[index]
+    try:
+        pil = page.render(scale=PDF_RENDER_DPI / 72).to_pil()
+        words = safe_page_words(page, pil.size)
+    finally:
+        page.close()
+    return PageImage(to_array(pil), PDF_RENDER_DPI, index, words)
+
+
 def _iter_pdf(path: Path) -> Iterator[PageImage]:
     import pypdfium2 as pdfium
 
@@ -150,13 +165,7 @@ def _iter_pdf(path: Path) -> Iterator[PageImage]:
         raise UnsupportedFileError(path.name) from exc
     try:
         for index in range(len(pdf)):
-            page = pdf[index]
-            try:
-                bitmap = page.render(scale=PDF_RENDER_DPI / 72)
-                pil = bitmap.to_pil()
-            finally:
-                page.close()
-            yield PageImage(to_array(pil), PDF_RENDER_DPI, index)
+            yield _pdf_page(pdf, index)
     finally:
         pdf.close()
 
@@ -179,12 +188,7 @@ def load_page(path: Path, index: int) -> PageImage:
         try:
             if not 0 <= index < len(pdf):
                 raise IndexError(f"page {index} not found")
-            page = pdf[index]
-            try:
-                pil = page.render(scale=PDF_RENDER_DPI / 72).to_pil()
-            finally:
-                page.close()
-            return PageImage(to_array(pil), PDF_RENDER_DPI, index)
+            return _pdf_page(pdf, index)
         finally:
             pdf.close()
     if suffix not in IMAGE_EXTENSIONS:

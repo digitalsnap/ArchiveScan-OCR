@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 from app.data.models import AiState, Record, RecordStatus
 from app.services.auth_service import Permission
 from app.services.errors import ServiceError
+from app.services.page_service import ALLOWED as PAGE_STATUSES
 from app.ui import theme
 from app.ui.common import (
     UiContext,
@@ -241,6 +242,7 @@ class QueueView(QWidget):
     """All records, filterable by status; retry failed reads, open, export or delete."""
 
     open_requested = Signal(int)
+    pages_requested = Signal(int)  # open the record and its page tools
     status_message = Signal(str)
 
     def __init__(self, ctx: UiContext, parent: QWidget | None = None) -> None:
@@ -274,6 +276,11 @@ class QueueView(QWidget):
         self.retry_button = QPushButton(self.tr("Retry"))
         self.retry_button.setToolTip(self.tr("Read the selected failed records again"))
         self.retry_button.clicked.connect(self.retry_selected)
+        self.pages_button = QPushButton(self.tr("Pages…"))
+        self.pages_button.setToolTip(self.tr(
+            "Turn, move, take out or split the pages of the selected record (a failed record "
+            "too, before reading it again)"))
+        self.pages_button.clicked.connect(self.pages_selected)
         self.process_button = QPushButton(self.tr("Read waiting records"))
         self.process_button.clicked.connect(self.process_waiting)
         self.delete_button = QPushButton(self.tr("Remove from list"))
@@ -282,7 +289,8 @@ class QueueView(QWidget):
         self.delete_button.setVisible(ctx.can(Permission.DELETE))
         refresh = QPushButton(self.tr("Refresh"))
         refresh.clicked.connect(self.refresh)
-        for button in (self.open_button, self.retry_button, self.process_button):
+        for button in (self.open_button, self.pages_button, self.retry_button,
+                       self.process_button):
             actions.addWidget(button)
         actions.addStretch(1)
         actions.addWidget(self.delete_button)
@@ -362,6 +370,8 @@ class QueueView(QWidget):
     def _update_buttons(self) -> None:
         records = self.selected_records()
         self.open_button.setEnabled(len(records) == 1)
+        self.pages_button.setEnabled(len(records) == 1 and records[0].status in PAGE_STATUSES
+                                     and self.ctx.can(Permission.EDIT))
         self.retry_button.setEnabled(any(r.status == RecordStatus.FAILED for r in records)
                                      and self.ctx.can(Permission.IMPORT))
         self.delete_button.setEnabled(bool(records) and all(
@@ -369,6 +379,12 @@ class QueueView(QWidget):
         self.process_button.setEnabled(self.ctx.can(Permission.IMPORT))
 
     # ----------------------------------------------------------------- actions
+    def pages_selected(self) -> None:
+        """Open the selected record's page tools."""
+        records = self.selected_records()
+        if len(records) == 1:
+            self.pages_requested.emit(records[0].id)
+
     def open_selected(self) -> None:
         """Open the selected record in the review screen."""
         records = self.selected_records()

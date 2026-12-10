@@ -31,7 +31,8 @@ from app.engine.layout import FigureBlock, FormRow, PageLayout, Paragraph, Table
 from app.engine.ocr.base import OcrWord
 
 BlockKind = Literal["heading", "paragraph", "table", "page_break", "picture"]
-SCHEMA = 6  # 4: Run.ai_from; 5: Block.tabs, font_size, bar_size, shapes; Run.bar; 6: Run.cut
+SCHEMA = 7  # 4: Run.ai_from; 5: Block.tabs, font_size, bar_size, shapes; Run.bar; 6: Run.cut
+# 7: Block.cell_refs
 SIDE_SHARE = 0.38  # a lone picture left of this share of the page width is left-aligned
 
 
@@ -102,6 +103,7 @@ class Block:
     font_size: float | None = None     # points, when measured (form rows)
     bar_size: float | None = None      # points: words on a dark bar, when measured
     shapes: list[Shape] = field(default_factory=list)  # form lines and bars, drawn as printed
+    cell_refs: list[list[list[str]]] = field(default_factory=list)  # table: each cell's words
 
     def size_of(self, run: Run) -> float | None:
         """The measured font size of a run (None: the template's)."""
@@ -194,7 +196,8 @@ class EditableDocument:
                                 tabs=[(float(p), bool(d)) for p, d in raw.get("tabs", [])],
                                 font_size=raw.get("font_size"),
                                 bar_size=raw.get("bar_size"),
-                                shapes=[Shape.from_dict(s) for s in raw.get("shapes", [])]))
+                                shapes=[Shape.from_dict(s) for s in raw.get("shapes", [])],
+                                cell_refs=raw.get("cell_refs", [])))
         setups = [PageSetup.from_dict(s) if s else None for s in data.get("pages", [])]
         return cls(blocks, setups)
 
@@ -292,7 +295,9 @@ def document_from_layout(pages: list[PageLayout], threshold: float,
             if isinstance(block, FigureBlock):
                 made = _figure_blocks(block, page, threshold, pictures or {})
             elif isinstance(block, TableBlock):
-                made = [Block(kind="table", rows=block.rows_text(), page=page.page_index)]
+                made = [Block(kind="table", rows=block.rows_text(), page=page.page_index,
+                              cell_refs=[[[f"{page.page_index}:{idx}" for idx, _ in cell]
+                                          for cell in row] for row in block.cells])]
             elif isinstance(block, FormRow):
                 made = [Block(kind=block.kind, level=block.level, page=page.page_index,
                               runs=_row_runs(block, page.page_index, threshold))]

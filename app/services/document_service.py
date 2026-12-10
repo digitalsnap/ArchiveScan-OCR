@@ -133,11 +133,13 @@ class DocumentService:
                 raise ValidationError("scan_unreadable", name=path.name) from exc
         return infos
 
-    def import_record(self, actor: User, files: list[Path], meta: RecordMetadata) -> Record:
+    def import_record(self, actor: User, files: list[Path], meta: RecordMetadata,
+                      via: str = "") -> Record:
         """Create one record whose pages are all pages of ``files`` in order.
 
         Originals are copied into the archive (temp name, then rename), verified by
-        SHA-256 and marked read-only. The source files are only ever read.
+        SHA-256 and marked read-only. The source files are only ever read. ``via`` notes in
+        the audit how the files came (``scanner_folder``); "" for a person's import.
         """
         require(actor, Permission.IMPORT)
         if not files:
@@ -158,7 +160,7 @@ class DocumentService:
         try:
             copies = [self._copy_original(src, record_dir, n) for n, src in enumerate(files, 1)]
             return self._insert_record(actor, replace(meta, ref_no=ref_no), record_dir, files,
-                                       infos, copies, now)
+                                       infos, copies, now, via)
         except BaseException:
             self._discard_dir(self.abs_path(record_dir))
             raise
@@ -195,7 +197,8 @@ class DocumentService:
 
     def _insert_record(self, actor: User, meta: RecordMetadata, record_dir: str,
                        files: list[Path], infos: list[imageio.ScanInfo],
-                       copies: list[tuple[str, str]], now: dt.datetime) -> Record:
+                       copies: list[tuple[str, str]], now: dt.datetime,
+                       via: str = "") -> Record:
         stamp = iso(now)
         rec_uuid = new_uuid()
         with self.db.transaction() as conn:
@@ -220,16 +223,27 @@ class DocumentService:
                         (new_uuid(), record_id, page_no, rel, src.name, digest, index,
                          info.dpi, int(info.low_dpi), stamp, stamp))
             self._reindex(conn, record_id)
-            write_audit(conn, actor, AuditAction.IMPORT, "record", rec_uuid,
-                        {"ref_no": meta.ref_no, "files": len(files), "pages": page_no,
-                         "low_dpi_pages": low}, at=stamp)
+            details = {"ref_no": meta.ref_no, "files": len(files), "pages": page_no,
+                       "low_dpi_pages": low}
+            if via:
+                details["via"] = via
+            write_audit(conn, actor, AuditAction.IMPORT, "record", rec_uuid, details, at=stamp)
             record = self._get(conn, record_id)
             write_outbox(conn, "record", rec_uuid, 1, "insert", record.to_payload(), stamp)
         return record
 
     # ----------------------------------------------------------------- queries
-    _SELECT = ("SELECT r.*, (SELECT COUNT(*) FROM pages p WHERE p.record_id = r.id) AS page_count"
-               " FROM records r")
+    def record_with_original(self, sha256: str) -> int | None:
+        """The id of a record (deleted ones too) that has a file with this SHA-256 as an
+        original, or None."""
+        with self.db.read() as conn:
+            row = conn.execute("SELECT record_id FROM pages WHERE source_sha256 = ? LIMIT 1",
+                               (sha256,)).fetchone()
+        return int(row[0]) if row else None
+
+    _PAGE_COUNT = ("(SELECT COUNT(*) FROM pages p WHERE p.record_id = r.id"
+                   " AND p.removed_at IS NULL) AS page_count")
+    _SELECT = f"SELECT r.*, {_PAGE_COUNT} FROM records r"
 
     def _get(self, conn: sqlite3.Connection, record_id: int,
              include_deleted: bool = False) -> Record:
@@ -276,11 +290,12 @@ class DocumentService:
                                 (limit,))
             return [r[0] for r in rows]
 
-    def pages(self, record_id: int) -> list[Page]:
-        """Pages of a record in order."""
+    def pages(self, record_id: int, include_removed: bool = False) -> list[Page]:
+        """Pages of a record in order; pages a person took out only when asked for."""
+        removed = "" if include_removed else " AND removed_at IS NULL"
         with self.db.read() as conn:
-            rows = conn.execute("SELECT * FROM pages WHERE record_id = ? ORDER BY page_no",
-                                (record_id,))
+            rows = conn.execute(f"SELECT * FROM pages WHERE record_id = ?{removed}"
+                                " ORDER BY page_no", (record_id,))
             return [Page.from_row(r) for r in rows]
 
     def latest_ocr(self, page_id: int) -> OcrResultRow | None:
@@ -310,7 +325,7 @@ class DocumentService:
         """Re-hash every archived original and compare with the stored SHA-256."""
         results = []
         seen: dict[str, bool] = {}
-        for page in self.pages(record_id):
+        for page in self.pages(record_id, include_removed=True):
             if page.source_file not in seen:
                 path = self.abs_path(page.source_file)
                 seen[page.source_file] = path.is_file() and sha256_file(path) == page.source_sha256
@@ -324,7 +339,7 @@ class DocumentService:
         query = fts_query(text)
         if not query:
             return []
-        sql = ("SELECT r.*, (SELECT COUNT(*) FROM pages p WHERE p.record_id = r.id) AS page_count,"
+        sql = (f"SELECT r.*, {self._PAGE_COUNT},"
                " snippet(records_fts, 3, '[', ']', ' … ', 14) AS snip,"
                " bm25(records_fts, 8.0, 4.0, 2.0, 1.0) AS rank"
                " FROM records_fts JOIN records r ON r.id = records_fts.rowid"

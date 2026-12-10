@@ -113,6 +113,11 @@ class Lexicon:
             if len(word) > 1 and _WORD.fullmatch(word):
                 self._forms.setdefault(word.lower(), set()).add(word)
 
+    def include(self, other: Lexicon) -> None:
+        """Add every word of ``other``, with how it is written there."""
+        for key, forms in other._forms.items():
+            self._forms.setdefault(key, set()).update(forms)
+
     def __contains__(self, word: str) -> bool:
         return word.lower() in self._forms
 

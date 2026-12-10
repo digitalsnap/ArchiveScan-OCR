@@ -90,6 +90,33 @@ def make_users(services):
     return admin, encoder, reviewer
 
 
+TOOLS = Path(os.environ.get("USERPROFILE", "~")).expanduser() / "tools"
+
+
+@pytest.fixture(scope="session")
+def verapdf():
+    """``check(path, flavour)``: whether veraPDF passes the file as that PDF/A flavour.
+
+    veraPDF (and the Java it runs on) is a test tool on the development PC only:
+    ``ARCHIVESCAN_VERAPDF`` (verapdf.bat) and ``ARCHIVESCAN_JAVA`` (java.exe), else
+    ``%USERPROFILE%\tools``. The tests that need it are skipped without it.
+    """
+    import subprocess
+
+    tool = Path(os.environ.get("ARCHIVESCAN_VERAPDF", TOOLS / "verapdf" / "verapdf.bat"))
+    java = Path(os.environ.get("ARCHIVESCAN_JAVA", TOOLS / "jre21" / "bin" / "java.exe"))
+    if not tool.is_file() or not java.is_file():
+        pytest.skip("veraPDF is not installed on this computer")
+
+    def check(path: Path, flavour: str) -> str:
+        run = subprocess.run(["cmd", "/c", str(tool), "--flavour", flavour, "--format", "text",
+                              str(path)], capture_output=True, text=True, timeout=300,
+                             env={**os.environ, "JAVACMD": str(java)}, check=False)
+        return run.stdout.strip()
+
+    return check
+
+
 ACCURACY_REPORT = pytest.StashKey[str]()
 
 

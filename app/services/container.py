@@ -14,7 +14,9 @@ from app.services.auth_service import AuthService
 from app.services.correction import CorrectionService
 from app.services.document_service import DocumentService
 from app.services.export_service import ExportService
+from app.services.page_service import PageService
 from app.services.processing import ProcessingService
+from app.services.redaction_service import RedactionService
 from app.services.settings_service import SettingsService
 
 log = logging.getLogger(__name__)
@@ -39,6 +41,8 @@ class Services:
     processing: ProcessingService
     exports: ExportService
     correction: CorrectionService
+    pages: PageService
+    redactions: RedactionService
 
     def engine_status(self) -> tuple[bool, str]:
         """(ready, description) for the status bar and Settings."""
@@ -68,6 +72,9 @@ def open_archive(archive_root: Path,
         archive_root=archive_root, db=db, auth=AuthService(db), settings=settings,
         documents=documents,
         processing=ProcessingService(db, documents, settings, engine_factory),
-        exports=ExportService(documents, template if template.is_file() else None),
-        correction=CorrectionService(db, documents),
+        exports=ExportService(documents, template if template.is_file() else None,
+                              settings=settings),
+        correction=CorrectionService(db, documents, settings=settings),
+        pages=PageService(db, documents),
+        redactions=RedactionService(db, documents, settings),
     )

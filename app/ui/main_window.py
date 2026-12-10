@@ -45,11 +45,13 @@ from PySide6.QtWidgets import (
 from app import APP_NAME, __version__, config
 from app.data.models import RecordStatus
 from app.services.auth_service import IdleTimer, Permission
+from app.services.errors import ServiceError
+from app.services.folder_watch import FolderWatcher, check_folder
 from app.ui.admin_view import AdminView
 from app.ui.common import UiContext, confirm, open_folder
 from app.ui.dialogs import ChangePasswordDialog, LoginDialog
 from app.ui.import_view import ImportView
-from app.ui.messages import role_label
+from app.ui.messages import message_for, role_label
 from app.ui.queue_view import QueueView
 from app.ui.review_editor import ReviewEditor
 from app.ui.search_view import SearchView
@@ -203,10 +205,17 @@ class MainWindow(QMainWindow):
         self.stack.setContentsMargins(16, 10, 16, 6)
         self.setCentralWidget(central)
 
+        self.scanner = FolderWatcher(ctx.services.documents, ctx.services.settings, self)
+        self.scanner.imported.connect(self._on_scanner_imported,
+                                      Qt.ConnectionType.QueuedConnection)
+        self.scanner.problem.connect(self._on_scanner_problem,
+                                     Qt.ConnectionType.QueuedConnection)
+
         self._build_menu()
         self._build_status_bar()
         self._connect()
         self.go("queue")
+        self.apply_watch_folder()
 
         self.idle = IdleTimer()
         self.idle.touch()
@@ -261,7 +270,10 @@ class MainWindow(QMainWindow):
                 screen.status_message.connect(self.show_message)
         if self.import_view is not None:
             self.import_view.imported.connect(self._on_imported)
+        if self.settings is not None:
+            self.settings.watch_folder_changed.connect(self.apply_watch_folder)
         self.queue.open_requested.connect(self.open_record)
+        self.queue.pages_requested.connect(self.open_pages)
         self.search.open_requested.connect(self.open_record)
         self.review.record_changed.connect(self._on_record_changed)
         jobs = self.ctx.jobs
@@ -301,12 +313,48 @@ class MainWindow(QMainWindow):
         if self.review.open_record(record_id):
             self.go("review")
 
+    def open_pages(self, record_id: int) -> None:
+        """Open a record in the review screen with its page tools."""
+        if self.review.open_record(record_id):
+            self.go("review")
+            self.review.edit_pages()
+
     def show_message(self, text: str) -> None:
         """Short message in the status bar."""
         self.statusBar().showMessage(text, 8000)
 
     def _on_imported(self, _ids: list) -> None:
         self.queue.schedule_refresh()
+
+    # ----------------------------------------------------------------- scanner folder
+    def apply_watch_folder(self) -> None:
+        """Watch this computer's scanner folder (Settings) while this user is signed in."""
+        folder = None
+        if self.ctx.can(Permission.IMPORT) and self.ctx.config.watch_folder:
+            try:
+                folder = check_folder(self.ctx.config.watch_folder,
+                                      self.ctx.services.archive_root)
+            except ServiceError as exc:
+                self.show_message(message_for(exc.code, **exc.params))
+        self.scanner.set_folder(folder)
+        if folder is None:
+            self.scanner.stop()
+        else:
+            self.scanner.start(self.ctx.user)
+        if self.import_view is not None:
+            self.import_view.show_watch(folder)
+
+    def _on_scanner_imported(self, ids: list) -> None:
+        if self._signing_out:
+            return
+        self.ctx.jobs.enqueue(ids)
+        self.show_message(self.tr("{n} scan(s) imported from the scanner folder. Reading has "
+                                  "started.").format(n=len(ids)))
+        self.queue.schedule_refresh()
+
+    def _on_scanner_problem(self, code: str, name: str) -> None:
+        text = message_for(code, name=name)
+        self.show_message(self.tr("Scanner folder: {problem}").format(problem=text))
 
     def _on_record_changed(self, _record_id: int) -> None:
         self.queue.schedule_refresh()
@@ -377,6 +425,8 @@ class MainWindow(QMainWindow):
         if result == QDialog.DialogCode.Accepted and dialog is not None and dialog.user:
             self.ctx.user = dialog.user
             self.idle.touch()
+            if self.scanner.folder is not None:
+                self.scanner.start(self.ctx.user)
         else:
             self._signing_out = True
             self.close()
@@ -419,6 +469,7 @@ class MainWindow(QMainWindow):
                 return
             self.ctx.services.auth.record_logout(self.ctx.user)
         self._idle_timer.stop()
+        self.scanner.stop()
         app = QApplication.instance()
         if app is not None:
             app.removeEventFilter(self)

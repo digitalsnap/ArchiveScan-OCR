@@ -16,6 +16,7 @@ Records are taken strictly first in, first out (``queued_at``, then id).
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import threading
@@ -47,10 +48,12 @@ class CorrectionService:
 
     def __init__(self, db: Database, documents: DocumentService,
                  lexicon_factory: Callable[[], Lexicon] | None = None,
-                 clock: Clock = utcnow) -> None:
+                 clock: Clock = utcnow, settings: SettingsService | None = None) -> None:
         self.db = db
         self.documents = documents
         self.clock = clock
+        self.settings = settings
+        self._local: tuple[tuple[int, str], Lexicon] | None = None
         self._lexicon_factory = lexicon_factory or default_lexicon
         self._lexicon: Lexicon | None = None
         self._archive: tuple[tuple[int, str | None], Lexicon] | None = None
@@ -86,6 +89,22 @@ class CorrectionService:
         self._archive = (key, words)
         return words
 
+    def local_words(self) -> Lexicon:
+        """Words of this office: from approved records and the office word list
+        (Settings). Entries of more than one word count word by word."""
+        archive = self.archive_words()
+        office = self.settings.load().office_words if self.settings is not None else []
+        if not office:
+            return archive
+        key = (id(archive), hashlib.sha256("\n".join(office).encode("utf-8")).hexdigest())
+        if self._local is not None and self._local[0] == key:
+            return self._local[1]
+        words = Lexicon(core for entry in office for token in _SPLIT.split(entry)
+                        if (core := word_core(token)))
+        words.include(archive)
+        self._local = (key, words)
+        return words
+
     # ----------------------------------------------------------------- queue
     def queued_count(self) -> int:
         """Records waiting for correction."""
@@ -113,7 +132,7 @@ class CorrectionService:
             if version.source != "ocr":  # a person saved it before its turn came
                 return self._skip(record.id)
             report = Corrector(self.lexicon()).correct(
-                version.content, chooser, extra=self.archive_words(), note=note, cancel=cancel)
+                version.content, chooser, extra=self.local_words(), note=note, cancel=cancel)
             return self._store(record, version.version_no, version.content, report)
         except Cancelled:
             self.release(record.id)

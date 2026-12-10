@@ -69,6 +69,8 @@ ACTION_LABELS = {
     AuditAction.PASSWORD_RESET: QT_TRANSLATE_NOOP("Audit", "Password reset"),
     AuditAction.SETTINGS_CHANGE: QT_TRANSLATE_NOOP("Audit", "Settings changed"),
     AuditAction.AI_CORRECT: QT_TRANSLATE_NOOP("Audit", "Corrected automatically"),
+    AuditAction.PAGES: QT_TRANSLATE_NOOP("Audit", "Pages changed"),
+    AuditAction.REDACT: QT_TRANSLATE_NOOP("Audit", "Redaction marks changed"),
 }
 
 

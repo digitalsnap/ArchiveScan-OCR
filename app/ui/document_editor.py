@@ -72,6 +72,7 @@ FONT_SIZE = _USER + 18     # block property: font size measured on the paper (po
 BAR = _USER + 19           # character property: printed white on a dark bar
 BAR_SIZE = _USER + 20      # block property: font size of the words on a dark bar (points)
 SHAPES = _USER + 21        # block property: the row's lines and bars to draw (JSON)
+CELL_REFS = _USER + 22     # table property: each cell's words on the page (JSON)
 OBJECT = "￼"          # character Qt uses for an inline image
 SCREEN_DPI = 96
 LINE_PICTURE_PX = 620      # widest picture on its own line
@@ -176,6 +177,18 @@ def _column_widths(table: QTextTable) -> list[float]:
     except ValueError:
         return []
     return widths if len(widths) == table.columns() else []
+
+
+def _cell_refs(table) -> list[list[list[str]]]:  # type: ignore[no-untyped-def]
+    """The words read into each cell of a table, as stored with it (empty when not)."""
+    text = table.format().stringProperty(CELL_REFS)
+    if not text:
+        return []
+    try:
+        refs = json.loads(text)
+    except ValueError:
+        return []
+    return refs if isinstance(refs, list) else []
 
 
 def _char_format(ref: str | None = None, weak: bool = False, heading: int = 0,
@@ -476,6 +489,8 @@ class DocumentEditor(QTextEdit):
             table_fmt.setProperty(SPACE_BEFORE, float(block.space_before))
         if len(block.column_widths) == cols:
             table_fmt.setProperty(COLUMN_WIDTHS, ",".join(f"{w:g}" for w in block.column_widths))
+        if block.cell_refs:
+            table_fmt.setProperty(CELL_REFS, json.dumps(block.cell_refs))
         table = cursor.insertTable(len(rows), cols, table_fmt)
         for r, row in enumerate(rows):
             for c, text in enumerate(row):
@@ -499,7 +514,8 @@ class DocumentEditor(QTextEdit):
                     doc.blocks.append(Block(
                         kind="table", rows=self._table_rows(table), page=page,
                         space_before=_spacing_of(table.format())["space_before"],
-                        column_widths=_column_widths(table)))
+                        column_widths=_column_widths(table),
+                        cell_refs=_cell_refs(table)))
                 block = table.lastCursorPosition().block().next()
                 continue
             fmt = block.blockFormat()

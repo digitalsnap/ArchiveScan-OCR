@@ -2,5 +2,5 @@
 
 # The one place the version lives (pyproject.toml, the .exe and the installer read it).
 # Bump it for every installer with user-visible changes and add a CHANGELOG.md entry.
-__version__ = "0.7.0"
+__version__ = "0.10.1"
 APP_NAME = "ArchiveScan OCR"

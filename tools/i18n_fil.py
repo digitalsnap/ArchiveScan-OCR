@@ -283,6 +283,8 @@ TRANSLATIONS: dict[str, str] = {
         ".docx.",
     "Making the old Word (.doc) file. This can take a minute.":
         "Ginagawa ang lumang Word (.doc) file. Maaaring abutin ito ng isang minuto.",
+    "Making the mirror copy, page by page.":
+        "Ginagawa ang mirror copy, pahina por pahina.",
     "Export finished": "Tapos na ang pag-export",
     "Saved in the record's output folder:\n\n{files}":
         "Na-save sa output folder ng rekord:\n\n{files}",
@@ -297,6 +299,22 @@ TRANSLATIONS: dict[str, str] = {
     "Word document (.docx)": "Word document (.docx)",
     "Plain text (.txt)": "Payak na teksto (.txt)",
     "Old Word format (.doc)": "Lumang Word format (.doc)",
+    "Page layout": "Ayos ng pahina",
+    "Flowing text (paragraphs you can edit freely)":
+        "Tuloy-tuloy na teksto (mga talatang malayang mae-edit)",
+    "Mirror copy (looks like the original page)":
+        "Mirror copy (kamukha ng orihinal na pahina)",
+    "A mirror copy keeps logos, photos, boxes and shading exactly as scanned and lays the "
+    "text over them, editable, where it was printed, as a Word file and a PDF. It takes a "
+    "few seconds a page.":
+        "Pinananatili ng mirror copy ang mga logo, larawan, kahon at lilim nang eksakto gaya "
+        "ng sa scan, at inilalapat ang teksto sa ibabaw nito, mae-edit, kung saan ito "
+        "nakalimbag, bilang Word file at PDF. Ilang segundo ito bawat pahina.",
+    "PDF of the mirror copy (.pdf)": "PDF ng mirror copy (.pdf)",
+    "A mirror copy needs the page pictures saved when the record was read. Read the "
+    "record again to make one.":
+        "Kailangan ng mirror copy ang mga larawan ng pahina na na-save nang basahin ang "
+        "rekord. Basahin muli ang rekord para makagawa nito.",
     "The .doc option needs Microsoft Word or LibreOffice, and neither is installed on this "
     "computer.":
         "Kailangan ng Microsoft Word o LibreOffice para sa .doc, at wala ang alinman sa "
@@ -462,6 +480,16 @@ TRANSLATIONS: dict[str, str] = {
     "computer. Use .docx instead.":
         "Kailangan ng Microsoft Word o LibreOffice para mag-save bilang .doc, at wala ang "
         "alinman sa computer na ito. Gamitin na lang ang .docx.",
+    "A mirror copy is made from the page pictures saved when the record was read, and "
+    "some of them are missing. Read the record again, or export the flowing text.":
+        "Ginagawa ang mirror copy mula sa mga larawan ng pahina na na-save nang basahin ang "
+        "rekord, at may ilang nawawala. Basahin muli ang rekord, o i-export ang tuloy-tuloy "
+        "na teksto.",
+    "A PDF is written of a mirror copy only. Choose Mirror copy, or untick PDF.":
+        "Mirror copy lamang ang naisusulat bilang PDF. Piliin ang Mirror copy, o alisin ang "
+        "tsek sa PDF.",
+    "Choose a page layout for the Word file: flowing text or mirror copy.":
+        "Pumili ng ayos ng pahina para sa Word file: tuloy-tuloy na teksto o mirror copy.",
     "The confidence threshold must be between 0 and 100.":
         "Dapat nasa pagitan ng 0 at 100 ang threshold ng kumpiyansa.",
     "The number of workers must be between 1 and {maximum}.":
@@ -604,4 +632,201 @@ TRANSLATIONS: dict[str, str] = {
     "those words for the approver.":
         "Masyadong mabagal iyan: sa computer na ito, kusang mag-o-off ang language model at "
         "iiwan ang mga salitang iyon sa mag-aapruba.",
+    # --- 0.9.0: archive PDF, blank pages, scanner folder, word lists, pages, redaction
+    "Pages changed": "Binago ang mga pahina",
+    "Redaction marks changed": "Binago ang mga marka ng pagtatakip",
+    "Archive PDF (PDF/A: page pictures with searchable text, original scan inside)":
+        "Archive PDF (PDF/A: larawan ng mga pahina na may mahahanap na teksto, kasama ang "
+        "orihinal na scan)",
+    "For keeping: the pages as checked in review, the approved text behind them, and the "
+    "untouched scan file attached.":
+        "Para itago: ang mga pahina ayon sa pagsuri, ang aprubadong teksto sa likod nila, at "
+        "nakalakip ang orihinal na file ng scan na hindi ginalaw.",
+    "Available once the record is approved.": "Magagamit kapag naaprubahan na ang rekord.",
+    "Watching the scanner folder {folder}: new scans there are imported and read, then moved "
+    "to its Imported folder.":
+        "Binabantayan ang scanner folder na {folder}: ang mga bagong scan doon ay ini-import "
+        "at binabasa, saka inililipat sa Imported folder nito.",
+    "{n} scan(s) imported from the scanner folder. Reading has started.":
+        "{n} scan ang na-import mula sa scanner folder. Nagsimula na ang pagbasa.",
+    "Scanner folder: {problem}": "Scanner folder: {problem}",
+    "The archive PDF is made of approved records only. Approve the record first, or untick "
+    "Archive PDF.":
+        "Ginagawa lamang ang archive PDF para sa mga aprubadong rekord. Aprubahan muna ang "
+        "rekord, o alisin ang tsek sa Archive PDF.",
+    "The archive PDF is made from the page pictures saved when the record was read, and some "
+    "of them are missing. Read the record again.":
+        "Ginagawa ang archive PDF mula sa mga larawan ng pahina na na-save nang basahin ang "
+        "rekord, at may nawawala sa mga ito. Basahin muli ang rekord.",
+    "Nothing is marked to black out yet. Mark words or areas, or use Find, then save the "
+    "marks.":
+        "Wala pang namarkahang tatakpan. Markahan ang mga salita o bahagi, o gamitin ang "
+        "Hanapin, saka i-save ang mga marka.",
+    "The pages or marks of this record were changed meanwhile. Close this window and open it "
+    "again.":
+        "Nabago ang mga pahina o marka ng rekord na ito habang bukas ito. Isara ang window na "
+        "ito at buksan muli.",
+    "A redacted copy is made of approved records only. Approve the record first.":
+        "Ginagawa lamang ang kopyang may takip para sa mga aprubadong rekord. Aprubahan muna "
+        "ang rekord.",
+    "A list can hold at most {maximum} lines.":
+        "Hanggang {maximum} linya lamang ang kaya ng isang listahan.",
+    "Each line of a list can be at most {maximum} characters long.":
+        "Hanggang {maximum} titik lamang ang bawat linya ng listahan.",
+    "The pages you turned or split are read again, and their text is replaced by the new "
+    "reading. Changes made to that text stay in the record's history. The other pages keep "
+    "their text. Read these pages again?":
+        "Babasahin muli ang mga pahinang inikot o hinati mo, at papalitan ang teksto nila ng "
+        "bagong pagbasa. Mananatili sa kasaysayan ng rekord ang mga binago sa tekstong iyon. "
+        "Mananatili ang teksto ng ibang pahina. Basahin muli ang mga pahinang ito?",
+    "The pages of this record were changed on another computer. Close this window and open "
+    "the pages again.":
+        "Nabago ang mga pahina ng rekord na ito sa ibang computer. Isara ang window na ito at "
+        "buksan muli ang mga pahina.",
+    "A record needs at least one page. Put a page back, or delete the record instead.":
+        "Kailangan ng rekord ng kahit isang pahina. Ibalik ang isang pahina, o burahin na "
+        "lang ang rekord.",
+    "The scanner folder was not found. Choose a folder that exists, or clear the setting.":
+        "Hindi nakita ang scanner folder. Pumili ng folder na mayroon, o burahin ang setting.",
+    "The scanner folder cannot be inside the archive folder. Choose the folder the scanner "
+    "saves to.":
+        "Hindi puwedeng nasa loob ng archive folder ang scanner folder. Piliin ang folder na "
+        "pinagse-save-an ng scanner.",
+    "Pages of {ref}": "Mga pahina ng {ref}",
+    "Drag pages to put them in order. Moving and taking out pages keeps the text already "
+    "checked. Pages that are turned, split, put back or read anyway are read again, and only "
+    "they. The original scans are never changed.":
+        "I-drag ang mga pahina para ayusin ang pagkakasunod. Ang paglipat at pag-alis ng "
+        "pahina ay hindi gumagalaw sa tekstong nasuri na. Ang mga pahinang inikot, hinati, "
+        "ibinalik o ipinabasa pa rin ay babasahin muli, at sila lamang. Hindi kailanman "
+        "binabago ang mga orihinal na scan.",
+    "Move earlier": "Iusog pauna",
+    "Move later": "Iusog pahuli",
+    "Turn left": "Ikot pakaliwa",
+    "Turn right": "Ikot pakanan",
+    "Take out": "Alisin",
+    "Split two-page spread": "Hatiin ang magkatabing dalawang pahina",
+    "Join halves": "Pagsamahin ang mga kalahati",
+    "Read anyway": "Basahin pa rin",
+    "Read a page that was skipped because it looked blank.":
+        "Basahin ang pahinang nilaktawan dahil mukhang blangko.",
+    "Save": "I-save",
+    "Getting the pages ready…": "Inihahanda ang mga pahina…",
+    "taken out": "inalis",
+    "left half": "kaliwang kalahati",
+    "right half": "kanang kalahati",
+    "blank, not read": "blangko, hindi binasa",
+    "to be read": "babasahin",
+    "Page {n}": "Pahina {n}",
+    "Put back": "Ibalik",
+    "Do not read": "Huwag basahin",
+    "Pages…": "Mga pahina…",
+    "Turn, move, take out or split the pages of the selected record (a failed record too, "
+    "before reading it again)":
+        "Ikutin, ilipat, alisin o hatiin ang mga pahina ng napiling rekord (pati rekord na "
+        "hindi nabasa, bago ito basahin muli)",
+    "Redacted copy of {ref}": "Kopyang may takip ng {ref}",
+    "Click a word to black it out, or turn on Draw a box and drag over an area. Find proposes "
+    "ID and contact numbers, birth dates and the names on the office's list: untick what may "
+    "stay. Everything blacked out is left out of the copy's text and burned into its page "
+    "pictures; the record itself is not changed.":
+        "I-click ang salita para takpan ito ng itim, o i-on ang Gumuhit ng kahon at i-drag sa "
+        "isang bahagi. Nagmumungkahi ang Hanapin ng mga ID number at contact number, petsa ng "
+        "kapanganakan at mga pangalan sa listahan ng opisina: alisin ang tsek sa puwedeng "
+        "manatili. Ang lahat ng tinakpan ay wala sa teksto ng kopya at nakasunog sa mga "
+        "larawan ng pahina nito; hindi binabago ang rekord mismo.",
+    "Draw a box": "Gumuhit ng kahon",
+    "Find ID numbers and listed names": "Hanapin ang mga ID number at nakalistang pangalan",
+    "Remove mark": "Alisin ang marka",
+    "Save marks": "I-save ang mga marka",
+    "Export redacted copy": "I-export ang kopyang may takip",
+    "A redacted copy is made of approved records only.":
+        "Ginagawa lamang ang kopyang may takip para sa mga aprubadong rekord.",
+    "Marked by hand": "Minarkahan ng kamay",
+    "Name on the list": "Pangalan sa listahan",
+    "E-mail address": "E-mail address",
+    "Phone number": "Numero ng telepono",
+    "Birth date": "Petsa ng kapanganakan",
+    "Long number": "Mahabang numero",
+    "Passport number": "Numero ng pasaporte",
+    "Driver's licence number": "Numero ng lisensya sa pagmamaneho",
+    "ID number": "ID number",
+    "page {n}": "pahina {n}",
+    "Find again ({n} found)": "Hanaping muli ({n} ang nakita)",
+    "Boxes checked": "Nasuri na ang mga kahon",
+    "Text": "Teksto",
+    "Mirror copy": "Mirror copy",
+    "How the Word and PDF copy will look: logos, photos and boxes copied from the scan, the "
+    "text laid over them where it is printed. Words still to check are shaded; click a word "
+    "to fix it in the text.":
+        "Ganito ang magiging hitsura ng kopyang Word at PDF: ang mga logo, larawan at kahon ay "
+        "kinopya mula sa scan, at nakapatong ang teksto kung saan ito nakalimbag. May lilim "
+        "ang mga salitang susuriin pa; i-click ang isang salita para itama ito sa teksto.",
+    "Making the mirror copy of page {n}…": "Ginagawa ang mirror copy ng pahina {n}…",
+    "The mirror copy of this page could not be made. The scan and the text are not affected.":
+        "Hindi nagawa ang mirror copy ng pahinang ito. Hindi naapektuhan ang scan at ang "
+        "teksto.",
+    "{mark} (check again)": "{mark} (suriin muli)",
+    "Page(s) {pages} were read again after they were marked, and their pictures changed: "
+    "the boxes may no longer cover what they were drawn over. Look at every box there, take "
+    "off any that is out of place and mark that spot again, then click Boxes checked.":
+        "Ang pahina {pages} ay binasa muli matapos markahan, at nagbago ang larawan nila: "
+        "maaaring hindi na natatakpan ng mga kahon ang dating tinakpan. Tingnan ang bawat "
+        "kahon doon, alisin ang anumang wala sa lugar at markahan muli ang bahaging iyon, "
+        "saka i-click ang Nasuri na ang mga kahon.",
+    "Show each of these pages first.": "Ipakita muna ang bawat isa sa mga pahinang ito.",
+    "Check the boxes on the pages read again first.":
+        "Suriin muna ang mga kahon sa mga pahinang binasa muli.",
+    "Page(s) {pages} were read again after they were marked, and their pictures changed: the "
+    "black boxes may no longer cover what they were drawn over. Open Redacted copy, look at "
+    "the boxes on those pages, then click Boxes checked.":
+        "Ang pahina {pages} ay binasa muli matapos markahan, at nagbago ang larawan nila: "
+        "maaaring hindi na natatakpan ng mga itim na kahon ang dating tinakpan. Buksan ang "
+        "Kopyang may takip, tingnan ang mga kahon sa mga pahinang iyon, saka i-click ang "
+        "Nasuri na ang mga kahon.",
+    "Making the redacted copy…": "Ginagawa ang kopyang may takip…",
+    "Remove blank pages": "Alisin ang mga blangkong pahina",
+    "Read them anyway": "Basahin pa rin ang mga ito",
+    "Turn, move, take out or split pages": "Ikutin, ilipat, alisin o hatiin ang mga pahina",
+    "Redacted copy…": "Kopyang may takip…",
+    "Black out names, ID numbers and other details, then export a copy to release":
+        "Takpan ng itim ang mga pangalan, ID number at iba pang detalye, saka i-export ang "
+        "kopyang ilalabas",
+    "(blank)": "(blangko)",
+    "Page(s) {pages} look blank and were not read.":
+        "Mukhang blangko ang pahina {pages} at hindi binasa.",
+    "Read pages again": "Basahin muli ang mga pahina",
+    "Pages saved. The changed pages are being read.":
+        "Na-save ang mga pahina. Binabasa ang mga binagong pahina.",
+    "Pages saved.": "Na-save ang mga pahina.",
+    "Making the archive PDF.": "Ginagawa ang archive PDF.",
+    "Skip blank pages (backs of two-sided scans)":
+        "Laktawan ang mga blangkong pahina (likod ng mga scan na dalawang panig)",
+    "Office word list (all computers using this archive)":
+        "Listahan ng salita ng opisina (lahat ng computer na gumagamit ng archive na ito)",
+    "Names of barangays, streets, offices and people, and other words your records use often: "
+    "one per line. Automatic correction then prefers them over similar words it was unsure "
+    "of.":
+        "Mga pangalan ng barangay, kalye, opisina at tao, at iba pang salitang madalas sa mga "
+        "rekord ninyo: isa bawat linya. Mas pipiliin ito ng awtomatikong pagtatama kaysa sa "
+        "magkakahawig na salitang hindi ito sigurado.",
+    "Redacted copies (all computers using this archive)":
+        "Mga kopyang may takip (lahat ng computer na gumagamit ng archive na ito)",
+    "Names and other words to black out when a redacted copy is made: one per line. ID "
+    "numbers, phone numbers and e-mail addresses are found without a list.":
+        "Mga pangalan at iba pang salitang tatakpan kapag gumawa ng kopyang may takip: isa "
+        "bawat linya. Nahahanap ang mga ID number, numero ng telepono at e-mail address kahit "
+        "walang listahan.",
+    "Not watching a folder": "Walang binabantayang folder",
+    "Clear": "Burahin",
+    "Scanner folder": "Scanner folder",
+    "New scans saved to this folder are imported one record per file while someone is signed "
+    "in, then moved to its Imported folder.":
+        "Ang mga bagong scan na na-save sa folder na ito ay ini-import, isang rekord bawat "
+        "file, habang may naka-sign in, saka inililipat sa Imported folder nito.",
+    "{n} entries": "{n} entry",
+    "Add from a text file…": "Idagdag mula sa text file…",
+    "Add from a text file": "Idagdag mula sa text file",
+    "Text files (*.txt *.csv)": "Mga text file (*.txt *.csv)",
+    "Choose the scanner folder": "Piliin ang scanner folder",
 }

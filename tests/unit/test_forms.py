@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import cv2
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw
@@ -21,6 +22,8 @@ from app.engine.geometry import page_setup
 from app.engine.imageio import PageImage
 from app.engine.ocr.base import OcrWord
 from app.engine.pipeline import PipelineOptions, build_document, process_page
+from app.engine.preprocess import to_gray
+from tests.bill_page import render_bill
 from tests.form_photo import ROWS, font, photograph, render_form, tilted_corners
 
 
@@ -141,6 +144,16 @@ def test_a_bar_running_off_the_photo_keeps_the_letters_at_its_edge() -> None:
     first[:, 30:] = False
     assert (out[first] < 128).mean() > 0.8             # the "E" turned to ink like the rest
     assert (out[drawn] < 128).mean() > 0.8
+
+
+def test_a_tall_banner_with_a_one_line_title_is_turned_and_its_dots_stay() -> None:
+    gray = to_gray(render_bill(300))  # a bill's banner: about 6% of it is white letters
+    out, bars, _, _ = flip_dark_bars(gray, gray, 300)
+    assert bars == [(0, 0, 2550, 333)]
+    line = (out[160:205, 1575:1880] < 128).astype(np.uint8)  # "www.example.invalid", 7 pt
+    _, _, stats, _ = cv2.connectedComponentsWithStats(line)
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    assert (areas < 0.3 * np.median(areas)).sum() == 4  # two full stops, the dots of two i
 
 
 def test_bold_titles_and_black_boxes_are_not_bars() -> None:

@@ -8,6 +8,8 @@ from typing import Any
 
 import numpy as np
 
+STYLE_FIELDS = ("font", "size", "weight", "color", "baseline")
+
 
 class OcrError(RuntimeError):
     """OCR could not be run on a page."""
@@ -33,6 +35,12 @@ class OcrWord:
     word: int = 0
     cut: str = ""  # "start"/"end": at the image's left/right side; letters may be lost
     at_edge: bool = False  # its ink touches that side: the photo cut through it
+    # Only for words taken from a PDF's own text (app.engine.pdftext); empty when read:
+    font: str = ""          # the PDF's font name, e.g. "Helvetica-Bold"
+    size: float = 0.0       # points
+    weight: int = 0         # 400 normal, 700 bold; 0: unknown
+    color: str = ""         # "RRGGBB"
+    baseline: float = 0.0   # pixels from the top of the page; 0: unknown
 
     @property
     def right(self) -> int:
@@ -50,8 +58,12 @@ class OcrWord:
         return (self.left + self.width / 2, self.top + self.height / 2)
 
     def to_dict(self) -> dict[str, Any]:
-        """Plain dict for JSON storage."""
-        return asdict(self)
+        """Plain dict for JSON storage (the PDF style fields only when set)."""
+        data = asdict(self)
+        for key in STYLE_FIELDS:
+            if not data[key]:
+                del data[key]
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> OcrWord:

@@ -169,6 +169,7 @@ class BootstrapConfig:
 
     archive_root: str
     ui_language: str = "en"
+    watch_folder: str = ""  # the scanner's folder: new scans are imported from it; "" off
 
     @property
     def archive_path(self) -> Path:
@@ -194,6 +195,7 @@ class BootstrapConfig:
         return cls(
             archive_root=str(root or default_archive_root()),
             ui_language=str(data.get("ui_language", "en")),
+            watch_folder=str(data.get("watch_folder", "") or ""),
         )
 
     def save(self) -> None:

@@ -1,12 +1,15 @@
 """Fine-tune Tesseract's English model on the ID lines (run once, on the build PC).
 
     python tools/id_training/train.py DATA --tessdata DIR [--iterations 4000] [--out FILE]
+                                      [--name eng_id]
 
 ``DATA`` is the folder ``make_lines.py`` wrote (``train.txt`` and ``eval.txt``), ``--tessdata``
 the folder holding the full-precision ``eng.traineddata`` from tesseract-ocr/tessdata_best.
 Prints the character error on the held-out lines before and after, and writes the compact
-(integer) model to ``--out`` (default DATA/eng_id.traineddata). Training picks up from its
-last checkpoint when run again. Uses only the programs that come with Tesseract.
+(integer) model to ``--out`` (default DATA/<name>.traineddata). Training picks up from its
+last checkpoint when run again. Uses only the programs that come with Tesseract. The model
+for small print (``--name eng_print``) is trained the same way on the lines of
+``tools/print_training/make_lines.py``.
 """
 
 from __future__ import annotations
@@ -56,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tessdata", type=Path, required=True)
     parser.add_argument("--iterations", type=int, default=4000)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--name", default="eng_id")
     args = parser.parse_args(argv)
+    name = args.name
     best = args.tessdata / "eng.traineddata"
     work = args.data / "model"
     work.mkdir(exist_ok=True)
@@ -71,23 +76,27 @@ def main(argv: list[str] | None = None) -> int:
         f"{row}\n" for row in rows
         if "<" not in Path(row).with_suffix(".gt.txt").read_text(encoding="utf-8")).encode())
 
+    mrz = len(text_only.read_bytes().split()) < len(rows)
+
     def report(stage: str, model: Path) -> None:
-        print(f"held-out error {stage}: {error_rate(model, best, held_out):.2f}% of characters, "
-              f"{error_rate(model, best, text_only):.2f}% without the MRZ rows", flush=True)
+        without = (f", {error_rate(model, best, text_only):.2f}% without the MRZ rows"
+                   if mrz else "")
+        print(f"held-out error {stage}: {error_rate(model, best, held_out):.2f}% of characters"
+              f"{without}", flush=True)
 
     report("before", start)
 
-    checkpoint = work / "eng_id_checkpoint"
+    checkpoint = work / f"{name}_checkpoint"
     log = work / "training.log"
     print(f"training {args.iterations} iterations (log: {log})", flush=True)
     _run("lstmtraining", "--continue_from", start, "--traineddata", best,
          "--train_listfile", train, "--eval_listfile", held_out,
-         "--model_output", work / "eng_id", "--learning_rate", str(LEARNING_RATE),
+         "--model_output", work / name, "--learning_rate", str(LEARNING_RATE),
          "--max_iterations", str(args.iterations), "--target_error_rate", "0.01", log=log)
     report("after", checkpoint)
 
-    out = args.out or args.data / "eng_id.traineddata"
-    floating = work / "eng_id_float.traineddata"
+    out = args.out or args.data / f"{name}.traineddata"
+    floating = work / f"{name}_float.traineddata"
     _run("lstmtraining", "--stop_training", "--continue_from", checkpoint,
          "--traineddata", best, "--model_output", floating)
     _run("lstmtraining", "--stop_training", "--convert_to_int", "--continue_from", checkpoint,

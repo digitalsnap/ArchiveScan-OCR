@@ -39,6 +39,8 @@ class AuditAction:
     PASSWORD_CHANGE = "password_change"
     PASSWORD_RESET = "password_reset"
     SETTINGS_CHANGE = "settings_change"
+    PAGES = "pages_change"
+    REDACT = "redaction_change"
 
 
 def write_audit(conn: sqlite3.Connection, actor: User | None, action: str,

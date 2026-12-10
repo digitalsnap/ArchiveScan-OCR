@@ -324,3 +324,21 @@ def test_a_row_split_in_two_keeps_its_lines_once(qtbot) -> None:
     cursor.insertBlock()  # Enter after NAME: both halves carry the row's format
     blocks = widget.to_document().blocks
     assert [b.shapes for b in blocks if b.shapes] == [[BAR], [RULE]]
+
+
+def test_a_tables_cell_words_survive_editing(qtbot) -> None:
+    """The mirror copy draws each cell's text where its words were read."""
+    widget = DocumentEditor()
+    qtbot.addWidget(widget)
+    refs = [[["0:0", "0:1"], ["0:2"]], [["0:3"], []]]
+    widget.load(EditableDocument([Block("table", rows=[["Due Date", "04/26/22"],
+                                                       ["Total", ""]], cell_refs=refs)]),
+                {"0:0": "Due", "0:1": "Date", "0:2": "04/26/22", "0:3": "Total"})
+    block = widget.document().begin()
+    while QTextCursor(block).currentTable() is None:
+        block = block.next()
+    cursor = QTextCursor(block).currentTable().cellAt(0, 1).lastCursorPosition()
+    cursor.insertText("x")
+    doc = widget.to_document()
+    assert doc.blocks[0].rows[0][1] == "04/26/22x"
+    assert doc.blocks[0].cell_refs == refs

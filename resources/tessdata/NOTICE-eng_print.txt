@@ -1,0 +1,29 @@
+eng_print.traineddata - English for small print on bills and statements
+=========================================================================
+
+What it is
+  Tesseract's English model, fine-tuned for the small print on bills, statements of
+  account and receipts (6- to 9-point table labels, amounts, dates, account numbers,
+  notes and web addresses). ArchiveScan OCR reads a page with it only when the page has
+  print smaller than ordinary letters, from a copy of the page enlarged for reading;
+  every other page is read with the usual English model.
+
+Where it comes from
+  Base model: eng.traineddata from https://github.com/tesseract-ocr/tessdata_best
+  (Apache License 2.0, Copyright the Tesseract OCR authors; the full licence text is
+  the LICENSE file that comes with Tesseract, in the program's tesseract\doc folder).
+
+  Changes: the base model was trained further (tools/print_training/make_lines.py in
+  the ArchiveScan OCR source, then tools/id_training/train.py --name eng_print; 20,000
+  iterations at learning rate 0.0001) on 19,994 synthetic text lines - made-up company
+  names, field labels, amounts, dates, account and reference numbers, names, addresses
+  and web addresses - rendered in common fonts at small print sizes, degraded like
+  scans and phone photos (shrunk, blurred, noise, JPEG), and enlarged to the size the
+  program reads small print at; some lines are white on dark bands. No text or image of
+  any real bill, statement or person was used. Converted to an integer model for size
+  and speed.
+
+  The result is distributed under the same Apache License 2.0.
+
+Measured (2026-12-10), character error on 1,500 held-out synthetic lines:
+  before 10.80%, after 1.85%.

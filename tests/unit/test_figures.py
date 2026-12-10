@@ -19,6 +19,7 @@ from app.engine.figures import (
     crop_figure,
     detect_figures,
     drop_covered_words,
+    drop_tall_signs,
     save_picture,
 )
 from app.engine.layout import FigureBlock, Paragraph, build_page_layout
@@ -103,6 +104,34 @@ def test_shaded_box_with_three_readable_lines_is_text_but_one_line_is_a_banner()
 
     assert shaded(3) == []
     assert len(shaded(1)) == 1
+
+
+def test_ruled_box_around_a_line_of_text_is_text_but_not_around_a_seal_or_digits() -> None:
+    def boxed(also: str = "") -> list[Figure]:
+        page = _page()
+        bottom = 700 if also == "seal" else 420
+        cv2.rectangle(page, (300, 300), (1900, bottom), 35, 8)  # a ruled box, not filled
+        words = [*_body(page), *_ink_words(page, [_word("Thank", 360, 340, line=2),
+                                                  _word("you", 540, 340, line=2)])]
+        if also == "seal":
+            _seal(page, centre=(1500, 500))
+        if also == "walls":  # a row of boxes, its inner walls read surely as |
+            for x in (900, 1300):
+                cv2.line(page, (x, 300), (x, 420), 35, 8)
+                words.append(_word("|", x - 6, 310, conf=94, line=2, width=12, height=100))
+        return detect_figures(page, words, (), 300)
+
+    assert boxed() == []
+    assert len(boxed("seal")) == 1
+    assert len(boxed("walls")) == 1
+
+
+def test_signs_far_taller_than_the_text_are_a_logo_not_words() -> None:
+    body = [_word("Ito", 220, 1300), _word("ay", 330, 1300), _word("nagpapatunay", 420, 1300)]
+    logo = _word("@,", 100, 100, conf=90, width=200, height=200)   # a ring logo read as signs
+    title = _word("TELCO", 400, 100, conf=90, height=200)          # big letters stay words
+    dash = _word("-", 900, 1300, conf=90)
+    assert drop_tall_signs([*body, logo, title, dash], 300) == [*body, title, dash]
 
 
 def test_heading_bar_already_read_as_text_is_not_a_picture() -> None:

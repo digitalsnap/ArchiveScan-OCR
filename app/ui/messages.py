@@ -83,6 +83,54 @@ MESSAGES: dict[str, str] = {
     "doc_converter_missing": QT_TRANSLATE_NOOP(
         "Messages", "Saving as .doc needs Microsoft Word or LibreOffice, and neither is "
         "installed on this computer. Use .docx instead."),
+    "mirror_unavailable": QT_TRANSLATE_NOOP(
+        "Messages", "A mirror copy is made from the page pictures saved when the record "
+        "was read, and some of them are missing. Read the record again, or export the "
+        "flowing text."),
+    "pdf_needs_mirror": QT_TRANSLATE_NOOP(
+        "Messages", "A PDF is written of a mirror copy only. Choose Mirror copy, or untick "
+        "PDF."),
+    "pdfa_needs_approval": QT_TRANSLATE_NOOP(
+        "Messages", "The archive PDF is made of approved records only. Approve the record "
+        "first, or untick Archive PDF."),
+    "archive_pdf_unavailable": QT_TRANSLATE_NOOP(
+        "Messages", "The archive PDF is made from the page pictures saved when the record "
+        "was read, and some of them are missing. Read the record again."),
+    "redaction_no_marks": QT_TRANSLATE_NOOP(
+        "Messages", "Nothing is marked to black out yet. Mark words or areas, or use Find, "
+        "then save the marks."),
+    "redaction_changed": QT_TRANSLATE_NOOP(
+        "Messages", "The pages or marks of this record were changed meanwhile. Close this "
+        "window and open it again."),
+    "redaction_needs_approval": QT_TRANSLATE_NOOP(
+        "Messages", "A redacted copy is made of approved records only. Approve the record "
+        "first."),
+    "redaction_marks_stale": QT_TRANSLATE_NOOP(
+        "Messages", "Page(s) {pages} were read again after they were marked, and their "
+        "pictures changed: the black boxes may no longer cover what they were drawn over. "
+        "Open Redacted copy, look at the boxes on those pages, then click Boxes checked."),
+    "list_too_long": QT_TRANSLATE_NOOP(
+        "Messages", "A list can hold at most {maximum} lines."),
+    "line_too_long": QT_TRANSLATE_NOOP(
+        "Messages", "Each line of a list can be at most {maximum} characters long."),
+    "pages_reread_edits": QT_TRANSLATE_NOOP(
+        "Messages", "The pages you turned or split are read again, and their text is replaced "
+        "by the new reading. Changes made to that text stay in the record's history. The "
+        "other pages keep their text. Read these pages again?"),
+    "pages_changed": QT_TRANSLATE_NOOP(
+        "Messages", "The pages of this record were changed on another computer. Close this "
+        "window and open the pages again."),
+    "pages_keep_one": QT_TRANSLATE_NOOP(
+        "Messages", "A record needs at least one page. Put a page back, or delete the "
+        "record instead."),
+    "watch_folder_missing": QT_TRANSLATE_NOOP(
+        "Messages", "The scanner folder was not found. Choose a folder that exists, or "
+        "clear the setting."),
+    "watch_folder_in_archive": QT_TRANSLATE_NOOP(
+        "Messages", "The scanner folder cannot be inside the archive folder. Choose the "
+        "folder the scanner saves to."),
+    "layout_unknown": QT_TRANSLATE_NOOP(
+        "Messages", "Choose a page layout for the Word file: flowing text or mirror copy."),
     "threshold_range": QT_TRANSLATE_NOOP(
         "Messages", "The confidence threshold must be between 0 and 100."),
     "workers_range": QT_TRANSLATE_NOOP(

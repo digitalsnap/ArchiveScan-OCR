@@ -60,6 +60,9 @@ class ImportView(QWidget):
         layout.addWidget(hint(self.tr(
             "Add scanned pages (JPG, PNG, TIFF, WebP or PDF), or drag them here. The original "
             "files are copied into the archive and are never changed.")))
+        self.watch_label = hint("")
+        self.watch_label.hide()
+        layout.addWidget(self.watch_label)
 
         buttons = QHBoxLayout()
         for text, slot in ((self.tr("Add files…"), self.add_files_dialog),
@@ -125,6 +128,13 @@ class ImportView(QWidget):
         self._refresh()
 
     # ----------------------------------------------------------------- files
+    def show_watch(self, folder: Path | None) -> None:
+        """Say which scanner folder this computer imports from (None: none)."""
+        self.watch_label.setText(self.tr(
+            "Watching the scanner folder {folder}: new scans there are imported and read, "
+            "then moved to its Imported folder.").format(folder=folder) if folder else "")
+        self.watch_label.setVisible(folder is not None)
+
     def add_files_dialog(self) -> None:
         """Pick scan files."""
         names, _ = QFileDialog.getOpenFileNames(self, self.tr("Add scans"), "", FILE_FILTER)

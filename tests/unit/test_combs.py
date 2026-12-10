@@ -204,8 +204,10 @@ def test_digits_in_boxes_are_read_exactly(engine, copy: str) -> None:
     assert "boxes:14" in steps
     for row in form.rows:
         assert all(word in words for word in row.words), (row.label, row.words)
-        if row.words:  # on its label's line, in order
-            line = next(line for line in lines if " ".join(row.words) in line)
+        if row.words:  # on its label's line, in order (the dashes printed between the
+            # groups may be read too: they are on the paper)
+            line = next(line for line in lines
+                        if " ".join(row.words) in line.replace(" - ", " "))
             assert line.split()[0].startswith(row.label.split()[0]), line
     assert not [w for w in words if "|" in w], "box walls read as |"
 

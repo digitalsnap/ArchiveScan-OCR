@@ -18,6 +18,10 @@ the image. No PDF step, and no internet: nothing ever leaves the computer.
   and words cut off at the edge of a photo get their missing letters back where the word
   lists allow. Numbers written one character per box (a TIN, dates, ZIP codes) are read box
   by box, without the walls.
+- Small print (bills, statements, receipts): print smaller than ordinary letters is read
+  from a copy of the page enlarged before it is turned black and white, so 6-point notes
+  and table labels keep their shapes, and with an English model trained on made-up bill
+  and statement print (`eng_print`). The page picture keeps its size.
 - IDs and passports: a page that reads as an ID is read with an English model trained on
   ID print, without the form clean-up; a passport's machine-readable lines are read again
   and checked by their check digits, and the printed number and dates are checked against
@@ -42,6 +46,23 @@ the image. No PDF step, and no internet: nothing ever leaves the computer.
 - The Word page follows the scan: paper size (A4, Letter, Folio or Legal), margins, the
   space between paragraphs, line spacing, indents, centred/right/justified text and ruled
   table column widths are measured on the page. Fonts come from the Word template.
+- Mirror copy (the export default): a Word file that looks like the original page (a
+  bill, a statement); the review screen's **Mirror copy** tab shows it before you export. Each page is the
+  scan's own picture, logos, photos, barcodes and boxes included, with the text taken off
+  and laid back on top as editable text at its printed place, size, weight and colour.
+  The same copy is also saved as a PDF, with its text searchable and copyable.
+- PDFs made by a computer (e-bills, e-statements) give their own text word for word, with
+  its sizes and colours; scanned PDFs are read as before.
+- Archive PDF (PDF/A-3b) for approved records: the checked pages with the approved text
+  invisible behind them, searchable, with the untouched scans attached inside.
+- Redacted copies for release (FOI requests, Data Privacy Act): black out words or areas
+  by hand, or let the program find ID numbers, phone numbers, e-mail addresses, birth dates
+  and the names on the office's list; export a PDF and a Word copy with them removed.
+- Blank pages (backs of two-sided scans) are skipped; page tools put pages in order, turn
+  them, take them out or split a two-page spread.
+- A scanner folder can be watched: new scans saved there are imported, read and moved to
+  an `Imported` folder.
+- An office word list (barangays, streets, people) helps automatic correction.
 - Full-text search, local user accounts with roles, an audit log that cannot be edited, and
   English or Filipino screens.
 
@@ -119,7 +140,13 @@ without use; unsaved text is saved first.
 5. **Export…** writes the Word file into the record's `output` folder. Until a record is
    approved, unsure words stay highlighted in yellow and automatic changes shaded purple in
    the Word file; after approval the file is clean and the record is filed as *Archived*.
-6. **Search** finds records by reference number, title, office, tags or any word in the text.
+   Under **Page layout**, **Mirror copy** (the default) gives pages that look like the
+   original, for proof of billing and the like; **Flowing text** gives paragraphs to edit
+   freely. The **Mirror copy** tab beside the text in review shows how it will look. Either way the scan in the archive stays the official copy. For approved records,
+   **Archive PDF** adds a PDF/A file for keeping, with the scans attached.
+6. **Pages…** turns, moves, takes out or splits pages; **Redacted copy…** blacks out names
+   and ID numbers and exports a copy to release (approved records).
+7. **Search** finds records by reference number, title, office, tags or any word in the text.
 
 ### Where files are kept
 
@@ -129,7 +156,8 @@ ArchiveScan\                      (the archive folder)
 └── records\<year>\<reference>\
     ├── original\                 exact copies of the scans (read-only, never changed)
     ├── processed\                cleaned page images, and pictures cut from them
-    └── output\                   <reference>.docx / .doc / .txt and manifest.json
+    └── output\                   <reference>.docx / .doc / .txt, -archive.pdf,
+                                  -redacted.pdf / .docx and manifest.json
 ```
 
 **Back up** by copying the whole archive folder while ArchiveScan OCR is closed. Only one
@@ -202,6 +230,19 @@ Command-line OCR of a single scan, without the database:
 .\.venv\Scripts\python.exe -m app.engine.pipeline input.png --lang eng+fil --out out.docx
 ```
 
+Add `--mirror` for a mirror copy (the page's picture with the text laid back on top), and
+`--pdf copy.pdf` to write it as a PDF as well. `--pdfa archive.pdf` writes an archive PDF
+(PDF/A-3b, the input file attached).
+
+Private accuracy comparison with another OCR program, on approved records (the copies go to
+a folder outside the repository; only numbers are printed):
+
+```powershell
+.\.venv\Scripts\python.exe tools\benchmark.py prepare --archive D:\Archive --out E:\private\bench
+.\.venv\Scripts\python.exe tools\benchmark.py read E:\private\bench --ai
+.\.venv\Scripts\python.exe tools\benchmark.py score E:\private\bench
+```
+
 ### Test
 
 ```powershell
@@ -215,7 +256,9 @@ truth and the number of pictures each should yield, into `tests/fixtures/samples
 per scan type) is printed at the end of the run and saved to
 `tests/_output/accuracy_report.txt`. UI tests run without a screen (Qt offscreen).
 `tests/unit/test_correct_model.py` asks the real language model a few questions; it is
-skipped when `vendor\ai` is empty.
+skipped when `vendor\ai` is empty. The archive and redacted PDFs are checked with veraPDF
+when it is installed (`ARCHIVESCAN_VERAPDF`, or `%USERPROFILE%\tools\verapdf`, with Java
+from `ARCHIVESCAN_JAVA` or `%USERPROFILE%\tools\jre21`); otherwise that check is skipped.
 
 ### Translations
 

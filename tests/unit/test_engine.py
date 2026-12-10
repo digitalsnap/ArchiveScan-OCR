@@ -78,6 +78,33 @@ def test_cli_writes_docx_and_txt(engine, samples_dir: Path, tmp_path: Path) -> N
     assert "Republika ng Pilipinas" in txt.read_text(encoding="utf-8")
 
 
+def test_cli_writes_a_mirror_copy_as_word_and_pdf(engine, samples_dir: Path,
+                                                   tmp_path: Path) -> None:
+    import pypdfium2 as pdfium
+
+    out, pdf = tmp_path / "mirror.docx", tmp_path / "mirror.pdf"
+    result = _cli(str(samples_dir / "clean_eng_01.png"), "--mirror", "--out", str(out),
+                  "--pdf", str(pdf))
+    assert result.returncode == 0, result.stderr
+    assert out.is_file()
+    text = pdfium.PdfDocument(pdf.read_bytes())[0].get_textpage().get_text_range()
+    assert "official copy" in text
+    alone = _cli(str(samples_dir / "clean_eng_01.png"), "--pdf", str(tmp_path / "x.pdf"))
+    assert alone.returncode == 2 and "--mirror" in alone.stderr
+
+
+def test_cli_writes_an_archive_pdf(engine, samples_dir: Path, tmp_path: Path) -> None:
+    import pypdfium2 as pdfium
+
+    sample = samples_dir / "clean_eng_01.png"
+    archive = tmp_path / "archive.pdf"
+    result = _cli(str(sample), "--out", str(tmp_path / "a.docx"), "--pdfa", str(archive))
+    assert result.returncode == 0, result.stderr
+    pdf = pdfium.PdfDocument(archive.read_bytes())
+    assert pdf[0].get_textpage().get_text_range().strip()
+    assert bytes(pdf.get_attachment(0).get_data()) == sample.read_bytes()
+
+
 def test_cli_errors_are_plain(engine, samples_dir: Path, tmp_path: Path) -> None:
     missing = _cli(str(tmp_path / "nope.png"))
     assert missing.returncode == 2 and "not found" in missing.stderr

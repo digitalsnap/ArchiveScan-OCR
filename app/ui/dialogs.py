@@ -9,10 +9,12 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QGroupBox,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QRadioButton,
     QVBoxLayout,
     QWidget,
 )
@@ -287,20 +289,53 @@ class ResetPasswordDialog(QDialog):
 
 
 class ExportDialog(QDialog):
-    """Choose output formats. .docx is always written; .doc needs Word or LibreOffice."""
+    """Choose output formats and the Word file's page layout. .docx is always written;
+    .doc needs Word or LibreOffice; a mirror copy needs the record's page pictures, and only
+    a mirror copy is also written as a PDF (ticked when the mirror copy is chosen). The
+    mirror copy is chosen unless the record has no page pictures. The archive PDF (PDF/A)
+    is for approved records only."""
 
     def __init__(self, available: dict[str, bool], final: bool,
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, can_mirror: bool = True) -> None:
         super().__init__(parent)
         self.setWindowTitle(self.tr("Export"))
         layout = QVBoxLayout(self)
+        pages = QGroupBox(self.tr("Page layout"))
+        pages_layout = QVBoxLayout(pages)
+        self.flowing = QRadioButton(self.tr("Flowing text (paragraphs you can edit freely)"))
+        self.mirror = QRadioButton(self.tr("Mirror copy (looks like the original page)"))
+        (self.mirror if can_mirror else self.flowing).setChecked(True)
+        self.mirror.setEnabled(can_mirror)
+        pages_layout.addWidget(self.flowing)
+        pages_layout.addWidget(self.mirror)
+        hint = QLabel(self.tr("A mirror copy keeps logos, photos, boxes and shading exactly as "
+                              "scanned and lays the text over them, editable, where it was "
+                              "printed, as a Word file and a PDF. It takes a few seconds a "
+                              "page.") if can_mirror else
+                      self.tr("A mirror copy needs the page pictures saved when the record "
+                              "was read. Read the record again to make one."))
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        pages_layout.addWidget(hint)
+        layout.addWidget(pages)
         self.docx = QCheckBox(self.tr("Word document (.docx)"))
         self.docx.setChecked(True)
         self.docx.setEnabled(False)
         self.txt = QCheckBox(self.tr("Plain text (.txt)"))
         self.doc = QCheckBox(self.tr("Old Word format (.doc)"))
         self.doc.setEnabled(available.get("doc", False))
-        for box in (self.docx, self.doc, self.txt):
+        self.pdf = QCheckBox(self.tr("PDF of the mirror copy (.pdf)"))
+        self.pdf.setEnabled(False)
+        self.mirror.toggled.connect(self._mirror_chosen)
+        self._mirror_chosen(self.mirror.isChecked())
+        self.pdfa = QCheckBox(self.tr("Archive PDF (PDF/A: page pictures with searchable text, "
+                                      "original scan inside)"))
+        self.pdfa.setEnabled(final and can_mirror and available.get("pdfa", False))
+        self.pdfa.setToolTip(self.tr("For keeping: the pages as checked in review, the "
+                                     "approved text behind them, and the untouched scan "
+                                     "file attached.") if final else
+                             self.tr("Available once the record is approved."))
+        for box in (self.docx, self.doc, self.pdf, self.pdfa, self.txt):
             layout.addWidget(box)
         if not available.get("doc", False):
             missing = QLabel(self.tr("The .doc option needs Microsoft Word or LibreOffice, "
@@ -323,11 +358,24 @@ class ExportDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
+    def _mirror_chosen(self, chosen: bool) -> None:
+        """A mirror copy comes as a PDF too unless unticked; flowing text never does."""
+        self.pdf.setEnabled(chosen)
+        self.pdf.setChecked(chosen)
+
+    def layout(self) -> str:
+        """The Word file's page layout: "flowing" or "mirror"."""
+        return "mirror" if self.mirror.isChecked() else "flowing"
+
     def formats(self) -> tuple[str, ...]:
         """Selected formats."""
         chosen = ["docx"]
         if self.doc.isChecked():
             chosen.append("doc")
+        if self.pdf.isChecked() and self.mirror.isChecked():
+            chosen.append("pdf")
+        if self.pdfa.isChecked() and self.pdfa.isEnabled():
+            chosen.append("pdfa")
         if self.txt.isChecked():
             chosen.append("txt")
         return tuple(chosen)

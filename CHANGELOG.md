@@ -3,6 +3,201 @@
 What changed in each version of ArchiveScan OCR, newest first. The version is shown in
 Help > About, in the installer's file name, and in the program's file properties.
 
+## 0.10.1 (2026-12-10)
+
+**The mirror copy copies screen pictures more exactly**
+
+- Before a word is redrawn as text, the program now draws it in the page's font and
+  compares it with the print under it. Where the two do not look alike (an icon, a
+  rating star or part of a photo read as letters, or print read as another word), the
+  print is left in the picture exactly as scanned. On a screenshot of a speed-test page
+  the icons beside the numbers, the rating stars and "Change Server" now look as
+  scanned; before, they came out as "D 3", "O n", "4%4%" and letters drawn over letters.
+  On a bill, a photo's lettering, a smiley and an envelope icon now stay as they are.
+- The page's font is chosen by the shapes of its letters, not only by their widths, so
+  screen print and bill print come out in a plain font like Segoe UI or Arial instead
+  of a font with serifs like Georgia.
+- A word corrected in review is always redrawn as corrected.
+- Records already read need nothing done: the mirror copy is made fresh each time it is
+  shown or exported.
+
+## 0.10.0 (2026-12-10)
+
+**Small print is read much better**
+
+- Bills, statements, receipts and other pages with small print (about 6 to 9 point) are
+  read a second time from a copy of the page enlarged before it is turned black and
+  white, so small letters keep their shapes. The page picture in review keeps its size,
+  and words still line up with it.
+- That second reading uses a new English model trained on bill and statement print
+  (made-up bills and statements only, no real ones). Letters, forms, certificates and
+  other pages with ordinary print are read as before.
+- On a made-up bill, the share of words read right went from 95% to 99% at 300 DPI,
+  from 84% to 97% at 200 DPI and from 56% to 96% at 150 DPI. On six other made-up
+  statements: from 94% to 96%, from 82% to 96% and from 48% to 96%.
+- Phone photos gain little: about 92% of a bill's words on a sharp photo of the whole
+  page (as before), about two thirds on a small photo sent through a chat app (under
+  about 1,000 pixels wide). Scan the paper at 200 DPI or more where you can.
+- Pages with small print take two to two and a half times as long to read (they are
+  read twice: about 8 seconds instead of 4 for a bill scanned at 300 DPI).
+- Records already read are not changed. To read one the new way, import its scan again.
+
+## 0.9.0 (2026-12-10)
+
+**See the mirror copy while you review**
+
+- The review screen has a new **Mirror copy** tab beside **Text**. It shows the page as the
+  Word and PDF copy will look: logos, photos, barcodes and boxes copied from the scan, the
+  text laid over them where it is printed, including changes not saved yet. Words still to
+  check are shaded; click one to jump to it in the text and fix it there. The mirror is
+  made in the background (a few seconds a page), so the screen never freezes.
+- **Export…** now makes a **Mirror copy** (Word and PDF) unless you choose **Flowing
+  text**. Records read before the page pictures were kept still export as flowing text.
+
+**Archive PDF (PDF/A) for keeping**
+
+- **Export…** has a new choice for approved records: **Archive PDF**. Each page is the
+  page as checked in review (straightened and cleaned), with the approved text invisible
+  behind it, so the file can be searched and its text copied. The untouched scan files
+  are attached inside the PDF, each with its SHA-256 fingerprint. The file follows PDF/A-3b,
+  the standard for keeping documents for the long term, and opens in any PDF reader.
+  It is saved as `<reference>-archive.pdf`. On the command line: `--pdfa archive.pdf`.
+
+**Blank pages are skipped**
+
+- A page with nothing on it (the back of a two-sided scan) is no longer read. Light
+  show-through, scanner edge shadows, specks and filing holes (punch holes, dark or grey)
+  do not count as something on the page; a page number, a signature or a short note does. The review screen names the pages
+  skipped, with **Remove blank pages** and **Read them anyway**. Switch this off in
+  **Settings** ("Skip blank pages").
+
+**Scanner folder**
+
+- In **Settings › This computer**, choose the folder your scanner saves to. While someone
+  is signed in, each new scan there is imported as a record of its own (titled with its
+  file name), read, and moved to an `Imported` folder beside it. A scan already in the
+  archive, even a deleted record, is not imported twice. The audit log records these
+  imports as coming from the scanner folder.
+
+**Office word list**
+
+- In **Settings**, list the barangays, streets, offices, people and other words your
+  records use often, one per line (or add them from a text file). Automatic correction
+  prefers them over similar words it was unsure of. The audit log records how many words
+  the list has, never the words.
+
+**Page tools**
+
+- **Pages…** on the review screen and in the Work queue: put pages in order, turn a page,
+  take a page out (and put it back), split a two-page spread into its two pages, or read a
+  page that was skipped as blank. Moving and taking out pages keeps the text already
+  checked. Only the pages turned, split, put back or read anyway are read again, and the
+  program asks first when their text was edited. The original scans are never changed.
+
+**Redacted copies for release**
+
+- **Redacted copy…** on the review screen: click words to black them out or draw a box
+  over an area (a signature, a photo). **Find** proposes TIN, PhilSys, SSS, UMID, PhilHealth
+  and Pag-IBIG numbers, driver's licence and passport numbers, phone numbers, e-mail
+  addresses, birth dates and the names on the office's list (set in **Settings**); untick
+  what may stay. The marks are kept with the record.
+- For approved records, **Export redacted copy** writes `<reference>-redacted.pdf` (PDF/A-2b,
+  the black boxes burned into the page pictures, the hidden words left out of its text)
+  and `<reference>-redacted.docx`. The record itself is not changed. Neither file carries
+  the original scan, the record's title or its tags.
+- Each mark remembers the page picture it was drawn on. When a page is read again and its
+  picture comes out differently (other clean-up settings, for example), its marks are
+  flagged "check again" and no redacted copy is made until someone has looked at them on
+  the new picture and clicked **Boxes checked**, so a box can never quietly miss what it
+  covered.
+
+**For developers**
+
+- `tools/benchmark.py` compares ArchiveScan's reading with another OCR program's on approved
+  records, in a private folder outside the repository. It prints numbers only.
+
+## 0.8.2 (2026-12-10)
+
+**Mirror copy as a PDF too**
+
+- A mirror copy can now also be saved as a PDF, from the same pages as the Word file: the
+  scan's own picture of each page, with the text laid over it as real text at its printed
+  place, size, weight and colour. In **Export**, choosing **Mirror copy** also ticks **PDF
+  of the mirror copy (.pdf)**; untick it for the Word file alone. The PDF looks the same
+  on any computer (the letters it uses are carried in the file), and its text can be
+  searched, selected and copied. Unsure words are highlighted and automatic changes
+  marked until the record is approved, as in the Word file. Flowing text is not written
+  as a PDF. On the command line: `--mirror --pdf copy.pdf`.
+
+## 0.8.1 (2026-12-10)
+
+**Boxed notes are text, not pictures**
+
+- A ruled box around a line or two of text (a "Thank you for your payment." note, an
+  "Amount to pay" box) was taken for a picture: its words could not be edited or searched,
+  in the mirror copy or in the flowing copy. Such a box is now read as text. In the mirror
+  copy its words become editable on top of the box, which stays as printed (shading
+  included). A box with anything else in it (a logo, a seal, a row of one-character
+  boxes) is still copied as a picture. Records read before this version keep their boxes
+  as pictures: import the scan again.
+- Mirror copy: a line printed in two sizes of letters ("Amount to Pay" in big letters,
+  "(Total Amount Due)" small beside it) is drawn in its two sizes, not all in one.
+
+**White text on coloured banners is read**
+
+- A bill's banner (the company name and address in white across the top) is now turned
+  black on white before it is read, like the white headings on a form's dark bars, with
+  small marks such as full stops and the dots of i kept. On a made-up test bill, "MADE-UP
+  TELCO" had been read as "V NGO" without being highlighted, and the mirror copy showed
+  "MADE-UP VENGO" over the banner; the name and the address beside it are now read
+  exactly. This follows the setting "Forms: skip dotted fill-in lines and read headings
+  on dark bars".
+- White numbers on a banner are no longer taken for rows of boxes ("1000" was read as
+  "000"), and a logo read as signs only (a ring read as "@,") is no longer taken for text.
+
+## 0.8.0 (2026-12-08)
+
+**Mirror copy: a Word file that looks like the original page**
+
+- **Export…** now asks for a page layout. **Flowing text** is the Word file as before,
+  and stays the default. **Mirror copy** gives a Word file that looks like the original
+  page, made for proof of billing and other papers that must look like what was received.
+- In a mirror copy each page is the scan's own picture, at the scan's paper size with no
+  margins: logos, banners, photos, barcodes, boxes, rules and shading are exactly as
+  scanned. The text is taken off the picture and laid back on top as editable text, at
+  its printed place, size, weight and colour, in the nearest standard Windows font. White
+  text on a coloured banner stays white.
+- Numbers written one character per box are drawn one character in each box, with the
+  box walls kept.
+- The mirror copy uses the reviewed text: corrections made in review show in it, a word
+  deleted in review is left in the picture as printed, and text typed in review goes
+  under the line before it. Until the record is approved, unsure words are highlighted
+  and automatic changes marked, as in the flowing copy.
+- Print better left as it is stays in the picture: text written up or down the page,
+  words inside a photo, words read too unsurely, and a lone mark read beside them.
+- Small screenshots and chat-app copies: small print the reader ran over two rows is
+  drawn as two lines again, letters blurred together are no longer taken for ruled lines,
+  and the letters' colour is taken from the middle of their strokes, not their paler
+  edges. On a screenshot of a real bill, about 96.6% of the page's pixels came out the
+  same as the original after Word drew the copy, with every picture on it exact.
+- The note "The scanned original remains the official copy" is printed small at the
+  bottom edge of each page of a mirror copy.
+- The mirror copy is made when exporting, from what the record already keeps, so records
+  read with earlier versions can be exported as mirror copies too. The choice is recorded
+  in the audit log and in `manifest.json` (`"layout"`).
+- Command line: `python -m app.engine.pipeline bill.jpg --mirror`.
+
+**Text from PDFs made by a computer**
+
+- A PDF that carries its own text (an e-bill, an e-statement, a form saved from a
+  program) gives that text word for word, with its sizes, weights and colours, instead of
+  reading the page as a picture. Its words are not highlighted and automatic correction
+  leaves them alone. The engine is shown as "PDF text".
+- Scanned PDFs, PDFs whose text is a scanner's hidden reading, PDFs whose letters have no
+  known meaning, and turned pages are read as before.
+- In a mirror copy, a PDF page keeps the file's own pictures and drawing, and the file's
+  font when it is installed on the PC.
+
 ## 0.7.0 (2026-12-08)
 
 **Forms look like the paper**

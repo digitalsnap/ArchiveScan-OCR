@@ -148,6 +148,14 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
             <source>Corrected automatically</source>
             <translation type="unfinished">Awtomatikong itinama</translation>
         </message>
+        <message>
+            <source>Pages changed</source>
+            <translation type="unfinished">Binago ang mga pahina</translation>
+        </message>
+        <message>
+            <source>Redaction marks changed</source>
+            <translation type="unfinished">Binago ang mga marka ng pagtatakip</translation>
+        </message>
     </context>
     <context>
         <name>AuditTab</name>
@@ -241,6 +249,26 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
             <translation type="unfinished">I-export</translation>
         </message>
         <message>
+            <source>Page layout</source>
+            <translation type="unfinished">Ayos ng pahina</translation>
+        </message>
+        <message>
+            <source>Flowing text (paragraphs you can edit freely)</source>
+            <translation type="unfinished">Tuloy-tuloy na teksto (mga talatang malayang mae-edit)</translation>
+        </message>
+        <message>
+            <source>Mirror copy (looks like the original page)</source>
+            <translation type="unfinished">Mirror copy (kamukha ng orihinal na pahina)</translation>
+        </message>
+        <message>
+            <source>A mirror copy keeps logos, photos, boxes and shading exactly as scanned and lays the text over them, editable, where it was printed, as a Word file and a PDF. It takes a few seconds a page.</source>
+            <translation type="unfinished">Pinananatili ng mirror copy ang mga logo, larawan, kahon at lilim nang eksakto gaya ng sa scan, at inilalapat ang teksto sa ibabaw nito, mae-edit, kung saan ito nakalimbag, bilang Word file at PDF. Ilang segundo ito bawat pahina.</translation>
+        </message>
+        <message>
+            <source>A mirror copy needs the page pictures saved when the record was read. Read the record again to make one.</source>
+            <translation type="unfinished">Kailangan ng mirror copy ang mga larawan ng pahina na na-save nang basahin ang rekord. Basahin muli ang rekord para makagawa nito.</translation>
+        </message>
+        <message>
             <source>Word document (.docx)</source>
             <translation type="unfinished">Word document (.docx)</translation>
         </message>
@@ -251,6 +279,22 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
         <message>
             <source>Old Word format (.doc)</source>
             <translation type="unfinished">Lumang Word format (.doc)</translation>
+        </message>
+        <message>
+            <source>PDF of the mirror copy (.pdf)</source>
+            <translation type="unfinished">PDF ng mirror copy (.pdf)</translation>
+        </message>
+        <message>
+            <source>Archive PDF (PDF/A: page pictures with searchable text, original scan inside)</source>
+            <translation type="unfinished">Archive PDF (PDF/A: larawan ng mga pahina na may mahahanap na teksto, kasama ang orihinal na scan)</translation>
+        </message>
+        <message>
+            <source>For keeping: the pages as checked in review, the approved text behind them, and the untouched scan file attached.</source>
+            <translation type="unfinished">Para itago: ang mga pahina ayon sa pagsuri, ang aprubadong teksto sa likod nila, at nakalakip ang orihinal na file ng scan na hindi ginalaw.</translation>
+        </message>
+        <message>
+            <source>Available once the record is approved.</source>
+            <translation type="unfinished">Magagamit kapag naaprubahan na ang rekord.</translation>
         </message>
         <message>
             <source>The .doc option needs Microsoft Word or LibreOffice, and neither is installed on this computer.</source>
@@ -373,6 +417,10 @@ Dito itatago ang mga rekord:
         <message>
             <source>Import and start reading</source>
             <translation type="unfinished">I-import at simulang basahin</translation>
+        </message>
+        <message>
+            <source>Watching the scanner folder {folder}: new scans there are imported and read, then moved to its Imported folder.</source>
+            <translation type="unfinished">Binabantayan ang scanner folder na {folder}: ang mga bagong scan doon ay ini-import at binabasa, saka inililipat sa Imported folder nito.</translation>
         </message>
         <message>
             <source>Add scans</source>
@@ -515,6 +563,14 @@ Dito itatago ang mga rekord:
         <message>
             <source>Text reading not available</source>
             <translation type="unfinished">Hindi magamit ang pagbasa ng teksto</translation>
+        </message>
+        <message>
+            <source>{n} scan(s) imported from the scanner folder. Reading has started.</source>
+            <translation type="unfinished">{n} scan ang na-import mula sa scanner folder. Nagsimula na ang pagbasa.</translation>
+        </message>
+        <message>
+            <source>Scanner folder: {problem}</source>
+            <translation type="unfinished">Scanner folder: {problem}</translation>
         </message>
         <message>
             <source>A record could not be read. See the Work queue.</source>
@@ -672,6 +728,70 @@ Archive: {archive}</translation>
         <message>
             <source>Saving as .doc needs Microsoft Word or LibreOffice, and neither is installed on this computer. Use .docx instead.</source>
             <translation type="unfinished">Kailangan ng Microsoft Word o LibreOffice para mag-save bilang .doc, at wala ang alinman sa computer na ito. Gamitin na lang ang .docx.</translation>
+        </message>
+        <message>
+            <source>A mirror copy is made from the page pictures saved when the record was read, and some of them are missing. Read the record again, or export the flowing text.</source>
+            <translation type="unfinished">Ginagawa ang mirror copy mula sa mga larawan ng pahina na na-save nang basahin ang rekord, at may ilang nawawala. Basahin muli ang rekord, o i-export ang tuloy-tuloy na teksto.</translation>
+        </message>
+        <message>
+            <source>A PDF is written of a mirror copy only. Choose Mirror copy, or untick PDF.</source>
+            <translation type="unfinished">Mirror copy lamang ang naisusulat bilang PDF. Piliin ang Mirror copy, o alisin ang tsek sa PDF.</translation>
+        </message>
+        <message>
+            <source>The archive PDF is made of approved records only. Approve the record first, or untick Archive PDF.</source>
+            <translation type="unfinished">Ginagawa lamang ang archive PDF para sa mga aprubadong rekord. Aprubahan muna ang rekord, o alisin ang tsek sa Archive PDF.</translation>
+        </message>
+        <message>
+            <source>The archive PDF is made from the page pictures saved when the record was read, and some of them are missing. Read the record again.</source>
+            <translation type="unfinished">Ginagawa ang archive PDF mula sa mga larawan ng pahina na na-save nang basahin ang rekord, at may nawawala sa mga ito. Basahin muli ang rekord.</translation>
+        </message>
+        <message>
+            <source>Nothing is marked to black out yet. Mark words or areas, or use Find, then save the marks.</source>
+            <translation type="unfinished">Wala pang namarkahang tatakpan. Markahan ang mga salita o bahagi, o gamitin ang Hanapin, saka i-save ang mga marka.</translation>
+        </message>
+        <message>
+            <source>The pages or marks of this record were changed meanwhile. Close this window and open it again.</source>
+            <translation type="unfinished">Nabago ang mga pahina o marka ng rekord na ito habang bukas ito. Isara ang window na ito at buksan muli.</translation>
+        </message>
+        <message>
+            <source>A redacted copy is made of approved records only. Approve the record first.</source>
+            <translation type="unfinished">Ginagawa lamang ang kopyang may takip para sa mga aprubadong rekord. Aprubahan muna ang rekord.</translation>
+        </message>
+        <message>
+            <source>Page(s) {pages} were read again after they were marked, and their pictures changed: the black boxes may no longer cover what they were drawn over. Open Redacted copy, look at the boxes on those pages, then click Boxes checked.</source>
+            <translation type="unfinished">Ang pahina {pages} ay binasa muli matapos markahan, at nagbago ang larawan nila: maaaring hindi na natatakpan ng mga itim na kahon ang dating tinakpan. Buksan ang Kopyang may takip, tingnan ang mga kahon sa mga pahinang iyon, saka i-click ang Nasuri na ang mga kahon.</translation>
+        </message>
+        <message>
+            <source>A list can hold at most {maximum} lines.</source>
+            <translation type="unfinished">Hanggang {maximum} linya lamang ang kaya ng isang listahan.</translation>
+        </message>
+        <message>
+            <source>Each line of a list can be at most {maximum} characters long.</source>
+            <translation type="unfinished">Hanggang {maximum} titik lamang ang bawat linya ng listahan.</translation>
+        </message>
+        <message>
+            <source>The pages you turned or split are read again, and their text is replaced by the new reading. Changes made to that text stay in the record's history. The other pages keep their text. Read these pages again?</source>
+            <translation type="unfinished">Babasahin muli ang mga pahinang inikot o hinati mo, at papalitan ang teksto nila ng bagong pagbasa. Mananatili sa kasaysayan ng rekord ang mga binago sa tekstong iyon. Mananatili ang teksto ng ibang pahina. Basahin muli ang mga pahinang ito?</translation>
+        </message>
+        <message>
+            <source>The pages of this record were changed on another computer. Close this window and open the pages again.</source>
+            <translation type="unfinished">Nabago ang mga pahina ng rekord na ito sa ibang computer. Isara ang window na ito at buksan muli ang mga pahina.</translation>
+        </message>
+        <message>
+            <source>A record needs at least one page. Put a page back, or delete the record instead.</source>
+            <translation type="unfinished">Kailangan ng rekord ng kahit isang pahina. Ibalik ang isang pahina, o burahin na lang ang rekord.</translation>
+        </message>
+        <message>
+            <source>The scanner folder was not found. Choose a folder that exists, or clear the setting.</source>
+            <translation type="unfinished">Hindi nakita ang scanner folder. Pumili ng folder na mayroon, o burahin ang setting.</translation>
+        </message>
+        <message>
+            <source>The scanner folder cannot be inside the archive folder. Choose the folder the scanner saves to.</source>
+            <translation type="unfinished">Hindi puwedeng nasa loob ng archive folder ang scanner folder. Piliin ang folder na pinagse-save-an ng scanner.</translation>
+        </message>
+        <message>
+            <source>Choose a page layout for the Word file: flowing text or mirror copy.</source>
+            <translation type="unfinished">Pumili ng ayos ng pahina para sa Word file: tuloy-tuloy na teksto o mirror copy.</translation>
         </message>
         <message>
             <source>The confidence threshold must be between 0 and 100.</source>
@@ -912,6 +1032,93 @@ Archive: {archive}</translation>
         </message>
     </context>
     <context>
+        <name>PagesDialog</name>
+        <message>
+            <source>Pages of {ref}</source>
+            <translation type="unfinished">Mga pahina ng {ref}</translation>
+        </message>
+        <message>
+            <source>Drag pages to put them in order. Moving and taking out pages keeps the text already checked. Pages that are turned, split, put back or read anyway are read again, and only they. The original scans are never changed.</source>
+            <translation type="unfinished">I-drag ang mga pahina para ayusin ang pagkakasunod. Ang paglipat at pag-alis ng pahina ay hindi gumagalaw sa tekstong nasuri na. Ang mga pahinang inikot, hinati, ibinalik o ipinabasa pa rin ay babasahin muli, at sila lamang. Hindi kailanman binabago ang mga orihinal na scan.</translation>
+        </message>
+        <message>
+            <source>Move earlier</source>
+            <translation type="unfinished">Iusog pauna</translation>
+        </message>
+        <message>
+            <source>Move later</source>
+            <translation type="unfinished">Iusog pahuli</translation>
+        </message>
+        <message>
+            <source>Turn left</source>
+            <translation type="unfinished">Ikot pakaliwa</translation>
+        </message>
+        <message>
+            <source>Turn right</source>
+            <translation type="unfinished">Ikot pakanan</translation>
+        </message>
+        <message>
+            <source>Take out</source>
+            <translation type="unfinished">Alisin</translation>
+        </message>
+        <message>
+            <source>Split two-page spread</source>
+            <translation type="unfinished">Hatiin ang magkatabing dalawang pahina</translation>
+        </message>
+        <message>
+            <source>Join halves</source>
+            <translation type="unfinished">Pagsamahin ang mga kalahati</translation>
+        </message>
+        <message>
+            <source>Read anyway</source>
+            <translation type="unfinished">Basahin pa rin</translation>
+        </message>
+        <message>
+            <source>Read a page that was skipped because it looked blank.</source>
+            <translation type="unfinished">Basahin ang pahinang nilaktawan dahil mukhang blangko.</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation type="unfinished">I-save</translation>
+        </message>
+        <message>
+            <source>Getting the pages ready…</source>
+            <translation type="unfinished">Inihahanda ang mga pahina…</translation>
+        </message>
+        <message>
+            <source>taken out</source>
+            <translation type="unfinished">inalis</translation>
+        </message>
+        <message>
+            <source>left half</source>
+            <translation type="unfinished">kaliwang kalahati</translation>
+        </message>
+        <message>
+            <source>right half</source>
+            <translation type="unfinished">kanang kalahati</translation>
+        </message>
+        <message>
+            <source>blank, not read</source>
+            <translation type="unfinished">blangko, hindi binasa</translation>
+        </message>
+        <message>
+            <source>to be read</source>
+            <translation type="unfinished">babasahin</translation>
+        </message>
+        <message>
+            <source>Page {n}</source>
+            <translation type="unfinished">Pahina {n}</translation>
+        </message>
+        <message>
+            <source>Put back</source>
+            <translation type="unfinished">Ibalik</translation>
+        </message>
+        <message>
+            <source>Do not read</source>
+            <translation type="unfinished">Huwag basahin</translation>
+        </message>
+    </context>
+    <context>
         <name>QueueView</name>
         <message>
             <source>Work queue</source>
@@ -936,6 +1143,14 @@ Archive: {archive}</translation>
         <message>
             <source>Read the selected failed records again</source>
             <translation type="unfinished">Basahin muli ang napiling hindi nabasang rekord</translation>
+        </message>
+        <message>
+            <source>Pages…</source>
+            <translation type="unfinished">Mga pahina…</translation>
+        </message>
+        <message>
+            <source>Turn, move, take out or split the pages of the selected record (a failed record too, before reading it again)</source>
+            <translation type="unfinished">Ikutin, ilipat, alisin o hatiin ang mga pahina ng napiling rekord (pati rekord na hindi nabasa, bago ito basahin muli)</translation>
         </message>
         <message>
             <source>Read waiting records</source>
@@ -1026,6 +1241,113 @@ Archive: {archive}</translation>
         </message>
     </context>
     <context>
+        <name>RedactDialog</name>
+        <message>
+            <source>Redacted copy of {ref}</source>
+            <translation type="unfinished">Kopyang may takip ng {ref}</translation>
+        </message>
+        <message>
+            <source>Click a word to black it out, or turn on Draw a box and drag over an area. Find proposes ID and contact numbers, birth dates and the names on the office's list: untick what may stay. Everything blacked out is left out of the copy's text and burned into its page pictures; the record itself is not changed.</source>
+            <translation type="unfinished">I-click ang salita para takpan ito ng itim, o i-on ang Gumuhit ng kahon at i-drag sa isang bahagi. Nagmumungkahi ang Hanapin ng mga ID number at contact number, petsa ng kapanganakan at mga pangalan sa listahan ng opisina: alisin ang tsek sa puwedeng manatili. Ang lahat ng tinakpan ay wala sa teksto ng kopya at nakasunog sa mga larawan ng pahina nito; hindi binabago ang rekord mismo.</translation>
+        </message>
+        <message>
+            <source>Page {n} of {total}</source>
+            <translation type="unfinished">Pahina {n} ng {total}</translation>
+        </message>
+        <message>
+            <source>Draw a box</source>
+            <translation type="unfinished">Gumuhit ng kahon</translation>
+        </message>
+        <message>
+            <source>Find ID numbers and listed names</source>
+            <translation type="unfinished">Hanapin ang mga ID number at nakalistang pangalan</translation>
+        </message>
+        <message>
+            <source>Remove mark</source>
+            <translation type="unfinished">Alisin ang marka</translation>
+        </message>
+        <message>
+            <source>Save marks</source>
+            <translation type="unfinished">I-save ang mga marka</translation>
+        </message>
+        <message>
+            <source>Export redacted copy</source>
+            <translation type="unfinished">I-export ang kopyang may takip</translation>
+        </message>
+        <message>
+            <source>A redacted copy is made of approved records only.</source>
+            <translation type="unfinished">Ginagawa lamang ang kopyang may takip para sa mga aprubadong rekord.</translation>
+        </message>
+        <message>
+            <source>Marked by hand</source>
+            <translation type="unfinished">Minarkahan ng kamay</translation>
+        </message>
+        <message>
+            <source>Boxes checked</source>
+            <translation type="unfinished">Nasuri na ang mga kahon</translation>
+        </message>
+        <message>
+            <source>Name on the list</source>
+            <translation type="unfinished">Pangalan sa listahan</translation>
+        </message>
+        <message>
+            <source>E-mail address</source>
+            <translation type="unfinished">E-mail address</translation>
+        </message>
+        <message>
+            <source>Phone number</source>
+            <translation type="unfinished">Numero ng telepono</translation>
+        </message>
+        <message>
+            <source>Birth date</source>
+            <translation type="unfinished">Petsa ng kapanganakan</translation>
+        </message>
+        <message>
+            <source>Long number</source>
+            <translation type="unfinished">Mahabang numero</translation>
+        </message>
+        <message>
+            <source>Passport number</source>
+            <translation type="unfinished">Numero ng pasaporte</translation>
+        </message>
+        <message>
+            <source>Driver's licence number</source>
+            <translation type="unfinished">Numero ng lisensya sa pagmamaneho</translation>
+        </message>
+        <message>
+            <source>ID number</source>
+            <translation type="unfinished">ID number</translation>
+        </message>
+        <message>
+            <source>page {n}</source>
+            <translation type="unfinished">pahina {n}</translation>
+        </message>
+        <message>
+            <source>{mark} (check again)</source>
+            <translation type="unfinished">{mark} (suriin muli)</translation>
+        </message>
+        <message>
+            <source>Page(s) {pages} were read again after they were marked, and their pictures changed: the boxes may no longer cover what they were drawn over. Look at every box there, take off any that is out of place and mark that spot again, then click Boxes checked.</source>
+            <translation type="unfinished">Ang pahina {pages} ay binasa muli matapos markahan, at nagbago ang larawan nila: maaaring hindi na natatakpan ng mga kahon ang dating tinakpan. Tingnan ang bawat kahon doon, alisin ang anumang wala sa lugar at markahan muli ang bahaging iyon, saka i-click ang Nasuri na ang mga kahon.</translation>
+        </message>
+        <message>
+            <source>Show each of these pages first.</source>
+            <translation type="unfinished">Ipakita muna ang bawat isa sa mga pahinang ito.</translation>
+        </message>
+        <message>
+            <source>Check the boxes on the pages read again first.</source>
+            <translation type="unfinished">Suriin muna ang mga kahon sa mga pahinang binasa muli.</translation>
+        </message>
+        <message>
+            <source>Find again ({n} found)</source>
+            <translation type="unfinished">Hanaping muli ({n} ang nakita)</translation>
+        </message>
+        <message>
+            <source>Making the redacted copy…</source>
+            <translation type="unfinished">Ginagawa ang kopyang may takip…</translation>
+        </message>
+    </context>
+    <context>
         <name>ResetPasswordDialog</name>
         <message>
             <source>Reset password</source>
@@ -1045,6 +1367,22 @@ Archive: {archive}</translation>
         <message>
             <source>Open a record from the Queue or from Search to check its text here.</source>
             <translation type="unfinished">Magbukas ng rekord mula sa Pila o sa Paghahanap para suriin dito ang teksto nito.</translation>
+        </message>
+        <message>
+            <source>Remove blank pages</source>
+            <translation type="unfinished">Alisin ang mga blangkong pahina</translation>
+        </message>
+        <message>
+            <source>Read them anyway</source>
+            <translation type="unfinished">Basahin pa rin ang mga ito</translation>
+        </message>
+        <message>
+            <source>Pages…</source>
+            <translation type="unfinished">Mga pahina…</translation>
+        </message>
+        <message>
+            <source>Turn, move, take out or split pages</source>
+            <translation type="unfinished">Ikutin, ilipat, alisin o hatiin ang mga pahina</translation>
         </message>
         <message>
             <source>Zoom out (Ctrl + mouse wheel)</source>
@@ -1087,6 +1425,18 @@ Archive: {archive}</translation>
             <translation type="unfinished">Susunod na pagbabago (F6)</translation>
         </message>
         <message>
+            <source>Text</source>
+            <translation type="unfinished">Teksto</translation>
+        </message>
+        <message>
+            <source>How the Word and PDF copy will look: logos, photos and boxes copied from the scan, the text laid over them where it is printed. Words still to check are shaded; click a word to fix it in the text.</source>
+            <translation type="unfinished">Ganito ang magiging hitsura ng kopyang Word at PDF: ang mga logo, larawan at kahon ay kinopya mula sa scan, at nakapatong ang teksto kung saan ito nakalimbag. May lilim ang mga salitang susuriin pa; i-click ang isang salita para itama ito sa teksto.</translation>
+        </message>
+        <message>
+            <source>Mirror copy</source>
+            <translation type="unfinished">Mirror copy</translation>
+        </message>
+        <message>
             <source>Record details</source>
             <translation type="unfinished">Detalye ng rekord</translation>
         </message>
@@ -1119,12 +1469,24 @@ Archive: {archive}</translation>
             <translation type="unfinished">I-export…</translation>
         </message>
         <message>
+            <source>Redacted copy…</source>
+            <translation type="unfinished">Kopyang may takip…</translation>
+        </message>
+        <message>
+            <source>Black out names, ID numbers and other details, then export a copy to release</source>
+            <translation type="unfinished">Takpan ng itim ang mga pangalan, ID number at iba pang detalye, saka i-export ang kopyang ilalabas</translation>
+        </message>
+        <message>
             <source>Open folder</source>
             <translation type="unfinished">Buksan ang folder</translation>
         </message>
         <message>
             <source>Page {n} of {total}</source>
             <translation type="unfinished">Pahina {n} ng {total}</translation>
+        </message>
+        <message>
+            <source>(blank)</source>
+            <translation type="unfinished">(blangko)</translation>
         </message>
         <message>
             <source>The text could not be read. Use Retry in the Queue.</source>
@@ -1139,8 +1501,20 @@ Archive: {archive}</translation>
             <translation type="unfinished">Hindi pa nababasa ang pahinang ito.</translation>
         </message>
         <message>
+            <source>Making the mirror copy of page {n}…</source>
+            <translation type="unfinished">Ginagawa ang mirror copy ng pahina {n}…</translation>
+        </message>
+        <message>
+            <source>The mirror copy of this page could not be made. The scan and the text are not affected.</source>
+            <translation type="unfinished">Hindi nagawa ang mirror copy ng pahinang ito. Hindi naapektuhan ang scan at ang teksto.</translation>
+        </message>
+        <message>
             <source>{pages} page(s) · text version {version} · last changed {when}</source>
             <translation type="unfinished">{pages} pahina · bersyon ng teksto {version} · huling binago {when}</translation>
+        </message>
+        <message>
+            <source>Page(s) {pages} look blank and were not read.</source>
+            <translation type="unfinished">Mukhang blangko ang pahina {pages} at hindi binasa.</translation>
         </message>
         <message>
             <source>{n} word(s) to check</source>
@@ -1181,6 +1555,18 @@ Archive: {archive}</translation>
         <message>
             <source>Some pages were scanned below 250 DPI, so more words may be wrong.</source>
             <translation type="unfinished">May mga pahinang na-scan nang mas mababa sa 250 DPI, kaya maaaring mas maraming mali ang salita.</translation>
+        </message>
+        <message>
+            <source>Read pages again</source>
+            <translation type="unfinished">Basahin muli ang mga pahina</translation>
+        </message>
+        <message>
+            <source>Pages saved. The changed pages are being read.</source>
+            <translation type="unfinished">Na-save ang mga pahina. Binabasa ang mga binagong pahina.</translation>
+        </message>
+        <message>
+            <source>Pages saved.</source>
+            <translation type="unfinished">Na-save ang mga pahina.</translation>
         </message>
         <message>
             <source>That word is no longer in the text.</source>
@@ -1241,6 +1627,14 @@ Archive: {archive}</translation>
         <message>
             <source>Making the old Word (.doc) file. This can take a minute.</source>
             <translation type="unfinished">Ginagawa ang lumang Word (.doc) file. Maaaring abutin ito ng isang minuto.</translation>
+        </message>
+        <message>
+            <source>Making the mirror copy, page by page.</source>
+            <translation type="unfinished">Ginagawa ang mirror copy, pahina por pahina.</translation>
+        </message>
+        <message>
+            <source>Making the archive PDF.</source>
+            <translation type="unfinished">Ginagawa ang archive PDF.</translation>
         </message>
         <message>
             <source>The .docx file was saved, but it could not be converted to .doc. Try again, or use the .docx file.</source>
@@ -1398,6 +1792,10 @@ Archive: {archive}</translation>
             <translation type="unfinished">Gawing itim at puti para basahin</translation>
         </message>
         <message>
+            <source>Skip blank pages (backs of two-sided scans)</source>
+            <translation type="unfinished">Laktawan ang mga blangkong pahina (likod ng mga scan na dalawang panig)</translation>
+        </message>
+        <message>
             <source>Find tables with ruled lines</source>
             <translation type="unfinished">Hanapin ang mga talahanayang may linya</translation>
         </message>
@@ -1438,6 +1836,22 @@ Archive: {archive}</translation>
             <translation type="unfinished">Kailangan ng language model ang AI correction pack at hindi ito ginagamit sa mga computer na wala pang 6 GB ang memory. Kapag ini-off ang awtomatikong pagtatama, sa mga rekord na babasahin pagkatapos lamang ito epektibo. Nakikita ng mag-aapruba ang bawat awtomatikong pagbabago bago mag-apruba.</translation>
         </message>
         <message>
+            <source>Office word list (all computers using this archive)</source>
+            <translation type="unfinished">Listahan ng salita ng opisina (lahat ng computer na gumagamit ng archive na ito)</translation>
+        </message>
+        <message>
+            <source>Names of barangays, streets, offices and people, and other words your records use often: one per line. Automatic correction then prefers them over similar words it was unsure of.</source>
+            <translation type="unfinished">Mga pangalan ng barangay, kalye, opisina at tao, at iba pang salitang madalas sa mga rekord ninyo: isa bawat linya. Mas pipiliin ito ng awtomatikong pagtatama kaysa sa magkakahawig na salitang hindi ito sigurado.</translation>
+        </message>
+        <message>
+            <source>Redacted copies (all computers using this archive)</source>
+            <translation type="unfinished">Mga kopyang may takip (lahat ng computer na gumagamit ng archive na ito)</translation>
+        </message>
+        <message>
+            <source>Names and other words to black out when a redacted copy is made: one per line. ID numbers, phone numbers and e-mail addresses are found without a list.</source>
+            <translation type="unfinished">Mga pangalan at iba pang salitang tatakpan kapag gumawa ng kopyang may takip: isa bawat linya. Nahahanap ang mga ID number, numero ng telepono at e-mail address kahit walang listahan.</translation>
+        </message>
+        <message>
             <source>This computer</source>
             <translation type="unfinished">Ang computer na ito</translation>
         </message>
@@ -1454,6 +1868,22 @@ Archive: {archive}</translation>
             <translation type="unfinished">Wika ng screen</translation>
         </message>
         <message>
+            <source>Not watching a folder</source>
+            <translation type="unfinished">Walang binabantayang folder</translation>
+        </message>
+        <message>
+            <source>Clear</source>
+            <translation type="unfinished">Burahin</translation>
+        </message>
+        <message>
+            <source>Scanner folder</source>
+            <translation type="unfinished">Scanner folder</translation>
+        </message>
+        <message>
+            <source>New scans saved to this folder are imported one record per file while someone is signed in, then moved to its Imported folder.</source>
+            <translation type="unfinished">Ang mga bagong scan na na-save sa folder na ito ay ini-import, isang rekord bawat file, habang may naka-sign in, saka inililipat sa Imported folder nito.</translation>
+        </message>
+        <message>
             <source>Changes to the archive folder or display language take effect after ArchiveScan OCR is restarted.</source>
             <translation type="unfinished">Magkakabisa ang pagbabago sa archive folder o wika ng screen pagkatapos i-restart ang ArchiveScan OCR.</translation>
         </message>
@@ -1466,8 +1896,28 @@ Archive: {archive}</translation>
             <translation type="unfinished">I-save ang mga setting</translation>
         </message>
         <message>
+            <source>{n} entries</source>
+            <translation type="unfinished">{n} entry</translation>
+        </message>
+        <message>
+            <source>Add from a text file…</source>
+            <translation type="unfinished">Idagdag mula sa text file…</translation>
+        </message>
+        <message>
+            <source>Add from a text file</source>
+            <translation type="unfinished">Idagdag mula sa text file</translation>
+        </message>
+        <message>
+            <source>Text files (*.txt *.csv)</source>
+            <translation type="unfinished">Mga text file (*.txt *.csv)</translation>
+        </message>
+        <message>
             <source>Choose the archive folder</source>
             <translation type="unfinished">Piliin ang archive folder</translation>
+        </message>
+        <message>
+            <source>Choose the scanner folder</source>
+            <translation type="unfinished">Piliin ang scanner folder</translation>
         </message>
         <message>
             <source>Settings saved. Restart ArchiveScan OCR to use the new archive folder or display language.</source>

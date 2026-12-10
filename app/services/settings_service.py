@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 
 from app.data.db import Database
 from app.data.models import User
@@ -17,6 +18,21 @@ from app.services.errors import ValidationError
 
 MAX_WORKERS = 8
 MAX_AI_CORES = 4
+MAX_LIST_LINES = 20_000  # office word list, names to redact
+MAX_LINE_CHARS = 80
+LIST_FIELDS = ("office_words", "redact_terms")  # audited as counts: they hold names
+
+
+def clean_lines(lines: Iterable[str]) -> list[str]:
+    """Trimmed, non-empty lines, each once (the first spelling of any capitalisation)."""
+    seen: set[str] = set()
+    kept = []
+    for line in lines:
+        text = " ".join(str(line).split())
+        if text and text.casefold() not in seen:
+            seen.add(text.casefold())
+            kept.append(text)
+    return kept
 
 
 @dataclass
@@ -40,6 +56,11 @@ class AppSettings:
     auto_correct: bool = True   # correct unsure words after OCR, then send for approval
     ai_model: bool = True       # language model chooses when several dictionary words fit
     ai_cores: int = 0           # processor cores for the language model; 0 = automatic
+    skip_blank: bool = True     # blank pages (backs of two-sided scans) are not read
+    # words and names of this office (barangays, streets, officials) for automatic correction
+    office_words: list[str] = field(default_factory=list)
+    # names and terms blacked out in redacted copies
+    redact_terms: list[str] = field(default_factory=list)
 
     @property
     def effective_workers(self) -> int:
@@ -60,7 +81,8 @@ class AppSettings:
                                confidence_threshold=float(self.confidence_threshold),
                                detect_tables=self.detect_tables,
                                detect_figures=self.copy_pictures,
-                               clean_forms=self.clean_forms)
+                               clean_forms=self.clean_forms,
+                               skip_blank=self.skip_blank)
 
     def validate(self) -> None:
         """Raise ValidationError for out-of-range values."""
@@ -73,6 +95,12 @@ class AppSettings:
         codes = [c for c in self.languages.split("+") if c]
         if not codes or any(not c.isalpha() for c in codes):
             raise ValidationError("languages_invalid")
+        for name in LIST_FIELDS:
+            lines = getattr(self, name)
+            if len(lines) > MAX_LIST_LINES:
+                raise ValidationError("list_too_long", maximum=MAX_LIST_LINES)
+            if any(len(line) > MAX_LINE_CHARS for line in lines):
+                raise ValidationError("line_too_long", maximum=MAX_LINE_CHARS)
 
 
 class SettingsService:
@@ -95,11 +123,15 @@ class SettingsService:
                     continue
                 if isinstance(decoded, type(values[row["key"]])):
                     values[row["key"]] = decoded
+        for name in LIST_FIELDS:
+            values[name] = clean_lines(v for v in values[name] if isinstance(v, str))
         return AppSettings(**values)
 
     def save(self, actor: User, settings: AppSettings) -> AppSettings:
         """Validate and store; audits which keys changed."""
         require(actor, Permission.MANAGE_SETTINGS)
+        for name in LIST_FIELDS:
+            setattr(settings, name, clean_lines(getattr(settings, name)))
         settings.validate()
         before = dataclasses.asdict(self.load())
         after = dataclasses.asdict(settings)
@@ -113,6 +145,9 @@ class SettingsService:
                     "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)"
                     " ON CONFLICT(key) DO UPDATE SET value = excluded.value,"
                     " updated_at = excluded.updated_at", (key, json.dumps(value), now))
-            write_audit(conn, actor, AuditAction.SETTINGS_CHANGE, "settings", None, changed,
+            # lists hold names of people and places: only their size is written (rule 6)
+            details = {k: ({"count": len(v)} if k in LIST_FIELDS else v)
+                       for k, v in changed.items()}
+            write_audit(conn, actor, AuditAction.SETTINGS_CHANGE, "settings", None, details,
                         at=now)
         return settings

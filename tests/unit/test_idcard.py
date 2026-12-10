@@ -164,7 +164,8 @@ def test_id_pages_are_read_with_the_model_trained_on_ids_when_installed(installe
                                                                         ) -> None:
     engine = IdModelEngine(installed)
     page = PageImage(np.full((420, 1000, 3), 255, np.uint8), 300, 0)
-    result = process_page(page, engine, PipelineOptions())
+    # the page is white: the fake engine reads it, a real page has print
+    result = process_page(page, engine, PipelineOptions(skip_blank=False))
     assert "id:passport" in result.steps and "mrz:ok" in result.steps
     assert ("model:eng_id" in result.steps) == installed
     assert engine.read_with[-1] == ("eng_id+fil" if installed else "eng+fil")

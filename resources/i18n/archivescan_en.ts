@@ -147,6 +147,14 @@ If you are sure no other copy is running (for example after a power cut on anoth
         <source>Corrected automatically</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Pages changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redaction marks changed</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AuditTab</name>
@@ -240,6 +248,26 @@ If you are sure no other copy is running (for example after a power cut on anoth
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Page layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flowing text (paragraphs you can edit freely)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror copy (looks like the original page)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A mirror copy keeps logos, photos, boxes and shading exactly as scanned and lays the text over them, editable, where it was printed, as a Word file and a PDF. It takes a few seconds a page.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A mirror copy needs the page pictures saved when the record was read. Read the record again to make one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Word document (.docx)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -249,6 +277,22 @@ If you are sure no other copy is running (for example after a power cut on anoth
     </message>
     <message>
         <source>Old Word format (.doc)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PDF of the mirror copy (.pdf)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archive PDF (PDF/A: page pictures with searchable text, original scan inside)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For keeping: the pages as checked in review, the approved text behind them, and the untouched scan file attached.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Available once the record is approved.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -367,6 +411,10 @@ Records will be stored in:
     </message>
     <message>
         <source>Import and start reading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Watching the scanner folder {folder}: new scans there are imported and read, then moved to its Imported folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -509,6 +557,14 @@ Records will be stored in:
     </message>
     <message>
         <source>Text reading not available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} scan(s) imported from the scanner folder. Reading has started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scanner folder: {problem}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -661,6 +717,70 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Saving as .doc needs Microsoft Word or LibreOffice, and neither is installed on this computer. Use .docx instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A mirror copy is made from the page pictures saved when the record was read, and some of them are missing. Read the record again, or export the flowing text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A PDF is written of a mirror copy only. Choose Mirror copy, or untick PDF.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The archive PDF is made of approved records only. Approve the record first, or untick Archive PDF.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The archive PDF is made from the page pictures saved when the record was read, and some of them are missing. Read the record again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing is marked to black out yet. Mark words or areas, or use Find, then save the marks.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The pages or marks of this record were changed meanwhile. Close this window and open it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A redacted copy is made of approved records only. Approve the record first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page(s) {pages} were read again after they were marked, and their pictures changed: the black boxes may no longer cover what they were drawn over. Open Redacted copy, look at the boxes on those pages, then click Boxes checked.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A list can hold at most {maximum} lines.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Each line of a list can be at most {maximum} characters long.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The pages you turned or split are read again, and their text is replaced by the new reading. Changes made to that text stay in the record&apos;s history. The other pages keep their text. Read these pages again?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The pages of this record were changed on another computer. Close this window and open the pages again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A record needs at least one page. Put a page back, or delete the record instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scanner folder was not found. Choose a folder that exists, or clear the setting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scanner folder cannot be inside the archive folder. Choose the folder the scanner saves to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a page layout for the Word file: flowing text or mirror copy.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -902,6 +1022,93 @@ Archive: {archive}</source>
     </message>
 </context>
 <context>
+    <name>PagesDialog</name>
+    <message>
+        <source>Pages of {ref}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag pages to put them in order. Moving and taking out pages keeps the text already checked. Pages that are turned, split, put back or read anyway are read again, and only they. The original scans are never changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move earlier</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move later</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split two-page spread</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Join halves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read anyway</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read a page that was skipped because it looked blank.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Getting the pages ready…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>taken out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>left half</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>right half</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>blank, not read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>to be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page {n}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Put back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Do not read</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>QueueView</name>
     <message>
         <source>Work queue</source>
@@ -925,6 +1132,14 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Read the selected failed records again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn, move, take out or split the pages of the selected record (a failed record too, before reading it again)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1016,6 +1231,113 @@ Archive: {archive}</source>
     </message>
 </context>
 <context>
+    <name>RedactDialog</name>
+    <message>
+        <source>Redacted copy of {ref}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click a word to black it out, or turn on Draw a box and drag over an area. Find proposes ID and contact numbers, birth dates and the names on the office&apos;s list: untick what may stay. Everything blacked out is left out of the copy&apos;s text and burned into its page pictures; the record itself is not changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page {n} of {total}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find ID numbers and listed names</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove mark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save marks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export redacted copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A redacted copy is made of approved records only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Marked by hand</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Boxes checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name on the list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E-mail address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phone number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Birth date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Long number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Passport number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Driver&apos;s licence number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ID number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>page {n}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{mark} (check again)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page(s) {pages} were read again after they were marked, and their pictures changed: the boxes may no longer cover what they were drawn over. Look at every box there, take off any that is out of place and mark that spot again, then click Boxes checked.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show each of these pages first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check the boxes on the pages read again first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find again ({n} found)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Making the redacted copy…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ResetPasswordDialog</name>
     <message>
         <source>Reset password</source>
@@ -1034,6 +1356,22 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Open a record from the Queue or from Search to check its text here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove blank pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read them anyway</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn, move, take out or split pages</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1077,6 +1415,18 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How the Word and PDF copy will look: logos, photos and boxes copied from the scan, the text laid over them where it is printed. Words still to check are shaded; click a word to fix it in the text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Record details</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1109,11 +1459,23 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Redacted copy…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Black out names, ID numbers and other details, then export a copy to release</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Open folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Page {n} of {total}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(blank)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1129,7 +1491,19 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Making the mirror copy of page {n}…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The mirror copy of this page could not be made. The scan and the text are not affected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>{pages} page(s) · text version {version} · last changed {when}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page(s) {pages} look blank and were not read.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1170,6 +1544,18 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Some pages were scanned below 250 DPI, so more words may be wrong.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read pages again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages saved. The changed pages are being read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages saved.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1230,6 +1616,14 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Making the old Word (.doc) file. This can take a minute.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Making the mirror copy, page by page.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Making the archive PDF.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1386,6 +1780,10 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Skip blank pages (backs of two-sided scans)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Find tables with ruled lines</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1426,6 +1824,22 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Office word list (all computers using this archive)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Names of barangays, streets, offices and people, and other words your records use often: one per line. Automatic correction then prefers them over similar words it was unsure of.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redacted copies (all computers using this archive)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Names and other words to black out when a redacted copy is made: one per line. ID numbers, phone numbers and e-mail addresses are found without a list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This computer</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1442,6 +1856,22 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Not watching a folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scanner folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New scans saved to this folder are imported one record per file while someone is signed in, then moved to its Imported folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Changes to the archive folder or display language take effect after ArchiveScan OCR is restarted.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1454,7 +1884,27 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>{n} entries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add from a text file…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add from a text file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text files (*.txt *.csv)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Choose the archive folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the scanner folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

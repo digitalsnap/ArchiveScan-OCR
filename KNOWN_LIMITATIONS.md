@@ -1,4 +1,4 @@
-# Known limitations (v0.7.0)
+# Known limitations (v0.10.1)
 
 ## Reading text
 
@@ -45,6 +45,19 @@
   language model works with words only and does not see the picture, so it cannot put
   right a misread name or number. The approver must check every value against the
   original. Where possible, scan the ID flat, or photograph it close up and sharp.
+- **Small print (bills, statements, receipts).** Print smaller than ordinary letters is
+  read a second time from an enlarged copy of the page, with an English model trained on
+  made-up bill print. On made-up bills and statements, 96-99% of the words are read right
+  from scans at 150 to 300 DPI. Phone photos gain little: about 92% of a bill's words on
+  a sharp photo of the whole page, and about two thirds on a small photo sent through a
+  chat app (under about 1,000 pixels wide), whose letters were lost before it was sent.
+  Also not read well: white lettering on a coloured band with few words on it (a company
+  name or hotline on a header band may be missed), and big letters printed over a photo
+  inside a ruled box (they come out as a few unsure words for the reviewer to delete).
+  At 300 DPI, print of about 10 point and larger is read once, as before, so ordinary
+  letters are not slowed down; a page with smaller print takes two to two and a half
+  times as long (8 s instead of 4 s for a 300 DPI bill on the development PC). The
+  trained model replaces English only; Filipino and Cebuano are read as before.
 - **Turning pages upright.** A page is turned only when it reads better turned, so a page
   with very little readable text may be left upside down or sideways. Rotate such an image
   before importing it.
@@ -112,6 +125,96 @@
   the boxes filled is highlighted; check every boxed number against the original.
 - **PDFs protected with a password cannot be imported.** The Import screen names the file
   and says so; save a copy of the PDF without the password, or scan the pages again.
+- **A PDF's own text is used only when it can be trusted.** A PDF made by a computer (an
+  e-bill, a saved form) carries its text, and that text is used word for word instead of
+  reading the page. The page is read as a picture, as before, when its text is invisible
+  (a scanner's own reading laid under the scan), when it has fewer than 20 letters, when
+  a picture covers most of it and it has fewer than 200 letters (a scan with a few typed
+  words on it), when more than 2 in 100 of its letters have no known meaning in the file,
+  and when the page is turned (`/Rotate`).
+
+## Mirror copy
+
+- **Words are fixed in the text, not on the mirror.** The review screen's **Mirror copy**
+  tab shows the copy as it will be exported; clicking a word there opens it in the text,
+  where it is changed. The tab shows one page at a time, made fresh after each change (a
+  few seconds a page), and the last few pages shown are kept while the record is open.
+
+- **The text is redrawn in the nearest Windows font.** In a mirror copy everything that is
+  not text (logos, banners, photos, barcodes, boxes, shading) is the scan's own picture, so
+  it looks exactly as scanned. The text is laid over it, editable, at its printed place,
+  size, weight and colour, in the closest of the fonts that come with Windows (Arial,
+  Calibri, Segoe UI, Tahoma, Verdana, Trebuchet MS, Times New Roman, Georgia, Courier New).
+  A bill printed in another font looks slightly different letter by letter. Print of a
+  weight between regular and bold (common on web pages and screenshots) is drawn in the
+  nearer of the two, often bold. A PDF with its own text keeps the file's words, sizes and
+  colours, and its own font when that font is installed.
+- **The words are the record's words.** The mirror copy shows the reviewed text, so it is
+  only as right as the review. On a small or blurred image (a screenshot of an e-bill, a
+  copy sent through a chat app) the small print is often misread: unsure words are
+  highlighted until the record is approved, so fix them in review first. A screenshot of a
+  bill measured about 96.6% of its pixels the same as the original after Word drew the
+  copy, with all of its pictures exact; most of the difference is the redrawn letters.
+  A word can also be read wrongly yet surely, and then it is not highlighted. White
+  lettering on a banner is turned black on white before reading (from 0.8.1), but on a
+  photo, or on a banner that is mostly empty of letters, it is read as printed and is
+  more often wrong: check banner titles in review. Reading the banner can also change how
+  the reader takes the lines next to it: on a made-up test bill the banner's name and
+  address came out exactly, but the tax number on the strip below it came out unsure.
+- **Some print stays as picture, not text.** Text written up or down the page, words
+  inside a photo, words read too unsurely, a lone mark read beside them, and words deleted
+  in review are left in the picture as they are. So are words whose reading, drawn in the
+  page's font, does not look like the print (from 0.10.1): icons, stars and photos read as
+  letters, print read as another word, and sometimes a word read right in very blurred or
+  unusual print. They look right but cannot be edited or searched in the mirror copy (the
+  flowing copy has the reviewed text); correct a misread word in review and it is
+  redrawn. A ruled box around
+  a line or two of text is read as text from 0.8.1; records read before keep it as a
+  picture until the scan is imported again.
+- **Text typed in review where nothing was read** goes on a line of its own under the line
+  before it, in that line's style; on a page with no text it starts at the top left.
+- **The note at the bottom of the page.** "The scanned original remains the official copy"
+  is printed small at the bottom edge of every page, so a copy that looks like the original
+  is not taken for it. It can overlap print that runs to the very bottom of the page.
+- **Records read before 0.8.0** can be exported as mirror copies; their tables match the
+  page a little less surely. A record whose page pictures are missing from the archive
+  folder can only be exported as flowing text.
+- **The PDF copy** (from 0.8.2) is drawn from the same pages as the Word file, but by the
+  PDF reader instead of Word, so the two can differ very slightly letter by letter; on a
+  made-up test bill the PDF matched the original a little more closely than Word's
+  drawing of the Word file. Its text cannot be edited in a PDF reader: edit the record in
+  review and export again. Only a mirror copy is written as a PDF, not flowing text. A
+  file open in another program (a PDF reader, Word) cannot be replaced: close it before
+  exporting again.
+
+## Archive PDF, page tools and redacted copies
+
+- **The archive PDF carries each page twice.** Each page is the cleaned picture, and the
+  original scan is attached as well, so the file is about twice the size of the scans.
+  It is made for approved records only. A record read before 0.9.0 whose page pictures
+  are missing must be read again first.
+- **A turned or split PDF page is read by OCR.** A PDF made by a computer gives its own
+  text word for word, but once one of its pages is turned or split, that page is read from
+  its picture like a scan.
+- **Splitting a two-page spread** cuts at the gutter found near the middle of the page. A
+  spread that is not centred on the scan, or a book scanned at an angle, may need turning
+  first.
+- **Blank pages.** A page with only a faint mark (a small pencil tick, a light stamp) can
+  be taken for blank; the review screen lists every page skipped, and **Read them anyway**
+  reads it. Filing holes count as blank paper only when they are round and filled (dark or
+  grey); a hole that shows only as a thin shadow, a reinforcement ring or a staple keeps
+  the page, which is then read as usual.
+- **Redaction is as good as the marks.** Find proposes numbers and names it recognises;
+  it does not know which other words are personal. Someone must look at every page
+  before a copy is released. In the redacted Word file, pictures cut from the scan are
+  left out of every page that has a mark, because where they sat on the page is not
+  stored. Words typed in review that have no place on the page are checked against the
+  list and the number patterns only. When a marked page is read again and its picture
+  changes, its boxes are flagged to check again before a copy can be made: the program
+  cannot tell by itself where a box should move.
+- **The scanner folder is watched by one computer.** Set it on the computer the scanner
+  saves to. Files are looked at every few seconds, and a scan is taken once it has stopped
+  growing; files in subfolders are not imported.
 
 ## Automatic correction
 
@@ -152,7 +255,7 @@
   the same archive. Sharing one archive folder over the network between offices is not
   supported or tested.
 - **No direct scanner control.** Scan with the scanner's own software, then import the
-  files.
+  files, or set **Settings › Scanner folder** to the folder the scanner saves to.
 - **Filipino screens are a draft.** Every screen text has a Filipino translation, but all of
   them are marked *unfinished* until a native speaker reviews them in Qt Linguist. Qt's own
   standard buttons (for example Yes/No/Cancel) stay in English. Cebuano, Hiligaynon and other

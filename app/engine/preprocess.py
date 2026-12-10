@@ -12,6 +12,12 @@ the size of the paper, so page size, margins and the OCR engine's sense of scale
 A whole page shrunk to a small image (a copy sent through a chat app) is recognised by its
 tiny print and measured the same way. A page under :data:`MIN_READ_DPI` is enlarged to
 :data:`ASSUMED_DPI` first: the OCR engine cannot read letters only a few pixels tall.
+
+Small print (a bill's 6-point notes, a statement's table) is read from a copy enlarged
+further, until its letters are about :data:`READ_LETTERS` pixels tall (:func:`reading_scale`).
+That copy is made from the greyscale page before it is turned black and white
+(:func:`reading_copy`): thresholding small letters first loses their shapes. The display
+picture keeps its size; the words read are scaled back onto it.
 """
 
 from __future__ import annotations
@@ -43,6 +49,14 @@ SMALL_PRINT = 12           # px: tall letters (90th percentile) shorter than thi
                            # shrunk print; 300-DPI pages and ID photos measured 15-37,
                            # a page sent through a chat app at about 90 DPI 8
 MIN_LETTERS = 20           # letter-like blobs needed to judge the print size
+READ_LETTERS = 30.0        # px: small print is read enlarged until half its letters are
+                           # about this tall (a 300-DPI page of 12-point text: 23-27)
+MIN_READ_SCALE = 1.5       # ... when that means enlarging it at least this much: ordinary
+                           # print is read as it is
+MAX_READ_SCALE = 4.0       # ... and at most this much
+MAX_READ_PIXELS = 160e6    # the enlarged copy stays under this many pixels
+NOT_LETTERS = 0.4          # blobs under this share of the tall letters' height are dots
+                           # (fill-in lines), specks or punctuation, not the print's size
 
 
 @dataclass(frozen=True)
@@ -277,10 +291,8 @@ def too_small_for_assumed_dpi(width: int, height: int) -> bool:
             and long_ / ASSUMED_DPI < min(p[1] for p in PAPERS))
 
 
-def tall_letter_height(gray: np.ndarray) -> float | None:
-    """Height in px of the taller letters (capitals, ascenders: the 90th percentile of
-    letter-like ink blobs), or None with too few blobs. The tall ones are measured because
-    the dots of fill-in lines can outnumber the letters."""
+def letter_heights(gray: np.ndarray) -> np.ndarray:
+    """Heights in px of the letter-like ink blobs on the page."""
     background = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
     flat = cv2.divide(gray, background, scale=255)
     _, ink = cv2.threshold(flat, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
@@ -290,9 +302,50 @@ def tall_letter_height(gray: np.ndarray) -> float | None:
     fill = area / np.maximum(1, w * h)
     letters = ((h >= 3) & (h <= min(150, 0.2 * gray.shape[0])) & (w <= 3 * h) & (area >= 6)
                & (fill > 0.15) & (fill < 0.9))
-    if letters.sum() < MIN_LETTERS:
+    return h[letters]
+
+
+def tall_letter_height(gray: np.ndarray) -> float | None:
+    """Height in px of the taller letters (capitals, ascenders: the 90th percentile of
+    letter-like ink blobs), or None with too few blobs. The tall ones are measured because
+    the dots of fill-in lines can outnumber the letters."""
+    heights = letter_heights(gray)
+    if len(heights) < MIN_LETTERS:
         return None
-    return float(np.percentile(h[letters], 90))
+    return float(np.percentile(heights, 90))
+
+
+def reading_scale(gray: np.ndarray) -> float:
+    """How many times the page is enlarged for reading: small print until half its letters
+    are about READ_LETTERS px tall, 1.0 for ordinary print (or too few letters to judge).
+    The dots of a form's fill-in lines are left out of the count (``NOT_LETTERS``)."""
+    heights = letter_heights(gray)
+    if len(heights) < MIN_LETTERS:
+        return 1.0
+    letters = heights[heights >= NOT_LETTERS * np.percentile(heights, 90)]
+    scale = min(MAX_READ_SCALE, READ_LETTERS / max(1.0, float(np.median(letters))))
+    pixels = gray.shape[0] * gray.shape[1]
+    scale = min(scale, (MAX_READ_PIXELS / max(1, pixels)) ** 0.5)
+    return round(scale, 2) if scale >= MIN_READ_SCALE else 1.0
+
+
+def reading_copy(gray: np.ndarray, cleaned: np.ndarray, before: np.ndarray, scale: float,
+                 options: PreprocessOptions | None = None) -> np.ndarray:
+    """The page to read, ``scale`` times larger: ``gray`` (the display page in greyscale)
+    enlarged, then cleaned up as :func:`enhance` does, so small letters keep their shapes.
+    What the form clean-up erased from ``cleaned`` (compared with ``before``, the cleaned
+    page it started from: rules, dots, box walls, dark bars) is erased here too; the white
+    letters of a dark bar are turned black again on the larger copy by the caller
+    (:func:`app.engine.forms.flip_dark_bars`), from the enlarged greyscale."""
+    height, width = cleaned.shape[:2]
+    size = (round(width * scale), round(height * scale))
+    big = enhance(cv2.resize(gray, size, interpolation=cv2.INTER_CUBIC),
+                  options or PreprocessOptions(), [])
+    changed = (cleaned != before) & (cleaned == 255)
+    if changed.any():
+        where = cv2.resize(changed.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST) > 0
+        big[where] = 255
+    return big
 
 
 def _small_print(image: np.ndarray) -> bool:

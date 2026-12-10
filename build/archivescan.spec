@@ -46,7 +46,8 @@ VERSION_INFO = VSVersionInfo(
     ],
 )
 VENDOR = ROOT / "vendor" / "tesseract"
-REQUIRED_LANGUAGES = ("eng", "eng_id", "fil", "ceb", "osd")  # eng_id: read on ID pages
+# eng_id: read on ID pages; eng_print: on pages with small print (bills, statements)
+REQUIRED_LANGUAGES = ("eng", "eng_id", "eng_print", "fil", "ceb", "osd")
 
 if not (VENDOR / "tesseract.exe").is_file():
     raise SystemExit("vendor\\tesseract is empty. Run tools\\populate_vendor.ps1 first "
