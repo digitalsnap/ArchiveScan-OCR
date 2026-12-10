@@ -14,6 +14,7 @@ from app.services.auth_service import AuthService
 from app.services.correction import CorrectionService
 from app.services.document_service import DocumentService
 from app.services.export_service import ExportService
+from app.services.licence_service import LicenceService
 from app.services.page_service import PageService
 from app.services.processing import ProcessingService
 from app.services.redaction_service import RedactionService
@@ -43,6 +44,7 @@ class Services:
     correction: CorrectionService
     pages: PageService
     redactions: RedactionService
+    licence: LicenceService
 
     def engine_status(self) -> tuple[bool, str]:
         """(ready, description) for the status bar and Settings."""
@@ -65,7 +67,8 @@ def open_archive(archive_root: Path,
     db = Database(archive_root / config.DB_FILE)
     version = db.migrate()
     log.info("Archive opened (schema version %d)", version)
-    documents = DocumentService(db, archive_root)
+    licence = LicenceService(db)
+    documents = DocumentService(db, archive_root, licence=licence)
     settings = SettingsService(db)
     template = config.resources_dir() / "lgu_template.docx"
     return Services(
@@ -77,4 +80,5 @@ def open_archive(archive_root: Path,
         correction=CorrectionService(db, documents, settings=settings),
         pages=PageService(db, documents),
         redactions=RedactionService(db, documents, settings),
+        licence=licence,
     )

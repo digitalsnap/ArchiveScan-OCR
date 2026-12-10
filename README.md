@@ -148,6 +148,22 @@ without use; unsaved text is saved first.
    and ID numbers and exports a copy to release (approved records).
 7. **Search** finds records by reference number, title, office, tags or any word in the text.
 
+### Licence and trial
+
+A new copy works fully for 30 days. To keep importing and reading scans after that, the
+office needs a licence:
+
+1. Open **Help › Licence** on each computer and click **Copy** beside **This computer's
+   machine code**. Send the codes to your supplier.
+2. The supplier sends back a licence file (`.lic`) that names those computers.
+3. An Administrator opens **Help › Licence › Open licence file…** and chooses it.
+
+The status bar shows the days left and turns yellow 30 days before the end date. For 14
+days after it everything still works while the renewal goes through. After that, records
+can still be opened, corrected, approved, searched and exported; only importing and
+reading new scans stop until the renewed licence is installed. The licence is checked on
+the computer itself, with no internet.
+
 ### Where files are kept
 
 ```text
@@ -271,6 +287,27 @@ Screens use Qt Linguist files in `resources/i18n`. After changing any user-facin
 This collects the strings, fills draft Filipino text from `tools/i18n_fil.py` (marked
 *unfinished* so a reviewer can find it in Qt Linguist: `.venv\Scripts\pyside6-linguist.exe
 resources\i18n\archivescan_fil.ts`), and compiles the `.qm` files the app loads.
+
+### Licence files (owner only)
+
+Licences are signed with an Ed25519 key that only the owner holds. Once, on the owner's
+PC, make the key outside this repository and add the printed public key to
+`app/licensing/keys.py`:
+
+```powershell
+.\.venv\Scripts\python.exe tools\licence_tool.py keygen --out E:\keys\archivescan-key-1.json --key-id 1
+```
+
+Keep the key file secret and backed up (an encrypted USB drive); anyone with it can make
+licences. Until `TRUSTED_KEYS` has a key, every copy runs on its trial. For each order:
+
+```powershell
+.\.venv\Scripts\python.exe tools\licence_tool.py sign --key E:\keys\archivescan-key-1.json --customer "Municipality of Sample" --plan Office --pcs 3 --machine XXXX-XXXX-XXXX-XXXX --starts 2027-01-01 --months 12 --out E:\licences\sample-2027.lic
+```
+
+`verify FILE` shows what a licence file says. To renew, sign a new file with new dates
+(a new licence id). To add a computer mid-year, sign again with `--licence-id` of the
+current licence and the extra `--machine`.
 
 ### Build the installer
 

@@ -32,6 +32,7 @@ from app.engine import imageio
 from app.fsutil import sha256_file
 from app.services.document_service import DocumentService, RecordMetadata
 from app.services.errors import ServiceError, ValidationError
+from app.services.licence_service import LicenceError
 from app.services.settings_service import SettingsService
 
 log = logging.getLogger(__name__)
@@ -172,6 +173,7 @@ class FolderWatcher(QObject):
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
         self._folder_missing = False
+        self._licence_blocked = False  # said once until scans can be imported again
 
     @property
     def folder(self) -> Path | None:
@@ -239,6 +241,11 @@ class FolderWatcher(QObject):
                 break
             try:
                 record = self.importer.take(actor, path)
+            except LicenceError as exc:  # the scans wait in the folder until a licence
+                if not self._licence_blocked:
+                    self._licence_blocked = True
+                    self.problem.emit(exc.code, "")
+                break
             except ServiceError as exc:
                 watch.failed(path)
                 self.problem.emit(exc.code or "unexpected", path.name)
@@ -246,6 +253,7 @@ class FolderWatcher(QObject):
             except OSError:
                 continue  # still being written or opened elsewhere: next time
             watch.done(path)
+            self._licence_blocked = False
             if record is not None:
                 ids.append(record.id)
         if ids:

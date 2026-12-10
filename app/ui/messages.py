@@ -177,6 +177,32 @@ MESSAGES: dict[str, str] = {
     "model_failed": QT_TRANSLATE_NOOP(
         "Messages", "The language model stopped working several times, so it is off until "
         "ArchiveScan OCR is restarted."),
+    "trial_ended": QT_TRANSLATE_NOOP(
+        "Messages", "The 30-day trial has ended, so new scans cannot be imported or read. "
+        "Every record already here can still be opened, checked, approved and exported. "
+        "To continue, install a licence (Help > Licence)."),
+    "licence_ended": QT_TRANSLATE_NOOP(
+        "Messages", "The licence for this computer has ended, so new scans cannot be "
+        "imported or read. Every record already here can still be opened, checked, "
+        "approved and exported. Install the renewed licence (Help > Licence)."),
+    "licence_damaged": QT_TRANSLATE_NOOP(
+        "Messages", "This file is not an ArchiveScan licence, or it was changed after it "
+        "was made. Use the licence file exactly as you received it."),
+    "licence_signature": QT_TRANSLATE_NOOP(
+        "Messages", "This licence file was changed after it was made, so it cannot be "
+        "used. Use the licence file exactly as you received it."),
+    "licence_unknown_key": QT_TRANSLATE_NOOP(
+        "Messages", "This licence was not made for this version of ArchiveScan OCR. Ask "
+        "your supplier for a new licence file, or install the latest version."),
+    "licence_too_new": QT_TRANSLATE_NOOP(
+        "Messages", "This licence was made for a newer version of ArchiveScan OCR. Install "
+        "the latest version, then open the licence again."),
+    "licence_other_pc": QT_TRANSLATE_NOOP(
+        "Messages", "This licence is for other computers. Send this computer's machine "
+        "code, {machine}, to your supplier and ask for a licence that includes it."),
+    "licence_unreadable": QT_TRANSLATE_NOOP(
+        "Messages", "The file {name} could not be opened. Check that it is a licence file "
+        "and that the USB drive is still plugged in."),
     "unexpected": QT_TRANSLATE_NOOP(
         "Messages", "Something went wrong. Try again. If it happens again, send the log "
         "file to your Administrator (Help > Open log folder)."),

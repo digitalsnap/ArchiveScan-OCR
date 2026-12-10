@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QPushButton,
     QStackedWidget,
     QStyle,
     QStyledItemDelegate,
@@ -47,10 +48,17 @@ from app.data.models import RecordStatus
 from app.services.auth_service import IdleTimer, Permission
 from app.services.errors import ServiceError
 from app.services.folder_watch import FolderWatcher, check_folder
+from app.services.licence_service import LicenceStatus
 from app.ui.admin_view import AdminView
 from app.ui.common import UiContext, confirm, open_folder
 from app.ui.dialogs import ChangePasswordDialog, LoginDialog
 from app.ui.import_view import ImportView
+from app.ui.licence_dialog import (
+    LicenceDialog,
+    needs_attention,
+    notice_after_sign_in,
+    short_text,
+)
 from app.ui.messages import message_for, role_label
 from app.ui.queue_view import QueueView
 from app.ui.review_editor import ReviewEditor
@@ -59,6 +67,7 @@ from app.ui.settings_view import SettingsView
 from app.ui.theme import INK, MANILA_EDGE, RAIL_EDGE, REVIEW_AMBER
 
 IDLE_CHECK_MS = 20_000
+LICENCE_CHECK_MS = 10 * 60_000  # the licence is looked at again every 10 minutes
 ACTIVITY_EVENTS = {QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress, QEvent.Type.Wheel,
                    QEvent.Type.MouseMove}
 RAIL_WIDTH = 220
@@ -201,7 +210,13 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(rail)
-        layout.addWidget(self.stack, 1)
+        column = QVBoxLayout()
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        self.licence_banner = self._build_licence_banner()
+        column.addWidget(self.licence_banner)
+        column.addWidget(self.stack, 1)
+        layout.addLayout(column, 1)
         self.stack.setContentsMargins(16, 10, 16, 6)
         self.setCentralWidget(central)
 
@@ -216,6 +231,14 @@ class MainWindow(QMainWindow):
         self._connect()
         self.go("queue")
         self.apply_watch_folder()
+        status = self.refresh_licence(fresh=True)
+        notice = notice_after_sign_in(status)
+        self.licence_text.setText(notice)
+        self.licence_banner.setVisible(bool(notice))
+        self._licence_timer = QTimer(self)
+        self._licence_timer.setInterval(LICENCE_CHECK_MS)
+        self._licence_timer.timeout.connect(lambda: self.refresh_licence(fresh=True))
+        self._licence_timer.start()
 
         self.idle = IdleTimer()
         self.idle.touch()
@@ -243,10 +266,31 @@ class MainWindow(QMainWindow):
         help_menu = self.menuBar().addMenu(self.tr("&Help"))
         logs = QAction(self.tr("Open log folder"), self)
         logs.triggered.connect(lambda: open_folder(config.log_dir()))
+        licence = QAction(self.tr("Licence…"), self)
+        licence.triggered.connect(self.show_licence)
         about = QAction(self.tr("About ArchiveScan OCR"), self)
         about.triggered.connect(self.show_about)
+        help_menu.addAction(licence)
         help_menu.addAction(logs)
         help_menu.addAction(about)
+
+    def _build_licence_banner(self) -> QFrame:
+        """The reminder under the menu after sign-in (trial or licence ending, or ended)."""
+        banner = QFrame()
+        banner.setObjectName("licenceBanner")
+        row = QHBoxLayout(banner)
+        row.setContentsMargins(12, 6, 8, 6)
+        self.licence_text = QLabel()
+        self.licence_text.setWordWrap(True)
+        row.addWidget(self.licence_text, 1)
+        details = QPushButton(self.tr("Licence…"))
+        details.clicked.connect(self.show_licence)
+        hide = QPushButton(self.tr("Hide"))
+        hide.clicked.connect(banner.hide)
+        row.addWidget(details)
+        row.addWidget(hide)
+        banner.hide()
+        return banner
 
     def _build_status_bar(self) -> None:
         bar = self.statusBar()
@@ -260,7 +304,12 @@ class MainWindow(QMainWindow):
         if not ready:
             self.engine_label.setObjectName("warning")
         self.queue_label = QLabel()
-        for widget in (self.queue_label, self.engine_label, self.user_label):
+        self.licence_button = QPushButton()
+        self.licence_button.setObjectName("licenceStatus")
+        self.licence_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.licence_button.clicked.connect(self.show_licence)
+        for widget in (self.queue_label, self.engine_label, self.licence_button,
+                       self.user_label):
             bar.addPermanentWidget(widget)
         self._update_queue_label()
 
@@ -355,6 +404,41 @@ class MainWindow(QMainWindow):
     def _on_scanner_problem(self, code: str, name: str) -> None:
         text = message_for(code, name=name)
         self.show_message(self.tr("Scanner folder: {problem}").format(problem=text))
+        if code in ("trial_ended", "licence_ended"):
+            self.refresh_licence(fresh=True)
+
+    # ----------------------------------------------------------------- licence
+    def refresh_licence(self, fresh: bool = False) -> LicenceStatus:
+        """Show the licence in the status bar and the import screen; returns it."""
+        status = self.ctx.services.licence.status(fresh=fresh)
+        button = self.licence_button
+        button.setText(short_text(status))
+        button.setToolTip(self.tr("Licence details and this computer's machine code"))
+        button.setObjectName("licenceWarning" if needs_attention(status) else "licenceStatus")
+        button.style().unpolish(button)
+        button.style().polish(button)
+        if self.import_view is not None:
+            self.import_view.show_licence("" if status.allows_new_work else self.tr(
+                "New scans cannot be imported or read until a licence is installed "
+                "(Help > Licence)."))
+        return status
+
+    def show_licence(self) -> None:
+        """Help > Licence."""
+        dialog = LicenceDialog(self.ctx, self)
+        dialog.installed.connect(self._on_licence_installed)
+        dialog.exec()
+
+    def _on_licence_installed(self) -> None:
+        status = self.refresh_licence(fresh=True)
+        notice = notice_after_sign_in(status)
+        self.licence_text.setText(notice)
+        self.licence_banner.setVisible(bool(notice))
+        if status.allows_new_work:
+            started = self.ctx.jobs.enqueue_pending()
+            if started:
+                self.show_message(self.tr("Reading {n} waiting record(s).").format(n=started))
+        self.queue.schedule_refresh()
 
     def _on_record_changed(self, _record_id: int) -> None:
         self.queue.schedule_refresh()

@@ -799,3 +799,58 @@ def test_self_test_command_reports_working_install(engine, tmp_path) -> None:
     ai = json.loads(result.stdout)["ai"]
     assert ai["word_lists"] > 100000  # read from the bundled Tesseract language files
     assert ai["installed"] == (find_ai_pack() is not None) and "probe" not in ai
+
+
+# --------------------------------------------------------------------------- licence
+def test_licence_screen_status_bar_and_read_only_import(session, qtbot, tmp_path,
+                                                        monkeypatch) -> None:
+    from app.licensing import ed25519
+    from app.licensing.licence import make_licence_text
+    from app.services.licence_service import TRIAL_DAYS, LicenceService
+    from app.ui.licence_dialog import LicenceDialog
+
+    services, _jobs, users, context = session
+    seed = bytes(range(32))
+    day = {"now": dt.datetime(2027, 1, 4, 12, tzinfo=dt.UTC)}
+    licence = LicenceService(services.db, clock=lambda: day["now"],
+                             machine=lambda: "71P0-1PKQ-QMGM-W9VT",
+                             trusted={1: ed25519.public_key(seed)},
+                             state_file=tmp_path / "licence-state.json")
+    services.licence = licence
+    services.documents.licence = licence
+
+    window = MainWindow(context(users["admin"]))
+    qtbot.addWidget(window)
+    assert window.licence_button.text() == "Trial: 30 day(s) left"
+    assert window.licence_banner.isHidden() and window.import_view.licence_note.isHidden()
+
+    day["now"] += dt.timedelta(days=TRIAL_DAYS)
+    status = window.refresh_licence(fresh=True)
+    assert not status.allows_new_work
+    assert window.licence_button.objectName() == "licenceWarning"
+    view = window.import_view
+    assert not view.licence_note.isHidden() and "Help > Licence" in view.licence_note.text()
+    view.add_paths([_scan(tmp_path / "in", "late.png")])
+    assert not view.import_button.isEnabled()
+    late = MainWindow(context(users["encoder"]))       # signs in after the trial
+    qtbot.addWidget(late)
+    assert not late.licence_banner.isHidden() and "Help > Licence" in late.licence_text.text()
+
+    dialog = LicenceDialog(context(users["admin"]))
+    qtbot.addWidget(dialog)
+    assert dialog.code.text() == "71P0-1PKQ-QMGM-W9VT" and not dialog.install_button.isHidden()
+    dialog.installed.connect(window._on_licence_installed)
+    file = tmp_path / "office.lic"
+    file.write_text(make_licence_text({
+        "licence_id": "4f1c2a5e-0000-4000-8000-000000000001", "customer": "Sample Office",
+        "plan": "Office", "pcs": 1, "machines": ["71P0-1PKQ-QMGM-W9VT"],
+        "starts": "2027-01-01", "ends": "2027-12-31", "issued": "2026-12-20T00:00:00+00:00"},
+        seed, 1), encoding="utf-8")
+    monkeypatch.setattr(QMessageBox, "information", lambda *_args: None)
+    assert dialog.install(file)
+    assert dialog.customer.text() == "Sample Office"
+    assert window.licence_button.text() == "Licensed until 2027-12-31"
+    assert view.licence_note.isHidden() and view.import_button.isEnabled()
+    encoder_view = LicenceDialog(context(users["encoder"]))
+    qtbot.addWidget(encoder_view)
+    assert encoder_view.install_button.isHidden()

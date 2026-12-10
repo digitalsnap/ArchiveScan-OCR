@@ -155,6 +155,10 @@ If you are sure no other copy is running (for example after a power cut on anoth
         <source>Redaction marks changed</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Licence installed</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AuditTab</name>
@@ -463,6 +467,124 @@ Records will be stored in:
     </message>
 </context>
 <context>
+    <name>Licence</name>
+    <message>
+        <source>Trial: {n} day(s) left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trial ended: no new scans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Licence ends in {n} day(s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Licensed until {date}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Licence ended: {n} day(s) to renew</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Licence ended: no new scans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer is on the 30-day trial. Everything works until {date} ({n} day(s) left). To keep importing and reading scans after that, install a licence.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer is licensed until {date} ({n} day(s) left).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renew before then, so new scans can still be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The licence ended on {end}. Everything still works until {grace} while the renewal goes through ({n} day(s) left). Install the renewed licence before then.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The licence installed in this archive is for other computers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer&apos;s date looks wrong: it is earlier than a date ArchiveScan OCR has already seen. Set the correct date and time in Windows.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>LicenceDialog</name>
+    <message>
+        <source>Licence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Licensed to:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plan:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Computers:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Covers:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer&apos;s machine code:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When you buy or renew, send this code to your supplier. The licence file you get back names the computers it covers. ArchiveScan OCR never connects to the internet to check it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open licence file…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An Administrator installs licence files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} (this computer is one of them)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{start} to {end}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open licence file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Licence files (*.lic);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The licence is installed. This computer is licensed until {date}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>LoginDialog</name>
     <message>
         <source>Sign in - {app}</source>
@@ -544,7 +666,15 @@ Records will be stored in:
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Licence…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>About ArchiveScan OCR</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -565,6 +695,18 @@ Records will be stored in:
     </message>
     <message>
         <source>Scanner folder: {problem}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Licence details and this computer&apos;s machine code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New scans cannot be imported or read until a licence is installed (Help &gt; Licence).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading {n} waiting record(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -849,6 +991,38 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>The language model stopped working several times, so it is off until ArchiveScan OCR is restarted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The 30-day trial has ended, so new scans cannot be imported or read. Every record already here can still be opened, checked, approved and exported. To continue, install a licence (Help &gt; Licence).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The licence for this computer has ended, so new scans cannot be imported or read. Every record already here can still be opened, checked, approved and exported. Install the renewed licence (Help &gt; Licence).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This file is not an ArchiveScan licence, or it was changed after it was made. Use the licence file exactly as you received it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This licence file was changed after it was made, so it cannot be used. Use the licence file exactly as you received it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This licence was not made for this version of ArchiveScan OCR. Ask your supplier for a new licence file, or install the latest version.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This licence was made for a newer version of ArchiveScan OCR. Install the latest version, then open the licence again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This licence is for other computers. Send this computer&apos;s machine code, {machine}, to your supplier and ask for a licence that includes it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file {name} could not be opened. Check that it is a licence file and that the USB drive is still plugged in.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

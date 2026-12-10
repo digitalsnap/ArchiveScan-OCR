@@ -63,6 +63,11 @@ class ImportView(QWidget):
         self.watch_label = hint("")
         self.watch_label.hide()
         layout.addWidget(self.watch_label)
+        self.licence_note = QLabel()  # the trial or licence has ended: no new scans
+        self.licence_note.setObjectName("note")
+        self.licence_note.setWordWrap(True)
+        self.licence_note.hide()
+        layout.addWidget(self.licence_note)
 
         buttons = QHBoxLayout()
         for text, slot in ((self.tr("Add files…"), self.add_files_dialog),
@@ -128,6 +133,12 @@ class ImportView(QWidget):
         self._refresh()
 
     # ----------------------------------------------------------------- files
+    def show_licence(self, text: str) -> None:
+        """Say why new scans cannot be imported now ("": they can)."""
+        self.licence_note.setText(text)
+        self.licence_note.setVisible(bool(text))
+        self._refresh()
+
     def show_watch(self, folder: Path | None) -> None:
         """Say which scanner folder this computer imports from (None: none)."""
         self.watch_label.setText(self.tr(
@@ -204,7 +215,7 @@ class ImportView(QWidget):
         pages = sum(info.pages for info in self.files)
         self.summary.setText(self.tr("{files} file(s), {pages} page(s)").format(
             files=len(self.files), pages=pages) if self.files else "")
-        self.import_button.setEnabled(bool(self.files))
+        self.import_button.setEnabled(bool(self.files) and self.licence_note.isHidden())
 
     # ----------------------------------------------------------------- drag and drop
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:

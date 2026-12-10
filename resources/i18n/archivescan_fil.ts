@@ -156,6 +156,10 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
             <source>Redaction marks changed</source>
             <translation type="unfinished">Binago ang mga marka ng pagtatakip</translation>
         </message>
+        <message>
+            <source>Licence installed</source>
+            <translation type="unfinished">Na-install ang lisensya</translation>
+        </message>
     </context>
     <context>
         <name>AuditTab</name>
@@ -468,6 +472,124 @@ Dito itatago ang mga rekord:
         </message>
     </context>
     <context>
+        <name>Licence</name>
+        <message>
+            <source>Trial: {n} day(s) left</source>
+            <translation type="unfinished">Trial: {n} araw pa</translation>
+        </message>
+        <message>
+            <source>Trial ended: no new scans</source>
+            <translation type="unfinished">Tapos na ang trial: walang bagong scan</translation>
+        </message>
+        <message>
+            <source>Licence ends in {n} day(s)</source>
+            <translation type="unfinished">Matatapos ang lisensya sa loob ng {n} araw</translation>
+        </message>
+        <message>
+            <source>Licensed until {date}</source>
+            <translation type="unfinished">Lisensyado hanggang {date}</translation>
+        </message>
+        <message>
+            <source>Licence ended: {n} day(s) to renew</source>
+            <translation type="unfinished">Tapos na ang lisensya: {n} araw para mag-renew</translation>
+        </message>
+        <message>
+            <source>Licence ended: no new scans</source>
+            <translation type="unfinished">Tapos na ang lisensya: walang bagong scan</translation>
+        </message>
+        <message>
+            <source>This computer is on the 30-day trial. Everything works until {date} ({n} day(s) left). To keep importing and reading scans after that, install a licence.</source>
+            <translation type="unfinished">Naka-30 araw na trial ang computer na ito. Gumagana ang lahat hanggang {date} ({n} araw pa). Para patuloy na makapag-import at makabasa ng scan pagkatapos nito, mag-install ng lisensya.</translation>
+        </message>
+        <message>
+            <source>This computer is licensed until {date} ({n} day(s) left).</source>
+            <translation type="unfinished">Lisensyado ang computer na ito hanggang {date} ({n} araw pa).</translation>
+        </message>
+        <message>
+            <source>Renew before then, so new scans can still be read.</source>
+            <translation type="unfinished">Mag-renew bago noon, para mabasa pa rin ang mga bagong scan.</translation>
+        </message>
+        <message>
+            <source>The licence ended on {end}. Everything still works until {grace} while the renewal goes through ({n} day(s) left). Install the renewed licence before then.</source>
+            <translation type="unfinished">Natapos ang lisensya noong {end}. Gumagana pa rin ang lahat hanggang {grace} habang inaasikaso ang renewal ({n} araw pa). I-install ang na-renew na lisensya bago noon.</translation>
+        </message>
+        <message>
+            <source>The licence installed in this archive is for other computers.</source>
+            <translation type="unfinished">Para sa ibang computer ang lisensyang naka-install sa archive na ito.</translation>
+        </message>
+        <message>
+            <source>This computer's date looks wrong: it is earlier than a date ArchiveScan OCR has already seen. Set the correct date and time in Windows.</source>
+            <translation type="unfinished">Mukhang mali ang petsa ng computer na ito: mas maaga ito sa petsang nakita na ng ArchiveScan OCR. Itama ang petsa at oras sa Windows.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LicenceDialog</name>
+        <message>
+            <source>Licence</source>
+            <translation type="unfinished">Lisensya</translation>
+        </message>
+        <message>
+            <source>Licensed to:</source>
+            <translation type="unfinished">Lisensyado kay:</translation>
+        </message>
+        <message>
+            <source>Plan:</source>
+            <translation type="unfinished">Plano:</translation>
+        </message>
+        <message>
+            <source>Computers:</source>
+            <translation type="unfinished">Mga computer:</translation>
+        </message>
+        <message>
+            <source>Covers:</source>
+            <translation type="unfinished">Saklaw:</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation type="unfinished">Kopyahin</translation>
+        </message>
+        <message>
+            <source>This computer's machine code:</source>
+            <translation type="unfinished">Machine code ng computer na ito:</translation>
+        </message>
+        <message>
+            <source>When you buy or renew, send this code to your supplier. The licence file you get back names the computers it covers. ArchiveScan OCR never connects to the internet to check it.</source>
+            <translation type="unfinished">Kapag bumili o nag-renew, ipadala ang code na ito sa inyong supplier. Nakasulat sa licence file na matatanggap ninyo ang mga computer na saklaw nito. Hindi kumokonekta sa internet ang ArchiveScan OCR para suriin ito.</translation>
+        </message>
+        <message>
+            <source>Open licence file…</source>
+            <translation type="unfinished">Buksan ang licence file…</translation>
+        </message>
+        <message>
+            <source>An Administrator installs licence files.</source>
+            <translation type="unfinished">Administrator ang nag-i-install ng mga licence file.</translation>
+        </message>
+        <message>
+            <source>{n} (this computer is one of them)</source>
+            <translation type="unfinished">{n} (kasama ang computer na ito)</translation>
+        </message>
+        <message>
+            <source>{start} to {end}</source>
+            <translation type="unfinished">{start} hanggang {end}</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation type="unfinished">Nakopya na</translation>
+        </message>
+        <message>
+            <source>Open licence file</source>
+            <translation type="unfinished">Buksan ang licence file</translation>
+        </message>
+        <message>
+            <source>Licence files (*.lic);;All files (*)</source>
+            <translation type="unfinished">Mga licence file (*.lic);;Lahat ng file (*)</translation>
+        </message>
+        <message>
+            <source>The licence is installed. This computer is licensed until {date}.</source>
+            <translation type="unfinished">Na-install na ang lisensya. Lisensyado ang computer na ito hanggang {date}.</translation>
+        </message>
+    </context>
+    <context>
         <name>LoginDialog</name>
         <message>
             <source>Sign in - {app}</source>
@@ -549,8 +671,16 @@ Dito itatago ang mga rekord:
             <translation type="unfinished">Buksan ang folder ng log</translation>
         </message>
         <message>
+            <source>Licence…</source>
+            <translation type="unfinished">Lisensya…</translation>
+        </message>
+        <message>
             <source>About ArchiveScan OCR</source>
             <translation type="unfinished">Tungkol sa ArchiveScan OCR</translation>
+        </message>
+        <message>
+            <source>Hide</source>
+            <translation type="unfinished">Itago</translation>
         </message>
         <message>
             <source>Signed in: {name} ({role})</source>
@@ -571,6 +701,18 @@ Dito itatago ang mga rekord:
         <message>
             <source>Scanner folder: {problem}</source>
             <translation type="unfinished">Scanner folder: {problem}</translation>
+        </message>
+        <message>
+            <source>Licence details and this computer's machine code</source>
+            <translation type="unfinished">Detalye ng lisensya at machine code ng computer na ito</translation>
+        </message>
+        <message>
+            <source>New scans cannot be imported or read until a licence is installed (Help &gt; Licence).</source>
+            <translation type="unfinished">Hindi makakapag-import o makababasa ng bagong scan hangga't walang naka-install na lisensya (Tulong &gt; Lisensya).</translation>
+        </message>
+        <message>
+            <source>Reading {n} waiting record(s).</source>
+            <translation type="unfinished">Binabasa ang {n} naghihintay na rekord.</translation>
         </message>
         <message>
             <source>A record could not be read. See the Work queue.</source>
@@ -860,6 +1002,38 @@ Archive: {archive}</translation>
         <message>
             <source>The language model stopped working several times, so it is off until ArchiveScan OCR is restarted.</source>
             <translation type="unfinished">Ilang beses nang huminto ang language model, kaya naka-off ito hanggang muling buksan ang ArchiveScan OCR.</translation>
+        </message>
+        <message>
+            <source>The 30-day trial has ended, so new scans cannot be imported or read. Every record already here can still be opened, checked, approved and exported. To continue, install a licence (Help &gt; Licence).</source>
+            <translation type="unfinished">Tapos na ang 30 araw na trial, kaya hindi na makapag-import o makabasa ng bagong scan. Mabubuksan, masusuri, maaaprubahan at mai-e-export pa rin ang bawat rekord na narito na. Para magpatuloy, mag-install ng lisensya (Tulong &gt; Lisensya).</translation>
+        </message>
+        <message>
+            <source>The licence for this computer has ended, so new scans cannot be imported or read. Every record already here can still be opened, checked, approved and exported. Install the renewed licence (Help &gt; Licence).</source>
+            <translation type="unfinished">Tapos na ang lisensya ng computer na ito, kaya hindi na makapag-import o makabasa ng bagong scan. Mabubuksan, masusuri, maaaprubahan at mai-e-export pa rin ang bawat rekord na narito na. I-install ang na-renew na lisensya (Tulong &gt; Lisensya).</translation>
+        </message>
+        <message>
+            <source>This file is not an ArchiveScan licence, or it was changed after it was made. Use the licence file exactly as you received it.</source>
+            <translation type="unfinished">Hindi ito lisensya ng ArchiveScan, o binago ito pagkatapos gawin. Gamitin ang licence file nang eksakto kung paano ninyo ito natanggap.</translation>
+        </message>
+        <message>
+            <source>This licence file was changed after it was made, so it cannot be used. Use the licence file exactly as you received it.</source>
+            <translation type="unfinished">Binago ang licence file na ito pagkatapos gawin, kaya hindi ito magagamit. Gamitin ang licence file nang eksakto kung paano ninyo ito natanggap.</translation>
+        </message>
+        <message>
+            <source>This licence was not made for this version of ArchiveScan OCR. Ask your supplier for a new licence file, or install the latest version.</source>
+            <translation type="unfinished">Hindi ginawa ang lisensyang ito para sa bersyong ito ng ArchiveScan OCR. Humingi ng bagong licence file sa inyong supplier, o i-install ang pinakabagong bersyon.</translation>
+        </message>
+        <message>
+            <source>This licence was made for a newer version of ArchiveScan OCR. Install the latest version, then open the licence again.</source>
+            <translation type="unfinished">Ginawa ang lisensyang ito para sa mas bagong bersyon ng ArchiveScan OCR. I-install ang pinakabagong bersyon, saka buksan muli ang lisensya.</translation>
+        </message>
+        <message>
+            <source>This licence is for other computers. Send this computer's machine code, {machine}, to your supplier and ask for a licence that includes it.</source>
+            <translation type="unfinished">Para sa ibang computer ang lisensyang ito. Ipadala ang machine code ng computer na ito, {machine}, sa inyong supplier at humingi ng lisensyang kasama ito.</translation>
+        </message>
+        <message>
+            <source>The file {name} could not be opened. Check that it is a licence file and that the USB drive is still plugged in.</source>
+            <translation type="unfinished">Hindi mabuksan ang file na {name}. Tiyaking licence file ito at nakasaksak pa ang USB drive.</translation>
         </message>
         <message>
             <source>Something went wrong. Try again. If it happens again, send the log file to your Administrator (Help &gt; Open log folder).</source>

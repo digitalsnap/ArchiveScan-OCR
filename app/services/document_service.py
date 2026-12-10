@@ -12,6 +12,7 @@ import stat
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Protocol
 
 from app.data.db import Database
 from app.data.models import (
@@ -82,13 +83,36 @@ def fts_query(text: str) -> str:
     return " ".join(f'"{t}"*' for t in tokens)
 
 
+class NewWorkGate(Protocol):
+    """Says whether new scans may be imported and read (the licence; see licence_service)."""
+
+    def allows_new_work(self) -> bool:
+        """True while new scans may be imported and read."""
+        ...
+
+    def check_new_work(self) -> None:
+        """Raise a ServiceError when they may not."""
+        ...
+
+
 class DocumentService:
     """Owns records, pages, versions and the archive folder layout."""
 
-    def __init__(self, db: Database, archive_root: Path, clock: Clock = utcnow) -> None:
+    def __init__(self, db: Database, archive_root: Path, clock: Clock = utcnow,
+                 licence: NewWorkGate | None = None) -> None:
         self.db = db
         self.archive_root = Path(archive_root)
         self.clock = clock
+        self.licence = licence
+
+    def check_new_work(self) -> None:
+        """Raise LicenceError when the licence does not allow importing or reading now."""
+        if self.licence is not None:
+            self.licence.check_new_work()
+
+    def may_read(self) -> bool:
+        """True when records waiting in the queue may be read now."""
+        return self.licence is None or self.licence.allows_new_work()
 
     # ----------------------------------------------------------------- paths
     def abs_path(self, relative: str) -> Path:
@@ -142,6 +166,7 @@ class DocumentService:
         the audit how the files came (``scanner_folder``); "" for a person's import.
         """
         require(actor, Permission.IMPORT)
+        self.check_new_work()
         if not files:
             raise ValidationError("no_files")
         meta = meta.normalised()
@@ -507,6 +532,7 @@ class DocumentService:
     def retry(self, actor: User, record_id: int) -> Record:
         """Queue a failed record for OCR again."""
         require(actor, Permission.IMPORT)
+        self.check_new_work()
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
             return self._bump(conn, record, [RecordStatus.FAILED],

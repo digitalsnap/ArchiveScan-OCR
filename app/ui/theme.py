@@ -196,6 +196,18 @@ QSplitter::handle:hover {{ background: {RULE}; }}
 QStatusBar {{ background: {MANILA_PALE}; border-top: 1px solid {MANILA_RULE}; }}
 QStatusBar::item {{ border: none; }}
 QStatusBar QLabel {{ color: #4E4229; padding: 2px 10px; }}
+QStatusBar QPushButton#licenceStatus {{
+    background: transparent; border: none; color: #4E4229; padding: 2px 10px; min-height: 0;
+    text-decoration: underline;
+}}
+QStatusBar QPushButton#licenceWarning {{
+    background: #FCF3DC; border: 1px solid #E2C26E; border-radius: 3px; color: #5E3F00;
+    padding: 1px 9px; min-height: 0; text-decoration: underline;
+}}
+QFrame#licenceBanner {{
+    background: #FCF3DC; border: 1px solid #E2C26E; border-radius: 3px;
+}}
+QFrame#licenceBanner QLabel {{ color: #5E3F00; }}
 
 QToolTip {{ background: {INK}; color: white; border: none; padding: 4px 8px; }}
 

@@ -135,7 +135,15 @@ class ProcessingService:
 
     def process_record(self, record_id: int, progress: Progress | None = None,
                        cancel: threading.Event | None = None) -> RecordStatus:
-        """OCR every page of a record. Returns the record's resulting status."""
+        """OCR every page of a record. Returns the record's resulting status.
+
+        While the licence does not allow reading, the record is left waiting (``imported``)
+        until a licence is installed."""
+        if not self.documents.may_read():
+            try:
+                return self.documents.get_record(record_id).status
+            except NotFoundError:
+                return RecordStatus.FAILED
         record = self.claim(record_id)
         if record is None:
             try:

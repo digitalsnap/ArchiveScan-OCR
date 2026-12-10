@@ -3,6 +3,28 @@
 What changed in each version of ArchiveScan OCR, newest first. The version is shown in
 Help > About, in the installer's file name, and in the program's file properties.
 
+## 0.11.0 (2026-12-11)
+
+**Subscription licence and 30-day trial**
+
+- A new copy works fully for 30 days. **Help › Licence** shows how many days are left,
+  the licence details, and this computer's **machine code** (with a Copy button): send
+  that code to your supplier when you buy or renew.
+- A licence is a small file (`.lic`) that names the computers it covers and its first
+  and last day. An Administrator opens it in **Help › Licence › Open licence file…**.
+  The program never connects to the internet to check it; a file changed by hand is
+  refused.
+- The status bar shows the trial or licence. From 30 days before the end date it turns
+  yellow, and in the last week a reminder shows after sign-in.
+- For 14 days after the end date everything still works, so a renewal still going
+  through purchasing does not stop the office.
+- After the trial or licence ends, nothing is locked away: every record can still be
+  opened, corrected, approved, searched, exported and printed. Only importing new scans
+  and reading them stop. Records already imported wait in the Work queue and are read
+  as soon as a licence is installed; scans in the scanner folder stay there until then.
+- Setting the computer's date back does not bring a trial or licence back.
+- Installing a licence is written to the audit log.
+
 ## 0.10.1 (2026-12-10)
 
 **The mirror copy copies screen pictures more exactly**

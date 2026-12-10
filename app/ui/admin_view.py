@@ -71,6 +71,7 @@ ACTION_LABELS = {
     AuditAction.AI_CORRECT: QT_TRANSLATE_NOOP("Audit", "Corrected automatically"),
     AuditAction.PAGES: QT_TRANSLATE_NOOP("Audit", "Pages changed"),
     AuditAction.REDACT: QT_TRANSLATE_NOOP("Audit", "Redaction marks changed"),
+    AuditAction.LICENCE_INSTALL: QT_TRANSLATE_NOOP("Audit", "Licence installed"),
 }
 
 

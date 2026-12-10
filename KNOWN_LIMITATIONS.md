@@ -1,4 +1,4 @@
-# Known limitations (v0.10.1)
+# Known limitations (v0.11.0)
 
 ## Reading text
 
@@ -248,6 +248,13 @@
 
 ## Program
 
+- **Licences are per computer, checked offline.** A licence names the machine codes of the
+  computers it covers. The code comes from Windows' own installation id, so it changes
+  when Windows is reinstalled (ask the supplier for a replacement licence). Records stay
+  usable without a licence; only importing and reading new scans stop. The licence is
+  kept in the archive folder: an archive opened on a computer the licence does not name
+  runs on that computer's own trial. The check guards against honest mistakes and casual
+  copying; someone who changes the program itself can get around it.
 - **No sync, web portal or online accounts (SaaS).** Out of scope for this version. The
   database is ready for it (every row has a `uuid` and `version`, and every change writes
   an `outbox` row), but nothing reads the outbox yet.

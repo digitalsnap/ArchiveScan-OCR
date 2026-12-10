@@ -94,7 +94,7 @@ def test_migrating_a_0_3_database_keeps_records_and_versions(tmp_path: Path) -> 
         conn.execute("INSERT INTO versions (uuid, record_id, version_no, source, content_json,"
                      " plain_text, created_at) VALUES ('v1', 1, 1, 'ocr', '{}', 'text', 'now')")
     new = Database(tmp_path / "a.db")
-    assert new.migrate() == 4
+    assert new.migrate() == 5
     with new.read() as conn:
         row = conn.execute("SELECT queued_at, ai_state, created_at FROM records").fetchone()
         assert row["queued_at"] == row["created_at"] and row["ai_state"] == "none"

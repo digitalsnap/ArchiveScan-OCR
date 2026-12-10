@@ -829,4 +829,97 @@ TRANSLATIONS: dict[str, str] = {
     "Add from a text file": "Idagdag mula sa text file",
     "Text files (*.txt *.csv)": "Mga text file (*.txt *.csv)",
     "Choose the scanner folder": "Piliin ang scanner folder",
+    # --- licence and trial (0.11.0)
+    "Licence": "Lisensya",
+    "Licence…": "Lisensya…",
+    "Licence installed": "Na-install ang lisensya",
+    "Licensed to:": "Lisensyado kay:",
+    "Plan:": "Plano:",
+    "Computers:": "Mga computer:",
+    "Covers:": "Saklaw:",
+    "Copy": "Kopyahin",
+    "Copied": "Nakopya na",
+    "Hide": "Itago",
+    "This computer's machine code:": "Machine code ng computer na ito:",
+    "When you buy or renew, send this code to your supplier. The licence file you get back "
+    "names the computers it covers. ArchiveScan OCR never connects to the internet to check it.":
+        "Kapag bumili o nag-renew, ipadala ang code na ito sa inyong supplier. Nakasulat sa "
+        "licence file na matatanggap ninyo ang mga computer na saklaw nito. Hindi kumokonekta "
+        "sa internet ang ArchiveScan OCR para suriin ito.",
+    "Open licence file…": "Buksan ang licence file…",
+    "Open licence file": "Buksan ang licence file",
+    "Licence files (*.lic);;All files (*)": "Mga licence file (*.lic);;Lahat ng file (*)",
+    "An Administrator installs licence files.":
+        "Administrator ang nag-i-install ng mga licence file.",
+    "{n} (this computer is one of them)": "{n} (kasama ang computer na ito)",
+    "{start} to {end}": "{start} hanggang {end}",
+    "The licence is installed. This computer is licensed until {date}.":
+        "Na-install na ang lisensya. Lisensyado ang computer na ito hanggang {date}.",
+    "Licence details and this computer's machine code":
+        "Detalye ng lisensya at machine code ng computer na ito",
+    "Reading {n} waiting record(s).": "Binabasa ang {n} naghihintay na rekord.",
+    "Trial: {n} day(s) left": "Trial: {n} araw pa",
+    "Trial ended: no new scans": "Tapos na ang trial: walang bagong scan",
+    "Licence ends in {n} day(s)": "Matatapos ang lisensya sa loob ng {n} araw",
+    "Licensed until {date}": "Lisensyado hanggang {date}",
+    "Licence ended: {n} day(s) to renew": "Tapos na ang lisensya: {n} araw para mag-renew",
+    "Licence ended: no new scans": "Tapos na ang lisensya: walang bagong scan",
+    "This computer is on the 30-day trial. Everything works until {date} ({n} day(s) left). "
+    "To keep importing and reading scans after that, install a licence.":
+        "Naka-30 araw na trial ang computer na ito. Gumagana ang lahat hanggang {date} ({n} "
+        "araw pa). Para patuloy na makapag-import at makabasa ng scan pagkatapos nito, "
+        "mag-install ng lisensya.",
+    "This computer is licensed until {date} ({n} day(s) left).":
+        "Lisensyado ang computer na ito hanggang {date} ({n} araw pa).",
+    "Renew before then, so new scans can still be read.":
+        "Mag-renew bago noon, para mabasa pa rin ang mga bagong scan.",
+    "The licence ended on {end}. Everything still works until {grace} while the renewal goes "
+    "through ({n} day(s) left). Install the renewed licence before then.":
+        "Natapos ang lisensya noong {end}. Gumagana pa rin ang lahat hanggang {grace} habang "
+        "inaasikaso ang renewal ({n} araw pa). I-install ang na-renew na lisensya bago noon.",
+    "The licence installed in this archive is for other computers.":
+        "Para sa ibang computer ang lisensyang naka-install sa archive na ito.",
+    "This computer's date looks wrong: it is earlier than a date ArchiveScan OCR has already "
+    "seen. Set the correct date and time in Windows.":
+        "Mukhang mali ang petsa ng computer na ito: mas maaga ito sa petsang nakita na ng "
+        "ArchiveScan OCR. Itama ang petsa at oras sa Windows.",
+    "The 30-day trial has ended, so new scans cannot be imported or read. Every record "
+    "already here can still be opened, checked, approved and exported. To continue, install "
+    "a licence (Help > Licence).":
+        "Tapos na ang 30 araw na trial, kaya hindi na makapag-import o makabasa ng bagong "
+        "scan. Mabubuksan, masusuri, maaaprubahan at mai-e-export pa rin ang bawat rekord na "
+        "narito na. Para magpatuloy, mag-install ng lisensya (Tulong > Lisensya).",
+    "The licence for this computer has ended, so new scans cannot be imported or read. Every "
+    "record already here can still be opened, checked, approved and exported. Install the "
+    "renewed licence (Help > Licence).":
+        "Tapos na ang lisensya ng computer na ito, kaya hindi na makapag-import o makabasa ng "
+        "bagong scan. Mabubuksan, masusuri, maaaprubahan at mai-e-export pa rin ang bawat "
+        "rekord na narito na. I-install ang na-renew na lisensya (Tulong > Lisensya).",
+    "This file is not an ArchiveScan licence, or it was changed after it was made. Use the "
+    "licence file exactly as you received it.":
+        "Hindi ito lisensya ng ArchiveScan, o binago ito pagkatapos gawin. Gamitin ang licence "
+        "file nang eksakto kung paano ninyo ito natanggap.",
+    "This licence file was changed after it was made, so it cannot be used. Use the licence "
+    "file exactly as you received it.":
+        "Binago ang licence file na ito pagkatapos gawin, kaya hindi ito magagamit. Gamitin "
+        "ang licence file nang eksakto kung paano ninyo ito natanggap.",
+    "This licence was not made for this version of ArchiveScan OCR. Ask your supplier for a "
+    "new licence file, or install the latest version.":
+        "Hindi ginawa ang lisensyang ito para sa bersyong ito ng ArchiveScan OCR. Humingi ng "
+        "bagong licence file sa inyong supplier, o i-install ang pinakabagong bersyon.",
+    "This licence was made for a newer version of ArchiveScan OCR. Install the latest "
+    "version, then open the licence again.":
+        "Ginawa ang lisensyang ito para sa mas bagong bersyon ng ArchiveScan OCR. I-install "
+        "ang pinakabagong bersyon, saka buksan muli ang lisensya.",
+    "This licence is for other computers. Send this computer's machine code, {machine}, to "
+    "your supplier and ask for a licence that includes it.":
+        "Para sa ibang computer ang lisensyang ito. Ipadala ang machine code ng computer na "
+        "ito, {machine}, sa inyong supplier at humingi ng lisensyang kasama ito.",
+    "The file {name} could not be opened. Check that it is a licence file and that the USB "
+    "drive is still plugged in.":
+        "Hindi mabuksan ang file na {name}. Tiyaking licence file ito at nakasaksak pa ang "
+        "USB drive.",
+    "New scans cannot be imported or read until a licence is installed (Help > Licence).":
+        "Hindi makakapag-import o makababasa ng bagong scan hangga't walang naka-install na "
+        "lisensya (Tulong > Lisensya).",
 }

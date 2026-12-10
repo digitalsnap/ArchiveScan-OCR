@@ -27,7 +27,12 @@ from app.services.audit import AuditAction
 from app.services.auth_service import Permission, require
 from app.services.common import Clock, iso, new_uuid, queue_stamp, utcnow, write_outbox
 from app.services.document_service import DocumentService
-from app.services.errors import ConflictError, InvalidStateError, ValidationError
+from app.services.errors import (
+    ConflictError,
+    InvalidStateError,
+    ServiceError,
+    ValidationError,
+)
 
 ALLOWED = (RecordStatus.IMPORTED, RecordStatus.FAILED, RecordStatus.NEEDS_REVIEW,
            RecordStatus.RETURNED)
@@ -76,6 +81,11 @@ class PageService:
         """Put the record's pages as ``edits`` say. Returns the record; its status is
         ``imported`` when pages are to be read again (queue it)."""
         require(actor, Permission.EDIT)
+        try:  # asked before the transaction: the licence check may write its dates
+            self.documents.check_new_work()
+            blocked: ServiceError | None = None
+        except ServiceError as exc:
+            blocked = exc
         stamp = iso(self.clock())
         with self.db.transaction() as conn:
             record = self.documents._get(conn, record_id)
@@ -137,6 +147,8 @@ class PageService:
                 counts.setdefault("read_again", sum(read.values()))
             sets: dict[str, object] = {}
             if reading:
+                if blocked is not None:  # nothing is changed when it may not be read
+                    raise blocked
                 sets = {"status": str(RecordStatus.IMPORTED), "error": None,
                         "queued_at": queue_stamp(self.clock())}
                 # a person is at work on this record: no automatic correction and sending

@@ -41,6 +41,7 @@ class AuditAction:
     SETTINGS_CHANGE = "settings_change"
     PAGES = "pages_change"
     REDACT = "redaction_change"
+    LICENCE_INSTALL = "licence_install"
 
 
 def write_audit(conn: sqlite3.Connection, actor: User | None, action: str,
