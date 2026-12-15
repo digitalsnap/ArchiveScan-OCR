@@ -11,6 +11,7 @@ from app import config
 from app.data.db import Database
 from app.engine.ocr.base import EngineUnavailableError, OcrEngine
 from app.services.auth_service import AuthService
+from app.services.checking_service import CheckingService
 from app.services.correction import CorrectionService
 from app.services.document_service import DocumentService
 from app.services.export_service import ExportService
@@ -45,6 +46,7 @@ class Services:
     pages: PageService
     redactions: RedactionService
     licence: LicenceService
+    checking: CheckingService
 
     def engine_status(self) -> tuple[bool, str]:
         """(ready, description) for the status bar and Settings."""
@@ -81,4 +83,5 @@ def open_archive(archive_root: Path,
         pages=PageService(db, documents),
         redactions=RedactionService(db, documents, settings),
         licence=licence,
+        checking=CheckingService(db),
     )

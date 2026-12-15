@@ -4,8 +4,11 @@ tab, how the Word and PDF copy will look), workflow buttons below."""
 from __future__ import annotations
 
 import dataclasses
+import datetime as dt
 import logging
+import sqlite3
 import threading
+import time
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -39,6 +42,7 @@ from app.engine.document import EditableDocument
 from app.engine.exporters.doc_converter import DocConversionError
 from app.engine.ocr.base import OcrWord
 from app.services.auth_service import Permission
+from app.services.checking_service import ActiveTime
 from app.services.errors import ServiceError, ValidationError
 from app.services.export_service import ExportResult
 from app.services.page_service import ALLOWED as PAGE_STATUSES
@@ -103,6 +107,10 @@ class ReviewEditor(QWidget):
         self._mirror_cache: dict[MirrorKey, object] = {}
         self._mirror_ready = _MirrorReady()  # no parent: it outlives a worker still running
         self._mirror_ready.done.connect(self._mirror_made, Qt.ConnectionType.QueuedConnection)
+        # checking time: counted while the person works on a record they can change
+        self._checking = ActiveTime()
+        self._checking_record: int | None = None
+        self._checking_since: dt.datetime | None = None
 
         self.stack = QStackedWidget()
         empty = QWidget()
@@ -324,6 +332,7 @@ class ReviewEditor(QWidget):
 
     def close_record(self) -> None:
         """Back to the empty state."""
+        self.finish_timing()
         self.record = None
         self.pages, self.words = [], []
         self.editor.load(EditableDocument(), {})
@@ -333,6 +342,8 @@ class ReviewEditor(QWidget):
         self.stack.setCurrentIndex(0)
 
     def _load(self, record_id: int) -> None:
+        if self._checking_record not in (None, record_id):
+            self.finish_timing()
         docs = self.ctx.services.documents
         record = docs.get_record(record_id)
         pages = docs.pages(record_id)
@@ -707,6 +718,35 @@ class ReviewEditor(QWidget):
         """Save quietly (before the session locks)."""
         self.save_draft(quiet=True)
 
+    # ----------------------------------------------------------------- checking time
+    def note_activity(self, now: float | None = None) -> None:
+        """The keyboard or mouse was used while this screen is shown. Counts as checking
+        time when the open record can be changed or approved by this person."""
+        if self.record is None or not self._editable():
+            return
+        if self._checking_record != self.record.id:
+            self.finish_timing()
+            self._checking_record = self.record.id
+            self._checking_since = dt.datetime.now(dt.UTC)
+        self._checking.touch(time.monotonic() if now is None else now)
+
+    def pause_timing(self) -> None:
+        """A break: time until the next use of keyboard or mouse is not counted."""
+        self._checking.stop()
+
+    def finish_timing(self) -> None:
+        """Keep the checking time of the record worked on (for the checking report). Never
+        interrupts the work: a failure is only logged."""
+        record_id, since = self._checking_record, self._checking_since
+        seconds = self._checking.take()
+        self._checking_record = self._checking_since = None
+        if record_id is None or since is None:
+            return
+        try:
+            self.ctx.services.checking.record(self.ctx.user, record_id, seconds, since)
+        except (ServiceError, sqlite3.Error) as exc:
+            log.warning("Checking time not kept: %s", type(exc).__name__)
+
     def _apply(self, action, done_message: str) -> bool:
         assert self.record is not None
         try:
@@ -715,6 +755,7 @@ class ReviewEditor(QWidget):
             show_error(self, exc)
             self.reload()
             return False
+        self.finish_timing()  # submitted, approved or returned: this sitting is over
         self._update_state()
         self.record_changed.emit(self.record.id)
         self.status_message.emit(done_message)

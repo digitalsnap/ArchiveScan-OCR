@@ -147,6 +147,10 @@ without use; unsaved text is saved first.
 6. **Pages…** turns, moves, takes out or splits pages; **Redacted copy…** blacks out names
    and ID numbers and exports a copy to release (approved records).
 7. **Search** finds records by reference number, title, office, tags or any word in the text.
+8. **Users and audit log › Checking time** (Administrators) shows the minutes of checking
+   per page and the words corrected per 100 read, from approved records, by kind of
+   document. Only time spent working in Review counts, and never per person. During the
+   trial it shows what a page really costs in staff time on your own records.
 
 ### Licence and trial
 

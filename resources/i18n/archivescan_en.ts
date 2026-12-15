@@ -16,6 +16,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Checking time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>System</source>
         <translation type="unfinished"></translation>
     </message>
@@ -227,6 +231,105 @@ If you are sure no other copy is running (for example after a power cut on anoth
     </message>
     <message>
         <source>Repeat new password</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CheckingTab</name>
+    <message>
+        <source>Approved in the last 30 days</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All approved records</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy figures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Put the figures on the clipboard, to paste into a spreadsheet or a letter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking time is counted in Review while someone uses the keyboard or mouse on a record they can change or approve; pauses over 2 minutes are left out. Times are added up per record, never per person. Only approved records are counted, and blank pages are left out. Corrected words compare the text as read with the approved text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records approved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minutes per page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minutes per page, middle record</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages per hour of checking</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words changed by automatic correction, per 100 read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words corrected by people, per 100 read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records still being checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Kind of document</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Corrected by people, per 100 words</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{hours} h {minutes} min</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{minutes} min</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(kind not given)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adding up the checking time…</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

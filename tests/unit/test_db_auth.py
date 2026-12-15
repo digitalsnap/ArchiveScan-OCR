@@ -24,7 +24,8 @@ from app.services.errors import AuthError, PermissionDeniedError, ValidationErro
 from app.services.settings_service import AppSettings, SettingsService
 
 TABLES = {"records", "pages", "ocr_results", "versions", "records_fts", "users", "audit_log",
-          "settings", "outbox", "schema_version", "redactions", "licences"}
+          "settings", "outbox", "schema_version", "redactions", "licences",
+          "checking_sessions"}
 
 
 @pytest.fixture
@@ -47,8 +48,8 @@ def test_migration_creates_schema_in_wal_mode(db: Database) -> None:
         names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
     assert names >= TABLES
     assert db.journal_mode() == "wal"
-    assert db.schema_version() == 5
-    assert db.migrate() == 5  # idempotent
+    assert db.schema_version() == 6
+    assert db.migrate() == 6  # idempotent
     assert db.integrity_ok()
 
 

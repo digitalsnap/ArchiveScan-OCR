@@ -1,4 +1,4 @@
-# Known limitations (v0.11.0)
+# Known limitations (v0.12.0)
 
 ## Reading text
 
@@ -277,6 +277,10 @@
   busy cursor for a few seconds while the originals are copied and fingerprinted; reading
   itself always runs in the background.
 - **No built-in backup.** Copy the archive folder (with the program closed) to back up.
+- **Checking time is an estimate.** Reading a page for more than 2 minutes without
+  touching the keyboard or mouse is not counted, nor is time in other programs. Only
+  records checked with version 0.12.0 or later have times. Corrected words count changes
+  since the last reading, so a page read again starts that count afresh.
 - **Times are shown in the PC's time zone.** They are stored in UTC; set Windows to
   Philippine time.
 - **Windows 10/11 64-bit only.** The code avoids Windows-only calls where possible, but only

@@ -922,4 +922,38 @@ TRANSLATIONS: dict[str, str] = {
     "New scans cannot be imported or read until a licence is installed (Help > Licence).":
         "Hindi makakapag-import o makababasa ng bagong scan hangga't walang naka-install na "
         "lisensya (Tulong > Lisensya).",
+    # --- checking report (0.12.0)
+    "Checking time": "Oras ng pagsusuri",
+    "Approved in the last 30 days": "Inaprubahan sa nakaraang 30 araw",
+    "All approved records": "Lahat ng inaprubahang rekord",
+    "Copy figures": "Kopyahin ang mga bilang",
+    "Put the figures on the clipboard, to paste into a spreadsheet or a letter":
+        "Ilagay ang mga bilang sa clipboard, para i-paste sa spreadsheet o sulat",
+    "Records:": "Mga rekord:",
+    "Records": "Mga rekord",
+    "Records approved": "Mga inaprubahang rekord",
+    "Pages checked": "Mga pahinang nasuri",
+    "Minutes per page": "Minuto bawat pahina",
+    "Minutes per page, middle record": "Minuto bawat pahina, gitnang rekord",
+    "Pages per hour of checking": "Pahina bawat oras ng pagsusuri",
+    "Words changed by automatic correction, per 100 read":
+        "Mga salitang binago ng awtomatikong pagwawasto, bawat 100 nabasa",
+    "Words corrected by people, per 100 read":
+        "Mga salitang itinama ng tao, bawat 100 nabasa",
+    "Records still being checked": "Mga rekord na sinusuri pa",
+    "Kind of document": "Uri ng dokumento",
+    "Corrected by people, per 100 words": "Itinama ng tao, bawat 100 salita",
+    "{hours} h {minutes} min": "{hours} oras {minutes} min",
+    "{minutes} min": "{minutes} min",
+    "(kind not given)": "(walang nakasaad na uri)",
+    "Adding up the checking time…": "Binibilang ang oras ng pagsusuri…",
+    "Checking time is counted in Review while someone uses the keyboard or mouse on a record "
+    "they can change or approve; pauses over 2 minutes are left out. Times are added up per "
+    "record, never per person. Only approved records are counted, and blank pages are left "
+    "out. Corrected words compare the text as read with the approved text.":
+        "Binibilang ang oras ng pagsusuri sa Suriin habang may gumagamit ng keyboard o mouse "
+        "sa rekord na maaari niyang baguhin o aprubahan; hindi kasama ang mga hinto na higit "
+        "sa 2 minuto. Pinagsasama ang oras bawat rekord, hindi kailanman bawat tao. Mga "
+        "inaprubahang rekord lamang ang binibilang, at hindi kasama ang mga blangkong pahina. "
+        "Inihahambing ng itinamang salita ang tekstong nabasa sa inaprubahang teksto.",
 }

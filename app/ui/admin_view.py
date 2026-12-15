@@ -1,4 +1,4 @@
-"""Administrator screen: user accounts, the audit log and system information."""
+"""Administrator screen: user accounts, the audit log, checking time and system information."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ from app.engine.exporters import doc_converter
 from app.services.audit import AuditAction, list_audit
 from app.services.correction import SpeedResult, speed_test
 from app.services.errors import ServiceError
+from app.ui.checking_view import CheckingTab
 from app.ui.common import (
     UiContext,
     busy,
@@ -420,9 +421,11 @@ class AdminView(QWidget):
         self.tabs = QTabWidget()
         self.users = UsersTab(ctx)
         self.audit = AuditTab(ctx)
+        self.checking = CheckingTab(ctx)
         self.system = SystemTab(ctx)
         self.tabs.addTab(self.users, self.tr("Users"))
         self.tabs.addTab(self.audit, self.tr("Audit log"))
+        self.tabs.addTab(self.checking, self.tr("Checking time"))
         self.tabs.addTab(self.system, self.tr("System"))
         self.tabs.currentChanged.connect(self._on_tab)
         layout.addWidget(self.tabs, 1)

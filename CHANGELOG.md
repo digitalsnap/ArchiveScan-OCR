@@ -3,6 +3,22 @@
 What changed in each version of ArchiveScan OCR, newest first. The version is shown in
 Help > About, in the installer's file name, and in the program's file properties.
 
+## 0.12.0 (2026-12-15)
+
+**Checking time report**
+
+- Administrators get a new tab, **Users and audit log › Checking time**. It shows how
+  many minutes of checking a page takes in your office, and how many words still needed
+  correcting, using your own approved records. It answers the question every trial
+  should settle: how much staff time does a page really take?
+- Time is counted only while someone in **Review** uses the keyboard or mouse on a
+  record they can change or approve. Breaks of more than 2 minutes, and records that
+  are only looked at, do not count.
+- Times are added up per record and per kind of document, never per person: the report
+  does not show who checked what.
+- The figures cover the last 30 days or every approved record. **Copy figures** puts
+  them on the clipboard, ready to paste into a spreadsheet or a letter.
+
 ## 0.11.0 (2026-12-11)
 
 **Subscription licence and 30-day trial**

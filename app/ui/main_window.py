@@ -477,9 +477,14 @@ class MainWindow(QMainWindow):
 
     # ----------------------------------------------------------------- session
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """Any keyboard or mouse use counts as activity."""
-        if event.type() in ACTIVITY_EVENTS and not self._locked:
+        """Any keyboard or mouse use counts as activity (and as checking time while the
+        Review screen is shown). Time in other programs is not checking time."""
+        if event.type() == QEvent.Type.ApplicationDeactivate:
+            self.review.pause_timing()
+        elif event.type() in ACTIVITY_EVENTS and not self._locked:
             self.idle.touch()
+            if self.stack.currentWidget() is self.review:
+                self.review.note_activity()
         return False
 
     def check_idle(self, now: dt.datetime | None = None) -> bool:
@@ -495,6 +500,7 @@ class MainWindow(QMainWindow):
             return
         self._locked = True
         self.review.autosave()
+        self.review.finish_timing()
         self.ctx.services.auth.record_logout(self.ctx.user, idle=True)
         self.centralWidget().hide()
         dialog = LoginDialog(self.ctx.services.auth, locked_user=self.ctx.user, parent=self)
@@ -552,6 +558,7 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
             self.ctx.services.auth.record_logout(self.ctx.user)
+        self.review.finish_timing()
         self._idle_timer.stop()
         self.scanner.stop()
         app = QApplication.instance()

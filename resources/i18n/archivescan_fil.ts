@@ -15,6 +15,10 @@
             <translation type="unfinished">Audit log</translation>
         </message>
         <message>
+            <source>Checking time</source>
+            <translation type="unfinished">Oras ng pagsusuri</translation>
+        </message>
+        <message>
             <source>System</source>
             <translation type="unfinished">Sistema</translation>
         </message>
@@ -229,6 +233,105 @@ Kung sigurado kang walang ibang kopyang tumatakbo (halimbawa, pagkatapos mag-bro
         <message>
             <source>Repeat new password</source>
             <translation type="unfinished">Ulitin ang bagong password</translation>
+        </message>
+    </context>
+    <context>
+        <name>CheckingTab</name>
+        <message>
+            <source>Approved in the last 30 days</source>
+            <translation type="unfinished">Inaprubahan sa nakaraang 30 araw</translation>
+        </message>
+        <message>
+            <source>All approved records</source>
+            <translation type="unfinished">Lahat ng inaprubahang rekord</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation type="unfinished">I-refresh</translation>
+        </message>
+        <message>
+            <source>Copy figures</source>
+            <translation type="unfinished">Kopyahin ang mga bilang</translation>
+        </message>
+        <message>
+            <source>Put the figures on the clipboard, to paste into a spreadsheet or a letter</source>
+            <translation type="unfinished">Ilagay ang mga bilang sa clipboard, para i-paste sa spreadsheet o sulat</translation>
+        </message>
+        <message>
+            <source>Records:</source>
+            <translation type="unfinished">Mga rekord:</translation>
+        </message>
+        <message>
+            <source>Checking time is counted in Review while someone uses the keyboard or mouse on a record they can change or approve; pauses over 2 minutes are left out. Times are added up per record, never per person. Only approved records are counted, and blank pages are left out. Corrected words compare the text as read with the approved text.</source>
+            <translation type="unfinished">Binibilang ang oras ng pagsusuri sa Suriin habang may gumagamit ng keyboard o mouse sa rekord na maaari niyang baguhin o aprubahan; hindi kasama ang mga hinto na higit sa 2 minuto. Pinagsasama ang oras bawat rekord, hindi kailanman bawat tao. Mga inaprubahang rekord lamang ang binibilang, at hindi kasama ang mga blangkong pahina. Inihahambing ng itinamang salita ang tekstong nabasa sa inaprubahang teksto.</translation>
+        </message>
+        <message>
+            <source>Records approved</source>
+            <translation type="unfinished">Mga inaprubahang rekord</translation>
+        </message>
+        <message>
+            <source>Pages checked</source>
+            <translation type="unfinished">Mga pahinang nasuri</translation>
+        </message>
+        <message>
+            <source>Checking time</source>
+            <translation type="unfinished">Oras ng pagsusuri</translation>
+        </message>
+        <message>
+            <source>Minutes per page</source>
+            <translation type="unfinished">Minuto bawat pahina</translation>
+        </message>
+        <message>
+            <source>Minutes per page, middle record</source>
+            <translation type="unfinished">Minuto bawat pahina, gitnang rekord</translation>
+        </message>
+        <message>
+            <source>Pages per hour of checking</source>
+            <translation type="unfinished">Pahina bawat oras ng pagsusuri</translation>
+        </message>
+        <message>
+            <source>Words changed by automatic correction, per 100 read</source>
+            <translation type="unfinished">Mga salitang binago ng awtomatikong pagwawasto, bawat 100 nabasa</translation>
+        </message>
+        <message>
+            <source>Words corrected by people, per 100 read</source>
+            <translation type="unfinished">Mga salitang itinama ng tao, bawat 100 nabasa</translation>
+        </message>
+        <message>
+            <source>Records still being checked</source>
+            <translation type="unfinished">Mga rekord na sinusuri pa</translation>
+        </message>
+        <message>
+            <source>Kind of document</source>
+            <translation type="unfinished">Uri ng dokumento</translation>
+        </message>
+        <message>
+            <source>Records</source>
+            <translation type="unfinished">Mga rekord</translation>
+        </message>
+        <message>
+            <source>Pages</source>
+            <translation type="unfinished">Pahina</translation>
+        </message>
+        <message>
+            <source>Corrected by people, per 100 words</source>
+            <translation type="unfinished">Itinama ng tao, bawat 100 salita</translation>
+        </message>
+        <message>
+            <source>{hours} h {minutes} min</source>
+            <translation type="unfinished">{hours} oras {minutes} min</translation>
+        </message>
+        <message>
+            <source>{minutes} min</source>
+            <translation type="unfinished">{minutes} min</translation>
+        </message>
+        <message>
+            <source>(kind not given)</source>
+            <translation type="unfinished">(walang nakasaad na uri)</translation>
+        </message>
+        <message>
+            <source>Adding up the checking time…</source>
+            <translation type="unfinished">Binibilang ang oras ng pagsusuri…</translation>
         </message>
     </context>
     <context>

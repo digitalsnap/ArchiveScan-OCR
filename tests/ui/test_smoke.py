@@ -13,7 +13,9 @@ from pathlib import Path
 import pytest
 from docx import Document
 from PIL import Image, ImageDraw
-from PySide6.QtWidgets import QDialog, QMessageBox, QPushButton
+from PySide6.QtCore import QEvent
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QPushButton
 
 from app.config import AiPack, BootstrapConfig, find_ai_pack
 from app.data.models import AiState, RecordStatus, Role
@@ -28,6 +30,7 @@ from app.services.document_service import RecordMetadata
 from app.services.job_manager import JobManager
 from app.sysinfo import GIB, Memory
 from app.ui.admin_view import SystemTab
+from app.ui.checking_view import CheckingTab
 from app.ui.common import UiContext
 from app.ui.dialogs import ChangePasswordDialog, ExportDialog, FirstRunDialog, LoginDialog
 from app.ui.import_view import ImportView
@@ -314,6 +317,73 @@ def test_review_edit_approve_and_export(session, qtbot, tmp_path, monkeypatch) -
     reviewer_view.export()
     manifest = json.loads((docx.parent / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["layout"] == "mirror"
+
+
+def test_review_times_checking_for_the_report(session, qtbot, tmp_path) -> None:
+    services, _jobs, users, context = session
+    record_id = _read_record(services, tmp_path, users["encoder"])
+
+    encoder_view = ReviewEditor(context(users["encoder"]))
+    qtbot.addWidget(encoder_view)
+    encoder_view.open_record(record_id)
+    for moment in (0, 30, 60, 400, 410):  # a 340 s pause is left out
+        encoder_view.note_activity(moment)
+    encoder_view._on_scan_word(4)  # "Katibayan", corrected
+    encoder_view.editor.textCursor().insertText("KATIBAYAN")
+    encoder_view.submit()  # the sitting ends: 70 s kept
+
+    reviewer_view = ReviewEditor(context(users["reviewer"]))
+    qtbot.addWidget(reviewer_view)
+    reviewer_view.open_record(record_id)
+    reviewer_view.note_activity(0)
+    reviewer_view.pause_timing()  # the screen locked
+    reviewer_view.note_activity(500)
+    reviewer_view.note_activity(510)
+    reviewer_view.approve()  # 10 s kept
+    reviewer_view.note_activity(600)  # approved: looking at it is not checking
+    reviewer_view.note_activity(610)
+    reviewer_view.close_record()
+    with services.db.read() as conn:
+        seconds = [r[0] for r in conn.execute("SELECT seconds FROM checking_sessions"
+                                              " ORDER BY id")]
+    assert seconds == [70.0, 10.0]
+
+    tab = CheckingTab(context(users["admin"]))
+    qtbot.addWidget(tab)
+    tab.period.setCurrentIndex(1)  # all approved records
+    tab.refresh()
+    assert tab.values["records"].text() == "1" and tab.values["pages"].text() == "1"
+    assert tab.values["minutes"].text() == "1.3"  # 80 s on one page
+    assert tab.values["time"].text() == "1 min"
+    assert tab.table.rowCount() == 1 and tab.table.item(0, 0).text() == "(kind not given)"
+    assert tab.values["people"].text() == "20.0"  # 1 of 5 words read
+    assert "Minutes per page\t1.3" in tab.figures_text()
+    tab.copy()
+    assert QGuiApplication.clipboard().text() == tab.figures_text()
+
+
+def test_main_window_times_review_and_pauses_in_other_programs(session, qtbot,
+                                                               tmp_path) -> None:
+    services, _jobs, users, context = session
+    record_id = _read_record(services, tmp_path, users["encoder"])
+    window = MainWindow(context(users["encoder"]))
+    window.show()
+    app = QApplication.instance()
+    window.eventFilter(window, QEvent(QEvent.Type.MouseButtonPress))  # on the Work queue
+    assert window.review._checking_record is None
+    window.open_record(record_id)
+    assert window.current_key() == "review"
+    window.eventFilter(window, QEvent(QEvent.Type.MouseButtonPress))
+    assert window.review._checking_record == record_id
+    window.eventFilter(app, QEvent(QEvent.Type.ApplicationDeactivate))  # another program
+    assert window.review._checking._last is None
+    later = dt.datetime.now(dt.UTC) + IDLE_TIMEOUT + dt.timedelta(seconds=5)
+    assert window.check_idle(later)  # locking keeps the time and ends the sitting
+    assert window.review._checking_record is None
+    window._lock_dialog.password.setText("Encoder#2024")
+    window._lock_dialog.try_sign_in()
+    with qtbot.waitSignal(window.closed, timeout=2000):
+        window.close()
 
 
 def test_export_dialog_offers_a_mirror_copy_when_it_can(qtbot) -> None:
