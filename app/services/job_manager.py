@@ -81,6 +81,7 @@ class _CorrectionThread(threading.Thread):
                 try:
                     if not self._one():
                         self.gate.close_if_idle()
+                        self.service.forget_if_idle()
                         self.wake.wait(self.poll_s)
                         self.wake.clear()
                 except Exception:  # keep the line moving; the record itself is handled
@@ -192,6 +193,8 @@ class JobManager(QObject):
     def resume_interrupted(self) -> list[int]:
         """After a crash: re-queue records left half-done, then start both queues."""
         recovered = self.processing.recover_interrupted()
+        threading.Thread(target=self.processing.remove_leftovers, name="leftovers",
+                         daemon=True).start()
         self.enqueue_pending()
         self.start_correction()
         return recovered

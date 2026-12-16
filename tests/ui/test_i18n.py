@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 from PySide6.QtCore import QCoreApplication
+from PySide6.QtWidgets import QMessageBox
 
 from app import config
 from app.main import install_translator
@@ -45,6 +46,9 @@ def test_filipino_translator_changes_the_ui(qapp) -> None:
         assert status_label("needs_review") == "Kailangang suriin"
         assert message_for("password_too_short", minimum=8).startswith("Dapat may")
         assert QCoreApplication.translate("MainWindow", "Work queue") == "Pila ng trabaho"
+        box = QMessageBox()
+        box.setStandardButtons(QMessageBox.StandardButton.Cancel)
+        assert box.button(QMessageBox.StandardButton.Cancel).text() == "Kanselahin"
     finally:
         qapp.removeTranslator(translator)
     assert status_label("needs_review") == "Needs review"

@@ -11,18 +11,18 @@ The whole desktop app shell and every screen in `app/ui/`: sign-in, work queue, 
 
 ## Direction contract
 
-THESIS: Every record is a filed folder and its coloured tab says where it stands. Refuses the category default of a slate rail, grey ground and status pills floating in white panels.
+THESIS: Every scan lies on a light table and a loupe shows it at reading size. Choosing, checking and comparing are one act: putting the glass over it. Refuses the category default of a slate rail, grey ground and status pills floating in white panels.
 
-OWN-WORLD: Manila card rail (#E3CF95) with a kraft edge; the current screen is a white folder tab pulled out of the rail with an ink-navy (#1E3A5F) edge. Work area is white bond. Kraft ink (#3A2E1C) for headings and table rules. Status colours live only in tabs and status text: amber #D9A021 needs review, red #C0432F returned, green #3D7A4E approved, slate #8A94A3 waiting. Reference numbers are typed label strips (Consolas, ink left edge). Ink-navy only on pressable primary actions. One reserved selection blue (#2563C9 edge, #EAF1FB fill) for "where you are now". 4 px grid.
+OWN-WORLD: "Silip" in daylight. Pale lilac room (#F0EDF5), lit panels from white to cool blue (#DCE9EF), dark plum ink (#231A2D). Magenta (#C40D58) only for what is under the glass and the action on it; plum (#4B3B5C) for the other main actions; amber for words to check. Status is always in words, beside a small ring or square.
 
-STORY: Staff see at a glance which folders need them, open one, check text beside the scan, and pass or return it. They trust it because it looks like their own records room, kept in order.
+STORY: Staff see their records as slides, look closer without opening them, check each doubtful word against the piece of paper it came from, and pass or return the record.
 
-FIRST VIEWPORT: Work queue. 232 px manila rail at left with ArchiveScan name, screen tabs and the signed-in user at the foot. Right: 24 px title "Work queue", hint line, then the queue table: each row opens with a 10 px status tab, then the reference label strip, title, type, right-aligned tabular pages and date. Primary "Open" sits bottom-left in ink-navy; Remove from list right. Status bar in pale manila.
+FIRST VIEWPORT: Work queue. 98 px rail of icon tiles with the days of the trial at its foot. One light table: slides at the left, the loupe with the record's title, status and Open at the right.
 
-FORM: Manila Folder & Tab Label, position 1 (the roll), seed:05200a5451cf2402
+FORM: Light table and loupe, concept 13 of the 2026-12 redesign, chosen by the owner, in lighter colours.
 
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+FINISH: reviewed by five separate checks (defects twice, memory, speed, trial and accessibility) before the 0.13.0 test installer.
 
 ## Constraints
 
-Keep the review layout, screen names, wording, translations and keyboard shortcuts. Standard Qt controls only, restyled. No network calls. Never colour alone: every status keeps its words.
+Keep the review layout, screen names, wording, translations and keyboard shortcuts. Standard Qt controls restyled; the slides, loupe, word strip, switch and days ring are drawn and must stay usable by keyboard. No network calls. Never colour alone: every status keeps its words.

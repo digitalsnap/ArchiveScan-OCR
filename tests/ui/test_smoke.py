@@ -171,14 +171,14 @@ def test_import_warns_about_low_dpi_and_starts_reading(session, qtbot, tmp_path)
     good = _scan(tmp_path / "in", "good.png", dpi=300)
     low = _scan(tmp_path / "in", "low.png", dpi=150)
     view.add_paths([good, low, good])  # duplicates are ignored
-    assert view.table.rowCount() == 2
+    assert view.model.rowCount() == 2
     assert not view.dpi_warning.isHidden()
     view.each_record.setChecked(True)
     view.form.ref_no.setText("RES-2024-07")
     with qtbot.waitSignal(view.imported, timeout=5000) as signal:
         view.do_import()
     ids = signal.args[0]
-    assert len(ids) == 2 and view.table.rowCount() == 0
+    assert len(ids) == 2 and view.model.rowCount() == 0
     assert jobs.wait(60000)
     qtbot.waitUntil(lambda: not jobs.is_busy(), timeout=60000)
     statuses = {services.documents.get_record(i).ref_no: services.documents.get_record(i).status
@@ -528,6 +528,8 @@ def test_system_tab_explains_the_language_model(session, qtbot, monkeypatch,
     monkeypatch.setattr(jobs.gate, "memory", lambda: Memory(8 * GIB, 5 * GIB))
     view = SystemTab(context(users["admin"]))
     qtbot.addWidget(view)
+    assert view.labels["correction"].text() == ""  # looked up when the tab is opened
+    view.refresh()
     text = view.labels["correction"].text()
     assert text.startswith("On, using the word lists only.") and "not installed" in text
     assert not view.speed_button.isEnabled()

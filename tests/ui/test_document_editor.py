@@ -11,8 +11,8 @@ from PySide6.QtGui import QColor, QTextCursor
 
 from app.engine.document import Block, EditableDocument, Picture, Run
 from app.engine.geometry import PageSetup, Shape
-from app.ui.document_editor import PT_TO_PX, DocumentEditor
-from app.ui.theme import INK, PAPER
+from app.ui.document_editor import BAR_INK, PT_TO_PX, DocumentEditor
+from app.ui.theme import PAPER
 
 pytestmark = pytest.mark.ui
 
@@ -280,11 +280,11 @@ def test_a_checked_word_on_a_bar_is_white_on_dark_again(qtbot) -> None:
     widget.load(_form(), {"0:2": "NAME", "0:3": "HISTORY"})
     assert widget.select_ref("0:3")
     before = widget.textCursor().charFormat()
-    assert before.background().color() != QColor(INK)  # yellow while still to check
+    assert before.background().color() != QColor(BAR_INK)  # yellow while still to check
     assert widget.mark_checked() == 1
     assert widget.select_ref("0:3")
     fmt = widget.textCursor().charFormat()
-    assert (fmt.background().color(), fmt.foreground().color()) == (QColor(INK), QColor(PAPER))
+    assert (fmt.background().color(), fmt.foreground().color()) == (QColor(BAR_INK), QColor(PAPER))
     block = widget.to_document().blocks[-1]
     assert block.runs[0].bar and not block.runs[0].weak
 
@@ -310,8 +310,8 @@ def test_lines_and_bars_are_drawn_behind_the_rows(qtbot) -> None:
         x, y = left + x_pt * PT_TO_PX, baseline + y_pt * PT_TO_PX
         return QColor(image.pixel(round(x * ratio), round(y * ratio)))
 
-    assert colour(300.0, 7.5) == QColor(INK)       # the rule under the row
-    assert colour(300.0, 20.0) != QColor(INK)      # paper below it
+    assert colour(300.0, 7.5) == QColor(BAR_INK)       # the rule under the row
+    assert colour(300.0, 20.0) != QColor(BAR_INK)      # paper below it
 
 
 def test_a_row_split_in_two_keeps_its_lines_once(qtbot) -> None:
@@ -342,3 +342,21 @@ def test_a_tables_cell_words_survive_editing(qtbot) -> None:
     doc = widget.to_document()
     assert doc.blocks[0].rows[0][1] == "04/26/22x"
     assert doc.blocks[0].cell_refs == refs
+
+
+def test_marks_are_counted_in_one_walk(qtbot) -> None:
+    editor = DocumentEditor()
+    qtbot.addWidget(editor)
+    runs = [Run("\U0001F600 "), Run("Isidra", "0:1", weak=True), Run(" at "),
+            Run("Cruz", "0:2", ai_from="Cruu"), Run(" "), Run("Nvo", "0:3", weak=True)]
+    editor.load(EditableDocument([Block("paragraph", runs), Block("paragraph", [Run("x")])]), {})
+    weak, changed = editor.marks()
+    assert weak == editor.weak_words() and [t for _r, t in weak] == ["Isidra", "Nvo"]
+    assert changed == editor.ai_count() == 1
+    # the next word after the cursor, then round to the first
+    editor.moveCursor(QTextCursor.MoveOperation.Start)
+    chosen = []
+    for _ in range(3):
+        assert editor.next_weak()
+        chosen.append(editor.textCursor().selectedText())
+    assert chosen == ["Isidra", "Nvo", "Isidra"]

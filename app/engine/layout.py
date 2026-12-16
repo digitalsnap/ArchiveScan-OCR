@@ -239,7 +239,7 @@ class PageLayout:
     height: int
     blocks: list[LayoutBlock] = field(default_factory=list)
     dpi: int = 300        # resolution of the page image
-    skew: float = 0.0     # degrees the page was straightened by (its canvas grew)
+    grown: tuple[float, float] = (0.0, 0.0)  # px of width, height added by straightening it
     drawn: list[Drawn] = field(default_factory=list)  # a form's lines and bars, as printed
 
 
@@ -492,7 +492,8 @@ def build_form_rows(words: list[OcrWord], indices: list[int], marks: FormMarks) 
 def build_page_layout(
     words: list[OcrWord], width: int, height: int, page_index: int = 0,
     tables: list[TableRegion] | None = None, figures: list[Figure] | None = None,
-    dpi: int | None = None, skew: float = 0.0, form: FormMarks | None = None,
+    dpi: int | None = None, grown: tuple[float, float] = (0.0, 0.0),
+    form: FormMarks | None = None,
 ) -> PageLayout:
     """Build the reading-order layout of one page from its OCR words (and pictures).
 
@@ -506,7 +507,7 @@ def build_page_layout(
         if figures:
             ordered = place_figures(ordered, figures)
         return PageLayout(page_index=page_index, width=width, height=height, blocks=ordered,
-                          dpi=dpi or 300, skew=skew, drawn=list(form.drawn))
+                          dpi=dpi or 300, grown=grown, drawn=list(form.drawn))
     lines = group_lines([words[i] for i in flow], flow)
     paragraphs = group_paragraphs(lines)
     mark_headings(paragraphs)
@@ -522,7 +523,7 @@ def build_page_layout(
     if figures:
         ordered = place_figures(ordered, figures)
     return PageLayout(page_index=page_index, width=width, height=height, blocks=ordered,
-                      dpi=dpi or 300, skew=skew)
+                      dpi=dpi or 300, grown=grown)
 
 
 def place_figures(blocks: list[LayoutBlock], figures: list[Figure]) -> list[LayoutBlock]:

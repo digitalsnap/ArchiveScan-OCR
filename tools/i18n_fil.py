@@ -24,6 +24,9 @@ TRANSLATIONS: dict[str, str] = {
     "Open": "Buksan",
     "Open folder": "Buksan ang folder",
     "OK": "OK",
+    "&Yes": "&Oo",
+    "&No": "&Hindi",
+    "Discard": "Huwag i-save",
     "Quit": "Isara ang programa",
     "Try again": "Subukang muli",
     "Details": "Detalye",
@@ -33,18 +36,13 @@ TRANSLATIONS: dict[str, str] = {
     "Action:": "Aksyon:",
     "Item": "Item",
     "(system)": "(sistema)",
-    "unknown": "hindi alam",
     "waiting": "naghihintay",
-    "Show:": "Ipakita:",
     "Note": "Tala",
     "Type": "Uri",
     "Status": "Katayuan",
     "Progress": "Progreso",
     "Last changed": "Huling binago",
-    "File": "File",
     "Pages": "Pahina",
-    "DPI": "DPI",
-    "Check": "Suri",
     "Low resolution": "Mababang resolusyon",
     "Program": "Programa",
     "Database": "Database",
@@ -211,10 +209,6 @@ TRANSLATIONS: dict[str, str] = {
     "Filipino only": "Filipino lamang",
     "Cebuano only": "Cebuano lamang",
     # --- queue
-    "Double-click a record to check its text. Records are read in the background; you can "
-    "keep working.":
-        "I-double-click ang rekord para suriin ang teksto. Binabasa ang mga rekord sa "
-        "likuran; maaari kang magpatuloy sa trabaho.",
     "Read the selected failed records again": "Basahin muli ang napiling hindi nabasang rekord",
     "Read waiting records": "Basahin ang naghihintay na rekord",
     "Remove from list": "Alisin sa listahan",
@@ -228,8 +222,9 @@ TRANSLATIONS: dict[str, str] = {
         "itatala ang aksyong ito sa audit log.",
     "reading page {n} of {total}": "binabasa ang pahina {n} ng {total}",
     # --- review
-    "Open a record from the Queue or from Search to check its text here.":
-        "Magbukas ng rekord mula sa Pila o sa Paghahanap para suriin dito ang teksto nito.",
+    "Open a record from the Work queue or from Search to check its text here.":
+        "Magbukas ng rekord mula sa Pila ng trabaho o sa Paghahanap para suriin dito ang teksto "
+        "nito.",
     "Zoom out (Ctrl + mouse wheel)": "Paliitin (Ctrl + gulong ng mouse)",
     "Zoom in (Ctrl + mouse wheel)": "Palakihin (Ctrl + gulong ng mouse)",
     "Fit": "Ikasya",
@@ -245,8 +240,8 @@ TRANSLATIONS: dict[str, str] = {
     "Reopen": "Buksang muli",
     "Export…": "I-export…",
     "Page {n} of {total}": "Pahina {n} ng {total}",
-    "The text could not be read. Use Retry in the Queue.":
-        "Hindi nabasa ang teksto. Gamitin ang Ulitin sa Pila.",
+    "The text could not be read. Use Retry in the Work queue.":
+        "Hindi nabasa ang teksto. Gamitin ang Ulitin sa Pila ng trabaho.",
     "The text appears here when reading is finished.":
         "Lalabas dito ang teksto kapag tapos na ang pagbasa.",
     "This page has not been read yet.": "Hindi pa nababasa ang pahinang ito.",
@@ -299,7 +294,6 @@ TRANSLATIONS: dict[str, str] = {
     "Word document (.docx)": "Word document (.docx)",
     "Plain text (.txt)": "Payak na teksto (.txt)",
     "Old Word format (.doc)": "Lumang Word format (.doc)",
-    "Page layout": "Ayos ng pahina",
     "Flowing text (paragraphs you can edit freely)":
         "Tuloy-tuloy na teksto (mga talatang malayang mae-edit)",
     "Mirror copy (looks like the original page)":
@@ -336,7 +330,6 @@ TRANSLATIONS: dict[str, str] = {
     "Reset password": "I-reset ang password",
     "Reset password…": "I-reset ang password…",
     # --- search
-    "Found in text": "Nakita sa teksto",
     "Search the reference number, title, office, tags and the text of every record. Word "
     "beginnings are enough: \"ordin\" finds \"ordinance\".":
         "Hanapin ang numero ng sanggunian, pamagat, tanggapan, tag at teksto ng bawat rekord. "
@@ -347,8 +340,6 @@ TRANSLATIONS: dict[str, str] = {
     "Nothing found. Try fewer or shorter words.":
         "Walang nakita. Subukan ang mas kaunti o mas maiikling salita.",
     # --- settings
-    "Reading text (all computers using this archive)":
-        "Pagbasa ng teksto (lahat ng computer na gumagamit ng archive na ito)",
     "Default language of documents": "Karaniwang wika ng mga dokumento",
     "Words read with less confidence than this are highlighted for checking.":
         "Naka-highlight para suriin ang mga salitang mas mababa rito ang kumpiyansa.",
@@ -357,7 +348,6 @@ TRANSLATIONS: dict[str, str] = {
     "Energy saver: read one record at a time (for older or battery-powered computers)":
         "Pagtitipid ng enerhiya: isang rekord lang ang binabasa (para sa lumang computer o "
         "naka-baterya)",
-    "Scan clean-up before reading": "Paglilinis ng scan bago basahin",
     "Turn pages that are sideways or upside down": "Iikot ang pahinang patagilid o baligtad",
     "Straighten slightly tilted pages": "Ituwid ang bahagyang tagilid na pahina",
     "Cut off dark scanner borders": "Tanggalin ang madilim na gilid mula sa scanner",
@@ -368,8 +358,7 @@ TRANSLATIONS: dict[str, str] = {
     "Convert to black and white for reading": "Gawing itim at puti para basahin",
     "Find tables with ruled lines": "Hanapin ang mga talahanayang may linya",
     "Forms: skip dotted fill-in lines and read headings on dark bars":
-        "Mga form: laktawan ang may tuldok na linya para sa sagot at basahin ang mga "
-        "pamagat sa madilim na guhit",
+        "Mga form: laktawan ang linyang tuldok-tuldok, basahin ang pamagat sa madilim na bar",
     "Copy logos, seals and pictures into the Word file":
         "Kopyahin ang mga logo, selyo at larawan sa Word file",
     "Picture copied from the scan. Right-click it to remove it from the Word file.":
@@ -581,8 +570,6 @@ TRANSLATIONS: dict[str, str] = {
         "aprubahan ayon sa pagkabasa noong {when}. Suriin ang mga salitang may marka, saka "
         "aprubahan.",
     "No automatic changes in this text.": "Walang awtomatikong pagbabago sa tekstong ito.",
-    "Automatic correction (all computers using this archive)":
-        "Awtomatikong pagtatama (lahat ng computer na gumagamit ng archive na ito)",
     "Correct unsure words automatically after reading, then send records for approval":
         "Awtomatikong itama ang mga di-tiyak na salita pagkatapos basahin, saka ipasa ang "
         "rekord para aprubahan",
@@ -636,8 +623,7 @@ TRANSLATIONS: dict[str, str] = {
     "Pages changed": "Binago ang mga pahina",
     "Redaction marks changed": "Binago ang mga marka ng pagtatakip",
     "Archive PDF (PDF/A: page pictures with searchable text, original scan inside)":
-        "Archive PDF (PDF/A: larawan ng mga pahina na may mahahanap na teksto, kasama ang "
-        "orihinal na scan)",
+        "Archive PDF (PDF/A: mga pahina, teksto at orihinal na scan sa iisang file)",
     "For keeping: the pages as checked in review, the approved text behind them, and the "
     "untouched scan file attached.":
         "Para itago: ang mga pahina ayon sa pagsuri, ang aprubadong teksto sa likod nila, at "
@@ -802,16 +788,12 @@ TRANSLATIONS: dict[str, str] = {
     "Making the archive PDF.": "Ginagawa ang archive PDF.",
     "Skip blank pages (backs of two-sided scans)":
         "Laktawan ang mga blangkong pahina (likod ng mga scan na dalawang panig)",
-    "Office word list (all computers using this archive)":
-        "Listahan ng salita ng opisina (lahat ng computer na gumagamit ng archive na ito)",
     "Names of barangays, streets, offices and people, and other words your records use often: "
     "one per line. Automatic correction then prefers them over similar words it was unsure "
     "of.":
         "Mga pangalan ng barangay, kalye, opisina at tao, at iba pang salitang madalas sa mga "
         "rekord ninyo: isa bawat linya. Mas pipiliin ito ng awtomatikong pagtatama kaysa sa "
         "magkakahawig na salitang hindi ito sigurado.",
-    "Redacted copies (all computers using this archive)":
-        "Mga kopyang may takip (lahat ng computer na gumagamit ng archive na ito)",
     "Names and other words to black out when a redacted copy is made: one per line. ID "
     "numbers, phone numbers and e-mail addresses are found without a list.":
         "Mga pangalan at iba pang salitang tatakpan kapag gumawa ng kopyang may takip: isa "
@@ -853,8 +835,12 @@ TRANSLATIONS: dict[str, str] = {
         "Administrator ang nag-i-install ng mga licence file.",
     "{n} (this computer is one of them)": "{n} (kasama ang computer na ito)",
     "{start} to {end}": "{start} hanggang {end}",
-    "The licence is installed. This computer is licensed until {date}.":
-        "Na-install na ang lisensya. Lisensyado ang computer na ito hanggang {date}.",
+    "The licence is installed. This computer is licensed until {end}.":
+        "Na-install na ang lisensya. Lisensyado ang computer na ito hanggang {end}.",
+    "The licence is installed. It covers this computer from {start} to {end}.":
+        "Na-install na ang lisensya. Saklaw nito ang computer na ito mula {start} hanggang {end}.",
+    "A licence that starts on {date} is installed.":
+        "May naka-install na lisensyang magsisimula sa {date}.",
     "Licence details and this computer's machine code":
         "Detalye ng lisensya at machine code ng computer na ito",
     "Reading {n} waiting record(s).": "Binabasa ang {n} naghihintay na rekord.",
@@ -956,4 +942,170 @@ TRANSLATIONS: dict[str, str] = {
         "sa 2 minuto. Pinagsasama ang oras bawat rekord, hindi kailanman bawat tao. Mga "
         "inaprubahang rekord lamang ang binibilang, at hindi kasama ang mga blangkong pahina. "
         "Inihahambing ng itinamang salita ang tekstong nabasa sa inaprubahang teksto.",
+    # --- new look (0.13.0)
+    "reference number": "reference number",
+    "title": "pamagat",
+    "document type": "uri ng dokumento",
+    "office": "tanggapan",
+    "document date": "petsa ng dokumento",
+    "tags": "mga tag",
+    "language": "wika",
+    "no such username": "walang ganitong username",
+    "the account is switched off": "nakapatay ang account",
+    "the account is locked": "naka-lock ang account",
+    "wrong password": "maling password",
+    "default language": "karaniwang wika",
+    "words to highlight": "mga salitang iha-highlight",
+    "records read at the same time": "sabay-sabay na binabasang rekord",
+    "energy saver": "pagtitipid sa kuryente",
+    "automatic correction": "awtomatikong pagtatama",
+    "language model": "language model",
+    "processor cores": "mga processor core",
+    "office word list": "listahan ng salita ng tanggapan",
+    "names to black out": "mga pangalang tatakpan",
+    "{n} file(s)": "{n} file",
+    "{n} page(s)": "{n} pahina",
+    "{n} page(s) of low resolution": "{n} pahinang mababa ang resolution",
+    "{n} page(s) read again": "{n} pahinang binasa muli",
+    "{n} blank page(s)": "{n} pahinang blangko",
+    "version {n}": "bersyon {n}",
+    "{n} word(s) still to check": "{n} salitang susuriin pa",
+    "{n} page(s) moved": "{n} pahinang inilipat",
+    "{n} page(s) turned": "{n} pahinang inikot",
+    "{n} page(s) split": "{n} pahinang hinati",
+    "{n} page(s) joined": "{n} pahinang pinagdugtong",
+    "{n} page(s) taken out": "{n} pahinang inalis",
+    "{n} page(s) put back": "{n} pahinang ibinalik",
+    "{n} mark(s) added": "{n} markang idinagdag",
+    "{n} mark(s) taken off": "{n} markang inalis",
+    "{n} mark(s) in all": "{n} marka lahat",
+    "for {n} computer(s)": "para sa {n} computer",
+    "redacted copy": "kopyang may takip",
+    "draft": "burador",
+    "{n} word(s) changed": "{n} salitang binago",
+    "until {time}": "hanggang {time}",
+    "switched on": "binuksan",
+    "switched off": "pinatay",
+    "unlocked": "in-unlock",
+    "scan clean-up": "paglilinis ng scan",
+    "from the scanner folder": "mula sa folder ng scanner",
+    "Choose an entry about a record to see everything that was done with it.":
+        "Pumili ng entry tungkol sa isang rekord para makita ang lahat ng ginawa rito.",
+    "What happened to this record": "Ano ang nangyari sa rekord na ito",
+    "No approved records with checking time yet. Check and approve a few records, then look here "
+    "again.":
+        "Wala pang inaprubahang rekord na may oras ng pagsusuri. Suriin at aprubahan ang ilang "
+        "rekord, saka tumingin muli rito.",
+    "{n} DPI": "{n} DPI",
+    "DPI unknown": "Hindi alam ang DPI",
+    "No picture of this file.": "Walang larawan ang file na ito.",
+    "The {n}-day trial starts today. Everything works during the trial and no licence is needed "
+    "yet.":
+        "Nagsisimula ngayon ang {n} araw na trial. Gumagana ang lahat habang nasa trial at hindi "
+        "pa kailangan ng lisensya.",
+    "Nothing here yet.": "Wala pang laman.",
+    "Drag scans here, or add files.": "I-drag dito ang mga scan, o magdagdag ng file.",
+    "trial day left": "araw na lang ng trial",
+    "trial days left": "araw pa ng trial",
+    "trial ended": "tapos na ang trial",
+    "day to renew": "araw para mag-renew",
+    "days to renew": "araw para mag-renew",
+    "licence ended": "tapos na ang lisensya",
+    "Always works, with or without a licence": "Laging gumagana, may lisensya man o wala",
+    "Opening, checking, approving, searching and exporting the records already here.":
+        "Pagbubukas, pagsusuri, pag-apruba, paghahanap at pag-export ng mga rekord na narito na.",
+    "Needs the trial or a licence": "Kailangan ng trial o lisensya",
+    "Importing new scans and reading them.": "Pag-import ng bagong scan at pagbasa nito.",
+    "Works without the internet": "Gumagana nang walang internet",
+    "Cancel": "Kanselahin",
+    "Move the pointer over a record to look closer. Double-click it to check its text.":
+        "Itapat ang pointer sa isang rekord para makita nang malapitan. I-double-click para "
+        "suriin ang teksto.",
+    "Slides": "Mga slide",
+    "List": "Listahan",
+    "Show": "Ipakita",
+    "No records have this status.": "Walang rekord na may ganitong status.",
+    "No records yet. Import scans to start.":
+        "Wala pang rekord. Mag-import ng scan para magsimula.",
+    "{n} older record(s) are not listed here. Choose a status, or use Search.":
+        "{n} mas lumang rekord ang wala sa listahang ito. Pumili ng status, o gamitin ang "
+        "Maghanap.",
+    "Ctrl and the mouse wheel make the page larger or smaller.":
+        "Pinalalaki o pinaliliit ng Ctrl at gulong ng mouse ang pahina.",
+    "Under this box. Check that it covers the whole name or number, and nothing else.":
+        "Nasa ilalim ng kahong ito. Tiyaking natatakpan ang buong pangalan o numero, at wala nang "
+        "iba.",
+    "Close": "Isara",
+    "{n} place(s) blacked out": "{n} lugar na tinakpan",
+    "Choose a mark to look under it.": "Pumili ng marka para makita ang nasa ilalim nito.",
+    "No record is open.": "Walang nakabukas na rekord.",
+    "Loupe": "Lente",
+    "Show the scan enlarged under the pointer and on the word being checked":
+        "Ipakita nang malaki ang scan sa tapat ng pointer at sa salitang sinusuri",
+    "Page": "Pahina",
+    "No words to check on this page.": "Walang salitang susuriin sa pahinang ito.",
+    "import scans": "mag-import ng scan",
+    "check and correct the text": "suriin at itama ang teksto",
+    "submit records for approval": "magsumite ng rekord para sa pag-apruba",
+    "approve or return records": "mag-apruba o magbalik ng rekord",
+    "reopen approved records": "buksan muli ang inaprubahang rekord",
+    "export": "mag-export",
+    "remove records": "mag-alis ng rekord",
+    "manage users": "mamahala ng mga user",
+    "change settings": "magbago ng mga setting",
+    "see the audit log": "makita ang audit log",
+    "Found in the title or details": "Nakita sa pamagat o mga detalye",
+    "Previous place in this record": "Naunang lugar sa rekord na ito",
+    "Next place in this record": "Susunod na lugar sa rekord na ito",
+    "Place {n} of {total}, page {page}": "Lugar {n} sa {total}, pahina {page}",
+    "Reading text": "Pagbasa ng teksto",
+    "Scan clean-up": "Paglilinis ng scan",
+    "Office word list": "Listahan ng mga salita",
+    "Redacted copies": "Mga kopyang may takip",
+    "For every computer that uses this archive.":
+        "Para sa lahat ng computer na gumagamit ng archive na ito.",
+    "Before the text is read. For every computer that uses this archive.":
+        "Bago basahin ang teksto. Para sa lahat ng computer na gumagamit ng archive na ito.",
+    "As scanned": "Ayon sa scan",
+    "As it is read": "Ayon sa pagbasa",
+    "A sample page, to show straightening, specks, faded text and black and white.":
+        "Halimbawang pahina, para ipakita ang pagtutuwid, mga tuldok, kupas na teksto at black "
+        "and white.",
+    "Ready": "Handa",
+    "Look here": "Tingnan ito",
+    "What each role can do": "Ano ang magagawa ng bawat tungkulin",
+    "{n} redaction mark(s) dropped": "{n} marka ng pagtatakip ang inalis",
+    "{n} mark(s) checked again": "{n} marka ang sinuring muli",
+    "on": "naka-on",
+    "off": "naka-off",
+    "Someone else saved a newer text of this record while it was open here. The newer text is "
+    "shown now. Check it, then try again.":
+        "May ibang nag-save ng mas bagong teksto ng rekord na ito habang nakabukas ito dito. "
+        "Ang mas bagong teksto na ang ipinapakita. Suriin ito, pagkatapos ay subukang muli.",
+    "Marks not saved": "Hindi pa naka-save ang mga marka",
+    "Save the marks on this record first?": "I-save muna ang mga marka sa rekord na ito?",
+    "In the text. Its place on the scan is not known.":
+        "Nasa teksto. Hindi alam kung saan ito sa scan.",
+    "Scans ({kinds})": "Mga scan ({kinds})",
+    "Screens": "Mga screen",
+    "Looking at the files. Please wait.": "Tinitingnan ang mga file. Pakihintay.",
+    "Copying the scans into the archive and checking each copy. Please wait.":
+        "Kinokopya ang mga scan sa archive at sinusuri ang bawat kopya. Pakihintay.",
+    "Checking the database. Please wait.": "Sinusuri ang database. Pakihintay.",
+    "Records found": "Mga nahanap na rekord",
+    "Places blacked out": "Mga lugar na tinakpan",
+    "Words to check on this page": "Mga salitang susuriin sa pahinang ito",
+    "Your changes to {ref} could not be saved when the screen was locked. Sign out and lose them?":
+        "Hindi na-save ang mga pagbabago ninyo sa {ref} nang i-lock ang screen. Mag-sign out at "
+        "mawala ang mga ito?",
+    "Your changes to {ref} could not be saved when the screen was locked. They are still here: "
+    "save them now.":
+        "Hindi na-save ang mga pagbabago ninyo sa {ref} nang i-lock ang screen. Narito pa ang mga "
+        "ito: i-save na ngayon.",
+    "Pages cannot be turned, split, joined or put back now, because they would have to be read "
+    "again, and that needs the trial or a licence (Help > Licence). Moving and taking out pages "
+    "still works.":
+        "Hindi puwedeng iikot, hatiin, pagsamahin o ibalik ang mga pahina ngayon, dahil kailangan "
+        "itong basahing muli, at kailangan nito ng trial o lisensya (Tulong > Lisensya). Puwede "
+        "pa ring maglipat at mag-alis ng pahina.",
 }

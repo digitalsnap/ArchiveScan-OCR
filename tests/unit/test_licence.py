@@ -379,3 +379,59 @@ def test_the_owner_tool_signs_licences_the_program_accepts(tmp_path, monkeypatch
         licence_tool.build_payload("X", "Office", 1, [HERE, OTHER], DAY0, DAY0)
     assert licence_tool.add_months(dt.date(2027, 1, 31), 1) == dt.date(2027, 2, 28)
     assert licence_tool.add_months(dt.date(2027, 11, 15), 2) == dt.date(2028, 1, 15)
+
+
+# --------------------------------------------------------------------------- found in review
+def test_a_renewal_installed_early_extends_the_licence(fake_services, tmp_path: Path) -> None:
+    admin, _encoder, _reviewer = make_users(fake_services)
+    clock = Clock(dt.date(2027, 12, 20))
+    licence = _service(fake_services, tmp_path, clock)
+    licence.install_text(admin, _licence())
+    assert licence.status(fresh=True).renewal_due
+    licence.install_text(admin, _licence(
+        licence_id="4f1c2a5e-0000-4000-8000-000000000002", starts="2028-01-01",
+        ends="2028-12-31"))
+    status = licence.status(fresh=True)
+    assert status.covered_until == dt.date(2028, 12, 31) and not status.renewal_due
+    clock.advance(20)  # the second one has taken over
+    assert licence.status(fresh=True).state == LicenceState.ACTIVE
+
+
+def test_a_licence_that_starts_later_is_mentioned(fake_services, tmp_path: Path) -> None:
+    from app.ui.licence_dialog import explanation
+
+    admin, _encoder, _reviewer = make_users(fake_services)
+    clock = Clock()
+    licence = _service(fake_services, tmp_path, clock)
+    assert licence.status().state == LicenceState.TRIAL
+    clock.advance(TRIAL_DAYS)
+    licence.install_text(admin, _licence(starts="2027-03-01"))
+    status = licence.status(fresh=True)
+    assert status.state == LicenceState.TRIAL_ENDED and not status.allows_new_work
+    assert "A licence that starts on 2027-03-01 is installed." in explanation(status)
+
+
+def test_a_last_day_that_dates_cannot_reach_is_refused() -> None:
+    with pytest.raises(LicenceFileError) as refused:
+        read_licence(_licence(ends="9999-12-31"), TRUSTED)
+    assert refused.value.code == "licence_damaged"
+
+
+def test_a_file_nested_without_end_is_damaged() -> None:
+    with pytest.raises(LicenceFileError) as refused:
+        read_licence("[" * 60_000, TRUSTED)
+    assert refused.value.code == "licence_damaged"
+
+
+def test_the_first_run_note_does_not_promise_a_trial_that_is_over(
+        fake_services, tmp_path: Path) -> None:
+    from app.ui.licence_dialog import first_run_note
+
+    clock = Clock()
+    licence = _service(fake_services, tmp_path, clock)
+    assert "starts today" in first_run_note(licence.status())
+    clock.advance(10)
+    assert "20 day(s) left" in first_run_note(licence.status(fresh=True))
+    clock.advance(TRIAL_DAYS)
+    ended = first_run_note(licence.status(fresh=True))
+    assert "has ended" in ended and "starts today" not in ended

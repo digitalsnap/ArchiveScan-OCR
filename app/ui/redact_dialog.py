@@ -11,19 +11,20 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from PySide6.QtCore import QPoint, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QPen
+from PySide6.QtGui import QBrush, QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
-    QDialogButtonBox,
+    QFrame,
     QGraphicsRectItem,
     QGraphicsView,
     QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
-    QSplitter,
+    QStyleOptionGraphicsItem,
     QVBoxLayout,
     QWidget,
 )
@@ -34,12 +35,27 @@ from app.engine.redact import box_of
 from app.services.errors import ServiceError
 from app.services.export_service import ExportResult
 from app.services.redaction_service import Mark
-from app.ui.common import UiContext, busy, hint, run_with_wait
+from app.ui.common import UiContext, busy, hint, page_title, run_with_wait, section_title
 from app.ui.dialogs import make_primary
+from app.ui.loupe import LightPanel, Loupe
 from app.ui.messages import show_error
 from app.ui.scan_view import ScanView
+from app.ui.theme import GLASS
+from app.ui.wrap_row import WrapRow
 
 MARK_ROLE = Qt.ItemDataRole.UserRole
+
+
+class MarkBox(QGraphicsRectItem):
+    """A black box on the page. Its border is kept inside its edge: what looks covered is."""
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem,
+              widget: QWidget | None = None) -> None:
+        """Only the inner half of the border."""
+        painter.save()
+        painter.setClipRect(self.rect())
+        super().paint(painter, option, widget)
+        painter.restore()
 
 
 class RedactView(ScanView):
@@ -72,8 +88,9 @@ class RedactView(ScanView):
         self._boxes, self._band, self._start = [], None, None
         return super().set_page(image_path, words, weak)
 
-    def show_boxes(self, marks: list[tuple[Mark, bool]]) -> None:
-        """Draw marks: black when they will be blacked out, outlined when not ticked."""
+    def show_boxes(self, marks: list[tuple[Mark, bool]], chosen: Mark | None = None) -> None:
+        """Draw marks: black when they will be blacked out, outlined when not ticked. The
+        ``chosen`` one is the one under the loupe."""
         for item in self._boxes:
             self.scene().removeItem(item)
         self._boxes = []
@@ -81,18 +98,20 @@ class RedactView(ScanView):
             return
         for mark, on in marks:
             left, top, width, height = mark.box
-            pen = QPen(QColor(200, 30, 30), 2)
+            pen = QPen(QColor(GLASS), 7.0 if mark is chosen else 3.0)  # half of it shows
             pen.setCosmetic(True)
-            brush = QBrush(QColor(0, 0, 0, 200)) if on else QBrush(Qt.BrushStyle.NoBrush)
-            item = self.scene().addRect(QRectF(left, top, width, height), pen, brush)
+            item = MarkBox(QRectF(left, top, width, height))
+            item.setPen(pen)
+            item.setBrush(QBrush(QColor(0, 0, 0, 200)) if on else QBrush(Qt.BrushStyle.NoBrush))
             item.setZValue(3)
+            self.scene().addItem(item)
             self._boxes.append(item)
 
     def mousePressEvent(self, event) -> None:
         """Start a box when drawing."""
         if self.drawing and event.button() == Qt.MouseButton.LeftButton:
             self._start = event.position().toPoint()
-            pen = QPen(QColor(200, 30, 30), 2, Qt.PenStyle.DashLine)
+            pen = QPen(QColor(GLASS), 2, Qt.PenStyle.DashLine)
             pen.setCosmetic(True)
             self._band = self.scene().addRect(QRectF(), pen)
             self._band.setZValue(4)
@@ -133,84 +152,37 @@ class RedactDialog(QDialog):
         self.ctx = ctx
         self.record = record
         self.setWindowTitle(self.tr("Redacted copy of {ref}").format(ref=record.ref_no))
-        self.resize(1200, 780)
+        self.resize(1220, 690)
         service = ctx.services.redactions
         self.pages: list[Page]
         self.words: dict[int, list[OcrWord]]
         self.pages, self.words = service.page_words(record.id)
         self.result: ExportResult | None = None
         self.changed = False
+        self.final = record.status in FINAL_STATUSES
+        # pages read again since they were marked: their boxes are looked at before a copy
+        self.stale: set[int] = set()
+        self.seen: set[int] = set()
 
         layout = QVBoxLayout(self)
-        layout.addWidget(hint(self.tr(
+        layout.setContentsMargins(18, 14, 18, 16)
+        layout.setSpacing(10)
+        head = QVBoxLayout()
+        head.setSpacing(2)
+        head.addWidget(page_title(self.windowTitle()))
+        head.addWidget(hint(self.tr(
             "Click a word to black it out, or turn on Draw a box and drag over an area. "
             "Find proposes ID and contact numbers, birth dates and the names on the office's "
             "list: untick what may stay. Everything blacked out is left out of the copy's "
             "text and burned into its page pictures; the record itself is not changed.")))
-        bar = QHBoxLayout()
-        self.page_box = QComboBox()
-        for n in range(len(self.pages)):
-            self.page_box.addItem(self.tr("Page {n} of {total}").format(
-                n=n + 1, total=len(self.pages)))
-        self.page_box.currentIndexChanged.connect(self._show_page)
-        bar.addWidget(self.page_box)
-        self.draw_button = QPushButton(self.tr("Draw a box"))
-        self.draw_button.setCheckable(True)
-        self.draw_button.toggled.connect(lambda on: self.view.set_drawing(on))
-        bar.addWidget(self.draw_button)
-        self.find_button = QPushButton(self.tr("Find ID numbers and listed names"))
-        self.find_button.clicked.connect(self.find)
-        bar.addWidget(self.find_button)
-        bar.addStretch(1)
-        layout.addLayout(bar)
-
-        # pages read again since they were marked: their boxes are looked at before a copy
-        self.stale: set[int] = set()
-        self.seen: set[int] = set()
-        self.stale_bar = QWidget()
-        stale_layout = QHBoxLayout(self.stale_bar)
-        stale_layout.setContentsMargins(0, 0, 0, 0)
-        self.stale_label = QLabel()
-        self.stale_label.setObjectName("warning")
-        self.stale_label.setWordWrap(True)
-        stale_layout.addWidget(self.stale_label, 1)
-        self.checked_button = QPushButton(self.tr("Boxes checked"))
-        self.checked_button.clicked.connect(self.boxes_checked)
-        stale_layout.addWidget(self.checked_button)
-        self.stale_bar.hide()
-        layout.addWidget(self.stale_bar)
-
-        split = QSplitter(Qt.Orientation.Horizontal)
-        self.view = RedactView()
-        self.view.word_clicked.connect(self._toggle_word)
-        self.view.box_drawn.connect(self._add_box)
-        split.addWidget(self.view)
-        side = QWidget()
-        side_layout = QVBoxLayout(side)
-        side_layout.setContentsMargins(6, 0, 0, 0)
-        self.list = QListWidget()
-        self.list.itemChanged.connect(self._on_item_changed)
-        self.list.currentRowChanged.connect(self._go_to_mark)
-        side_layout.addWidget(self.list, 1)
-        self.remove_button = QPushButton(self.tr("Remove mark"))
-        self.remove_button.clicked.connect(self.remove_selected)
-        side_layout.addWidget(self.remove_button)
-        split.addWidget(side)
-        split.setStretchFactor(0, 3)
-        split.setStretchFactor(1, 1)
-        layout.addWidget(split, 1)
-
-        buttons = QDialogButtonBox()
-        self.save_button = buttons.addButton(self.tr("Save marks"),
-                                             QDialogButtonBox.ButtonRole.ApplyRole)
-        self.save_button.clicked.connect(lambda: self.save())
-        self.export_button = make_primary(buttons.addButton(
-            self.tr("Export redacted copy"), QDialogButtonBox.ButtonRole.AcceptRole))
-        self.export_button.clicked.connect(self.export)
-        self.final = record.status in FINAL_STATUSES
-        close = buttons.addButton(QDialogButtonBox.StandardButton.Close)
-        close.clicked.connect(self.reject)
-        layout.addWidget(buttons)
+        layout.addLayout(head)
+        layout.addWidget(self._build_stale_bar())
+        middle = QHBoxLayout()
+        middle.setSpacing(12)
+        middle.addWidget(self._build_page(), 1)
+        middle.addWidget(self._build_side())
+        layout.addLayout(middle, 1)
+        layout.addLayout(self._build_actions())
 
         self.stale = set(service.stale_pages(record.id))
         for mark in service.marks(record.id):
@@ -221,6 +193,113 @@ class RedactDialog(QDialog):
             self.page_box.setCurrentIndex(first)
         else:
             self._show_page(0)
+        self._show_count()
+
+    # ----------------------------------------------------------------- building
+    def _build_stale_bar(self) -> QWidget:
+        self.stale_bar = QWidget()
+        row = QHBoxLayout(self.stale_bar)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.stale_label = QLabel()
+        self.stale_label.setObjectName("warning")
+        self.stale_label.setWordWrap(True)
+        row.addWidget(self.stale_label, 1)
+        self.checked_button = QPushButton(self.tr("Boxes checked"))
+        self.checked_button.setAutoDefault(False)
+        self.checked_button.clicked.connect(self.boxes_checked)
+        row.addWidget(self.checked_button)
+        self.stale_bar.hide()
+        return self.stale_bar
+
+    def _build_page(self) -> LightPanel:
+        panel = LightPanel()
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(10, 10, 10, 10)
+        self.view = RedactView()
+        self.view.setToolTip(self.tr("Ctrl and the mouse wheel make the page larger or "
+                                     "smaller."))
+        self.view.word_clicked.connect(self._toggle_word)
+        self.view.box_drawn.connect(self._add_box)
+        column.addWidget(self.view, 1)
+        return panel
+
+    def _build_side(self) -> QFrame:
+        """The box under the loupe, and the list of marks."""
+        card = QFrame()
+        card.setObjectName("card")
+        card.setFixedWidth(340)
+        side = QVBoxLayout(card)
+        side.setContentsMargins(12, 10, 12, 12)
+        side.setSpacing(6)
+        self.loupe = Loupe(214)
+        side.addWidget(self.loupe, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.loupe_hint = hint(self.tr(
+            "Under this box. Check that it covers the whole name or number, and nothing else."))
+        self.loupe_hint.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        side.addWidget(self.loupe_hint)
+        self.count_label = section_title("")
+        side.addWidget(self.count_label)
+        self.list = QListWidget()
+        self.list.setAccessibleName(self.tr("Places blacked out"))
+        self.list.itemChanged.connect(self._on_item_changed)
+        self.list.currentRowChanged.connect(self._go_to_mark)
+        side.addWidget(self.list, 1)
+        self.remove_button = QPushButton(self.tr("Remove mark"))
+        self.remove_button.setAutoDefault(False)
+        self.remove_button.clicked.connect(self.remove_selected)
+        side.addWidget(self.remove_button, 0, Qt.AlignmentFlag.AlignLeft)
+        return card
+
+    def _build_actions(self) -> WrapRow:
+        row = WrapRow()
+        self.page_box = QComboBox()
+        for n in range(len(self.pages)):
+            self.page_box.addItem(self.tr("Page {n} of {total}").format(
+                n=n + 1, total=len(self.pages)))
+        self.page_box.currentIndexChanged.connect(self._show_page)
+        row.addWidget(self.page_box)
+        self.draw_button = QPushButton(self.tr("Draw a box"))
+        self.draw_button.setCheckable(True)
+        self.draw_button.toggled.connect(lambda on: self.view.set_drawing(on))
+        self.find_button = QPushButton(self.tr("Find ID numbers and listed names"))
+        self.find_button.clicked.connect(self.find)
+        close = QPushButton(self.tr("Close"))
+        close.clicked.connect(self.reject)
+        self.save_button = QPushButton(self.tr("Save marks"))
+        self.save_button.clicked.connect(lambda: self.save())
+        self.export_button = make_primary(QPushButton(self.tr("Export redacted copy")))
+        self.export_button.clicked.connect(self.export)
+        row.addWidget(self.draw_button)
+        row.addWidget(self.find_button)
+        row.add_gap()
+        for button in (close, self.save_button, self.export_button):
+            row.addWidget(button)
+        for button in (self.draw_button, self.find_button, close, self.save_button):
+            button.setAutoDefault(False)
+        return row
+
+    # ----------------------------------------------------------------- the loupe
+    def _chosen(self) -> Mark | None:
+        item = self.list.currentItem()
+        return item.data(MARK_ROLE) if item is not None else None
+
+    def _show_count(self) -> None:
+        """How many places will be blacked out, and the chosen one under the loupe."""
+        self.count_label.setText(self.tr("{n} place(s) blacked out").format(
+            n=len(self.marks())))
+        self.remove_button.setEnabled(self.list.currentRow() >= 0)
+        mark, page = self._chosen(), self._current_page()
+        picture = self.view.page_pixmap()
+        if mark is None or page is None or mark.page_id != page.id or picture is None:
+            self.loupe.clear(self.tr("Choose a mark to look under it."))
+            self.loupe_hint.setVisible(False)
+            return
+        left, top, width, height = mark.box
+        self.loupe.set_picture(picture, min(2.0, 1.5 * self.loupe.glass_radius()
+                                            / max(1, width, height)))
+        self.loupe.set_cover(QRectF(left, top, width, height))
+        self.loupe.look_at(left + width / 2, top + height / 2)
+        self.loupe_hint.setVisible(True)
 
     # ----------------------------------------------------------------- marks
     def _page_index(self, page_id: int) -> int:
@@ -293,8 +372,16 @@ class RedactDialog(QDialog):
         page = self._current_page()
         if page is None:
             return
-        self.view.show_boxes([(i.data(MARK_ROLE), i.checkState() == Qt.CheckState.Checked)
-                              for i in self._items() if i.data(MARK_ROLE).page_id == page.id])
+        current = self.list.currentItem()
+        chosen = None
+        marks = []
+        for item in self._items():
+            mark = item.data(MARK_ROLE)
+            if mark.page_id == page.id:
+                marks.append((mark, item.checkState() == Qt.CheckState.Checked))
+                chosen = mark if item is current else chosen
+        self.view.show_boxes(marks, chosen)
+        self._show_count()
 
     def _show_page(self, index: int) -> None:
         if not 0 <= index < len(self.pages):
@@ -320,14 +407,11 @@ class RedactDialog(QDialog):
             if (mark.page_id == page.id and left <= word.left and top <= word.top
                     and left + width >= word.left + word.width
                     and top + height >= word.top + word.height):
-                self.list.takeItem(self.list.row(item))
-                self.changed = True
-                self._redraw()
+                self._take(self.list.row(item))
                 return
         mark = Mark(page.id, box_of(words, [index]))
-        self._add_item(mark, True, self._describe(mark, word.text))
         self.changed = True
-        self._redraw()
+        self._choose(self._add_item(mark, True, self._describe(mark, word.text)))
 
     def _add_box(self, rect: QRectF) -> None:
         page = self._current_page()
@@ -335,8 +419,14 @@ class RedactDialog(QDialog):
             return
         mark = Mark(page.id, (round(rect.left()), round(rect.top()), round(rect.width()),
                               round(rect.height())))
-        self._add_item(mark, True, self._describe(mark))
         self.changed = True
+        self._choose(self._add_item(mark, True, self._describe(mark)))
+
+    def _choose(self, item: QListWidgetItem) -> None:
+        """Put a new mark under the loupe (the page stays where it is)."""
+        self.list.blockSignals(True)
+        self.list.setCurrentItem(item)
+        self.list.blockSignals(False)
         self._redraw()
 
     def _on_item_changed(self, _item: QListWidgetItem) -> None:
@@ -346,20 +436,33 @@ class RedactDialog(QDialog):
     def _go_to_mark(self, row: int) -> None:
         item = self.list.item(row)
         if item is None:
+            self._redraw()
             return
         index = self._page_index(item.data(MARK_ROLE).page_id)
         if index != self.page_box.currentIndex():
             self.page_box.setCurrentIndex(index)
         left, top, width, height = item.data(MARK_ROLE).box
         self.view.ensureVisible(QRectF(left, top, width, height), 80, 80)
+        self._redraw()
 
     def remove_selected(self) -> None:
         """Take the selected mark off."""
         row = self.list.currentRow()
         if row >= 0:
-            self.list.takeItem(row)
-            self.changed = True
-            self._redraw()
+            self._take(row, then_next=True)
+
+    def _take(self, row: int, then_next: bool = False) -> None:
+        """Take a mark off; the page stays where it is. ``then_next``: the mark beside it in
+        the list is chosen, if it is on this page."""
+        page = self._current_page()
+        self.list.blockSignals(True)
+        self.list.takeItem(row)
+        chosen = self._chosen()
+        if not then_next or chosen is None or page is None or chosen.page_id != page.id:
+            self.list.setCurrentRow(-1)
+        self.list.blockSignals(False)
+        self.changed = True
+        self._redraw()
 
     def find(self) -> None:
         """Add what was found (ticked) to the marks."""
@@ -381,6 +484,18 @@ class RedactDialog(QDialog):
         self.find_button.setText(self.tr("Find again ({n} found)").format(n=len(found)))
 
     # ----------------------------------------------------------------- saving
+    def reject(self) -> None:
+        """Close, Esc or the window's X: ask about marks that were not saved."""
+        if self.changed:
+            answer = QMessageBox.question(
+                self, self.tr("Marks not saved"), self.tr("Save the marks on this record first?"),
+                QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
+            if answer == QMessageBox.StandardButton.Cancel \
+                    or (answer == QMessageBox.StandardButton.Save and not self.save()):
+                return
+        super().reject()
+
     def save(self, checked: Iterable[int] = ()) -> bool:
         """Keep the ticked marks with the record (unticked ones are dropped); ``checked``:
         pages whose boxes were looked at again on their new picture."""

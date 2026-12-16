@@ -10,7 +10,9 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDateEdit,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QWidget,
 )
@@ -72,14 +74,15 @@ def fill_language_combo(combo: QComboBox, current: str = "eng+fil") -> None:
 
 
 class MetadataForm(QWidget):
-    """Reference number, title, type, office, date, tags and language."""
+    """Reference number, title, type, office, date, tags and language. ``narrow``: names
+    above the fields and short fields side by side, for a card beside the scans."""
 
     def __init__(self, suggestions: dict[str, list[str]] | None = None,
-                 auto_ref: bool = True, parent: QWidget | None = None) -> None:
+                 auto_ref: bool = True, parent: QWidget | None = None,
+                 narrow: bool = False) -> None:
         super().__init__(parent)
+        self._shown: RecordMetadata | None = None  # the record's values as last shown
         suggestions = suggestions or {}
-        form = QFormLayout(self)
-        form.setContentsMargins(0, 0, 0, 0)
         self.ref_no = QLineEdit()
         self.ref_no.setMaxLength(100)
         if auto_ref:
@@ -100,20 +103,50 @@ class MetadataForm(QWidget):
         self.tags = QLineEdit()
         self.tags.setPlaceholderText(self.tr("Separate tags with commas"))
         self.language = QComboBox()
+        self.language.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.language.setMinimumContentsLength(10)
         fill_language_combo(self.language)
-        form.addRow(self.tr("Reference no."), self.ref_no)
-        form.addRow(self.tr("Title"), self.title)
-        form.addRow(self.tr("Document type"), self.doc_type)
-        form.addRow(self.tr("Office"), self.office)
-        form.addRow(self.tr("Document date"), date_row)
-        form.addRow(self.tr("Tags"), self.tags)
-        form.addRow(self.tr("Language of the text"), self.language)
+        rows = [(self.tr("Reference no."), self.ref_no), (self.tr("Title"), self.title),
+                (self.tr("Document type"), self.doc_type), (self.tr("Office"), self.office),
+                (self.tr("Document date"), date_row), (self.tr("Tags"), self.tags),
+                (self.tr("Language of the text"), self.language)]
+        if narrow:
+            self._lay_out_narrow(rows)
+            return
+        form = QFormLayout(self)
+        form.setContentsMargins(0, 0, 0, 0)
+        for text, field in rows:
+            form.addRow(text, field)
+
+    def _lay_out_narrow(self, rows: list[tuple[str, QWidget | QHBoxLayout]]) -> None:
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(2)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        places = ((0, 0, 2), (1, 0, 2), (2, 0, 1), (2, 1, 1), (3, 0, 2), (4, 0, 2), (5, 0, 2))
+        for (text, field), (row, column, across) in zip(rows, places, strict=True):
+            label = QLabel(text)
+            label.setObjectName("hint")
+            grid.addWidget(label, 2 * row, column, 1, across)
+            if isinstance(field, QHBoxLayout):
+                grid.addLayout(field, 2 * row + 1, column, 1, across)
+                continue
+            label.setBuddy(field)
+            field.setAccessibleName(text)
+            grid.addWidget(field, 2 * row + 1, column, 1, across)
 
     @staticmethod
     def _combo(defaults: list[str], used: list[str]) -> QComboBox:
         combo = QComboBox()
         combo.setEditable(True)
         combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        # a long office name must not push the whole form wider
+        combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        combo.setMinimumContentsLength(10)
         items = [_tr(d) for d in defaults]
         items += [u for u in used if u not in items]
         combo.addItem("")
@@ -142,6 +175,11 @@ class MetadataForm(QWidget):
         self.date_known.setChecked(bool(record.doc_date))
         self.tags.setText(", ".join(record.tags))
         fill_language_combo(self.language, record.language)
+        self._shown = self.metadata()
+
+    def changed(self) -> bool:
+        """True when something was typed since the record was shown."""
+        return self._shown is not None and self.metadata() != self._shown
 
     def reset(self, keep: bool = True) -> None:
         """Clear the per-record fields; with ``keep`` the type, office and language stay."""

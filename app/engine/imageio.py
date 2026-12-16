@@ -7,14 +7,17 @@ Windows). PDF pages are rasterised with pypdfium2.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from PIL import Image, ImageOps, ImageSequence
 
 from app.engine.ocr.base import OcrWord
+from app.engine.pdfium import PDFIUM, page_picture
 from app.fsutil import atomic_path
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}  # WebP: chat apps, web
@@ -106,16 +109,8 @@ def scan_info(path: Path) -> ScanInfo:
     """Page count and DPI of a scan, for the import screen's warnings."""
     suffix = path.suffix.lower()
     if suffix in PDF_EXTENSIONS:
-        import pypdfium2 as pdfium
-
-        try:
-            pdf = pdfium.PdfDocument(str(path))
-        except pdfium.PdfiumError as exc:  # damaged, not really a PDF, or password-protected
-            raise UnsupportedFileError(path.name) from exc
-        try:
+        with PDFIUM, _open_pdf(path) as pdf:
             return ScanInfo(path, len(pdf), PDF_RENDER_DPI)
-        finally:
-            pdf.close()
     if suffix not in IMAGE_EXTENSIONS:
         raise UnsupportedFileError(path.name)
     try:
@@ -143,20 +138,10 @@ def iter_pages(path: Path) -> Iterator[PageImage]:
         raise UnsupportedFileError(path.name) from exc
 
 
-def _pdf_page(pdf, index: int) -> PageImage:  # type: ignore[no-untyped-def]
-    """Page ``index`` of an open PDF, rendered, with its own words when it carries text."""
-    from app.engine.pdftext import safe_page_words
-
-    page = pdf[index]
-    try:
-        pil = page.render(scale=PDF_RENDER_DPI / 72).to_pil()
-        words = safe_page_words(page, pil.size)
-    finally:
-        page.close()
-    return PageImage(to_array(pil), PDF_RENDER_DPI, index, words)
-
-
-def _iter_pdf(path: Path) -> Iterator[PageImage]:
+@contextlib.contextmanager
+def _open_pdf(path: Path) -> Iterator[Any]:
+    """The PDF at ``path``, closed afterwards. Call it with :data:`PDFIUM` held. Raises
+    UnsupportedFileError when it is damaged, not really a PDF, or password-protected."""
     import pypdfium2 as pdfium
 
     try:
@@ -164,10 +149,33 @@ def _iter_pdf(path: Path) -> Iterator[PageImage]:
     except pdfium.PdfiumError as exc:
         raise UnsupportedFileError(path.name) from exc
     try:
-        for index in range(len(pdf)):
-            yield _pdf_page(pdf, index)
+        yield pdf
     finally:
         pdf.close()
+
+
+def _pdf_page(pdf: Any, index: int) -> PageImage:
+    """Page ``index`` of an open PDF, rendered, with its own words when it carries text."""
+    from app.engine.pdftext import safe_page_words
+
+    page = pdf[index]
+    try:
+        image = page_picture(page, PDF_RENDER_DPI / 72)
+        words = safe_page_words(page, (image.shape[1], image.shape[0]))
+    finally:
+        page.close()
+    return PageImage(image, PDF_RENDER_DPI, index, words)
+
+
+def _iter_pdf(path: Path) -> Iterator[PageImage]:
+    """Each page in turn. The file is opened per page, so that the lock is never held while
+    the caller works on a page."""
+    with PDFIUM, _open_pdf(path) as pdf:
+        count = len(pdf)
+    for index in range(count):
+        with PDFIUM, _open_pdf(path) as pdf:
+            page = _pdf_page(pdf, index)
+        yield page
 
 
 def load_pages(path: Path) -> list[PageImage]:
@@ -179,18 +187,10 @@ def load_page(path: Path, index: int) -> PageImage:
     """A single page of a file, decoding only that page."""
     suffix = path.suffix.lower()
     if suffix in PDF_EXTENSIONS:
-        import pypdfium2 as pdfium
-
-        try:
-            pdf = pdfium.PdfDocument(str(path))
-        except pdfium.PdfiumError as exc:
-            raise UnsupportedFileError(path.name) from exc
-        try:
+        with PDFIUM, _open_pdf(path) as pdf:
             if not 0 <= index < len(pdf):
                 raise IndexError(f"page {index} not found")
             return _pdf_page(pdf, index)
-        finally:
-            pdf.close()
     if suffix not in IMAGE_EXTENSIONS:
         raise UnsupportedFileError(path.name)
     try:
@@ -199,6 +199,39 @@ def load_page(path: Path, index: int) -> PageImage:
             img.seek(index)
             frame = ImageOps.exif_transpose(img) if index == 0 else img
             return PageImage(to_array(frame), image_dpi(img) or dpi, index)
+    except EOFError as exc:
+        raise IndexError(f"page {index} not found") from exc
+    except (OSError, ValueError, SyntaxError) as exc:
+        raise UnsupportedFileError(path.name) from exc
+
+
+def page_preview(path: Path, index: int, max_side: int) -> np.ndarray:
+    """A small picture of one page (longest side at most ``max_side``), for showing on
+    screen. A JPEG is decoded at a reduced size and a PDF page rendered at one, so this is
+    many times quicker and lighter than :func:`load_page`."""
+    suffix = path.suffix.lower()
+    if suffix in PDF_EXTENSIONS:
+        with PDFIUM, _open_pdf(path) as pdf:
+            if not 0 <= index < len(pdf):
+                raise IndexError(f"page {index} not found")
+            page = pdf[index]
+            try:
+                return page_picture(page, min(PDF_RENDER_DPI / 72,
+                                              max_side / max(1.0, *page.get_size())))
+            finally:
+                page.close()
+    if suffix not in IMAGE_EXTENSIONS:
+        raise UnsupportedFileError(path.name)
+    try:
+        with Image.open(path) as img:
+            img.seek(index)
+            if img.format == "JPEG":
+                img.draft("RGB", (max_side, max_side))
+            upright = ImageOps.exif_transpose(img) if index == 0 else img
+            if upright.mode in ("1", "P", "PA"):  # these cannot be shrunk smoothly
+                upright = upright.convert("L" if upright.mode == "1" else "RGBA")
+            upright.thumbnail((max_side, max_side), Image.Resampling.BOX)
+            return to_array(upright)
     except EOFError as exc:
         raise IndexError(f"page {index} not found") from exc
     except (OSError, ValueError, SyntaxError) as exc:

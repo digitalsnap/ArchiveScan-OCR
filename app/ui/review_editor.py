@@ -3,6 +3,7 @@ tab, how the Word and PDF copy will look), workflow buttons below."""
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import datetime as dt
 import logging
@@ -10,20 +11,20 @@ import sqlite3
 import threading
 import time
 
-from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtCore import QObject, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
-    QGroupBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSplitter,
     QStackedWidget,
     QTabWidget,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -43,31 +44,42 @@ from app.engine.exporters.doc_converter import DocConversionError
 from app.engine.ocr.base import OcrWord
 from app.services.auth_service import Permission
 from app.services.checking_service import ActiveTime
-from app.services.errors import ServiceError, ValidationError
+from app.services.errors import ConflictError, ServiceError, ValidationError
 from app.services.export_service import ExportResult
 from app.services.page_service import ALLOWED as PAGE_STATUSES
 from app.services.page_service import PageEdit
 from app.ui.common import (
+    CutTitle,
     StatusLabel,
     UiContext,
     busy,
     confirm,
+    glass_action,
     hint,
     open_folder,
     page_title,
     run_with_wait,
     set_badge,
+    show_dialog,
 )
+from app.ui.controls import Switch
 from app.ui.dialogs import ExportDialog, NoteDialog, make_primary
 from app.ui.document_editor import DocumentEditor
+from app.ui.loupe import LightPanel, Loupe
 from app.ui.messages import local_time, message_for, show_error
 from app.ui.metadata_form import MetadataForm
 from app.ui.pages_dialog import PagesDialog
 from app.ui.redact_dialog import RedactDialog
 from app.ui.scan_view import ScanView
+from app.ui.theme import restyle
+from app.ui.word_strip import StripWord, WordStrip
+from app.ui.wrap_row import WrapRow
 
 log = logging.getLogger(__name__)
-MIRROR_CACHE = 3  # mirror pictures kept (each is the size of a page picture)
+SAVE_ERRORS = (ServiceError, sqlite3.Error, OSError)  # refused, or the disk failed
+MIRROR_CACHE = 2  # mirror pictures kept (each is the size of a page picture)
+WORD_WIDTH = 190  # room for the word being checked, large; a longer one is cut with "…"
+MARKS_MS = 250    # after typing stops this long, the words to check are counted again
 MirrorKey = tuple[int, int, int]  # record id, page index, text changes seen
 
 
@@ -112,21 +124,23 @@ class ReviewEditor(QWidget):
         self._checking_record: int | None = None
         self._checking_since: dt.datetime | None = None
 
+        # the words still to check: kept after the last count, for the strip and the scan
+        self._ai = 0
+        self._weak: list[tuple[int, int, str]] = []  # page, word number, text
+        self._marks_timer = QTimer(self)
+        self._marks_timer.setSingleShot(True)
+        self._marks_timer.setInterval(MARKS_MS)
+        self._marks_timer.timeout.connect(self._refresh_marks)
+
         self.stack = QStackedWidget()
-        empty = QWidget()
-        empty_layout = QVBoxLayout(empty)
-        empty_layout.addWidget(page_title(self.tr("Review")))
-        empty_layout.addWidget(hint(self.tr("Open a record from the Queue or from Search to "
-                                            "check its text here.")))
-        empty_layout.addStretch(1)
-        self.stack.addWidget(empty)
+        self.stack.addWidget(self._build_empty())
         self.content = self._build_content()
         self.stack.addWidget(self.content)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.stack)
 
-        QShortcut(QKeySequence.StandardKey.Save, self, activated=self.save_draft)
+        QShortcut(QKeySequence.StandardKey.Save, self, activated=self.save_all)
         QShortcut(QKeySequence(Qt.Key.Key_F3), self, activated=self.next_weak)
         QShortcut(QKeySequence(Qt.Key.Key_F4), self, activated=self.mark_checked)
         QShortcut(QKeySequence(Qt.Key.Key_F6), self, activated=self.next_change)
@@ -134,18 +148,26 @@ class ReviewEditor(QWidget):
                   activated=self.previous_change)
 
     # ----------------------------------------------------------------- layout
+    def _build_empty(self) -> QWidget:
+        """Shown until a record is opened."""
+        empty = QWidget()
+        layout = QVBoxLayout(empty)
+        layout.addWidget(page_title(self.tr("Review")))
+        layout.addWidget(hint(self.tr("Open a record from the Work queue or from Search to "
+                                      "check its text here.")))
+        panel = LightPanel()
+        inside = QVBoxLayout(panel)
+        glass = Loupe(300)
+        glass.clear(self.tr("No record is open."))
+        inside.addWidget(glass, 0, Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(panel, 1)
+        return empty
+
     def _build_content(self) -> QWidget:
         content = QWidget()
         outer = QVBoxLayout(content)
-        header = QHBoxLayout()
-        self.title = page_title("")
-        self.title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.badge = StatusLabel()
-        header.addWidget(self.title, 1)
-        header.addWidget(self.badge)
-        outer.addLayout(header)
-        self.info = hint("")
-        outer.addWidget(self.info)
+        outer.setSpacing(8)
+        outer.addLayout(self._build_header())
         self.banner = QLabel()
         self.banner.setWordWrap(True)
         self.banner.hide()
@@ -167,62 +189,112 @@ class ReviewEditor(QWidget):
         outer.addWidget(self.blank_bar)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setHandleWidth(12)
         splitter.addWidget(self._build_scan_side())
         splitter.addWidget(self._build_text_side())
-        splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 1)
+        splitter.setStretchFactor(0, 6)
+        splitter.setStretchFactor(1, 5)
+        splitter.setSizes([640, 560])
         splitter.setChildrenCollapsible(False)
         outer.addWidget(splitter, 1)
+        outer.addWidget(self._build_word_bar())
         outer.addLayout(self._build_actions())
         return content
 
-    def _tool(self, text: str, tip: str, slot) -> QToolButton:
-        button = QToolButton()
-        button.setText(text)
+    def _build_header(self) -> QHBoxLayout:
+        """Which record, its status, and the tools for the scan."""
+        header = QHBoxLayout()
+        words = QVBoxLayout()
+        words.setSpacing(0)
+        self.title = CutTitle()
+        words.addWidget(self.title)
+        self.info = hint("")
+        words.addWidget(self.info)
+        header.addLayout(words, 1)
+        self.badge = StatusLabel()
+        header.addWidget(self.badge)
+        header.addSpacing(8)
+        self.loupe_switch = Switch(self.tr("Loupe"))
+        self.loupe_switch.setToolTip(self.tr(
+            "Show the scan enlarged under the pointer and on the word being checked"))
+        self.loupe_switch.setChecked(self.ctx.config.review_loupe)
+        self.loupe_switch.toggled.connect(self._on_loupe_switched)
+        header.addWidget(self.loupe_switch)
+        self.page_box = QComboBox()
+        self.page_box.setAccessibleName(self.tr("Page"))
+        self.page_box.currentIndexChanged.connect(self._on_page_chosen)
+        header.addWidget(self.page_box)
+        self.pages_button = QPushButton(self.tr("Pages…"))
+        self.pages_button.setToolTip(self.tr("Turn, move, take out or split pages"))
+        self.pages_button.clicked.connect(self.edit_pages)
+        header.addWidget(self.pages_button)
+        return header
+
+    def _tool(self, text: str, tip: str, slot) -> QPushButton:
+        button = QPushButton(text)
         button.setToolTip(tip)
-        button.setAutoRaise(False)
+        button.setAccessibleName(tip)
+        button.setObjectName("round" if len(text) == 1 else "")
         button.clicked.connect(slot)
         return button
 
     def _build_scan_side(self) -> QWidget:
-        side = QWidget()
+        side = LightPanel()
+        side.setMinimumWidth(320)
         layout = QVBoxLayout(side)
-        layout.setContentsMargins(0, 0, 4, 0)
-        bar = QHBoxLayout()
-        self.page_box = QComboBox()
-        self.page_box.currentIndexChanged.connect(self._show_page)
-        bar.addWidget(self.page_box)
-        self.pages_button = QPushButton(self.tr("Pages…"))
-        self.pages_button.setToolTip(self.tr("Turn, move, take out or split pages"))
-        self.pages_button.clicked.connect(self.edit_pages)
-        bar.addWidget(self.pages_button)
-        bar.addStretch(1)
+        layout.setContentsMargins(10, 10, 10, 8)
+        layout.setSpacing(6)
         self.scan = ScanView()
-        bar.addWidget(self._tool("−", self.tr("Zoom out (Ctrl + mouse wheel)"),
-                                 self.scan.zoom_out))
-        bar.addWidget(self._tool("+", self.tr("Zoom in (Ctrl + mouse wheel)"), self.scan.zoom_in))
-        bar.addWidget(self._tool(self.tr("Fit"), self.tr("Show the whole page"),
-                                 self.scan.fit_to_window))
-        bar.addWidget(self._tool("100%", self.tr("Actual size"), self.scan.actual_size))
-        layout.addLayout(bar)
-        layout.addWidget(self.scan, 1)
+        self.scan.show_loupe(self.ctx.config.review_loupe)
         self.scan.word_clicked.connect(self._on_scan_word)
+        layout.addWidget(self.scan, 1)
+        bar = QHBoxLayout()
+        bar.addStretch(1)
+        for text, tip, slot in (
+                ("−", self.tr("Zoom out (Ctrl + mouse wheel)"), self.scan.zoom_out),
+                ("+", self.tr("Zoom in (Ctrl + mouse wheel)"), self.scan.zoom_in),
+                (self.tr("Fit"), self.tr("Show the whole page"), self.scan.fit_to_window),
+                ("100%", self.tr("Actual size"), self.scan.actual_size)):
+            bar.addWidget(self._tool(text, tip, slot))
+        bar.addStretch(1)
+        layout.addLayout(bar)
         return side
+
+    def _build_word_bar(self) -> QWidget:
+        """The words to check on this page, the one being checked, and what to do with it."""
+        card = QFrame()
+        card.setObjectName("card")
+        bar = QHBoxLayout(card)
+        bar.setContentsMargins(10, 7, 12, 7)
+        bar.setSpacing(12)
+        self.strip = WordStrip()
+        self.strip.picked.connect(self._on_strip_word)
+        bar.addWidget(self.strip, 1)
+        bar.addStretch(0)
+        words = QVBoxLayout()
+        words.setSpacing(0)
+        self.weak_label = QLabel()
+        self.weak_label.setObjectName("toCheck")
+        words.addWidget(self.weak_label)
+        self.word_label = QLabel()
+        self.word_label.setObjectName("bigWord")
+        self.word_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.word_label.setFixedWidth(WORD_WIDTH)
+        words.addWidget(self.word_label)
+        bar.addLayout(words)
+        self.next_weak_button = QPushButton(self.tr("Next word to check (F3)"))
+        self.next_weak_button.clicked.connect(self.next_weak)
+        self.checked_button = glass_action(QPushButton(self.tr("Mark as checked (F4)")))
+        self.checked_button.clicked.connect(self.mark_checked)
+        bar.addWidget(self.next_weak_button)
+        bar.addWidget(self.checked_button)
+        return card
 
     def _build_text_side(self) -> QWidget:
         side = QWidget()
         layout = QVBoxLayout(side)
-        layout.setContentsMargins(4, 0, 0, 0)
-        bar = QHBoxLayout()
-        self.weak_label = QLabel()
-        bar.addWidget(self.weak_label, 1)
-        self.next_weak_button = QPushButton(self.tr("Next word to check (F3)"))
-        self.next_weak_button.clicked.connect(self.next_weak)
-        self.checked_button = QPushButton(self.tr("Mark as checked (F4)"))
-        self.checked_button.clicked.connect(self.mark_checked)
-        bar.addWidget(self.next_weak_button)
-        bar.addWidget(self.checked_button)
-        layout.addLayout(bar)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
         self.changes_bar = QWidget()
         changes = QHBoxLayout(self.changes_bar)
         changes.setContentsMargins(0, 0, 0, 0)
@@ -258,33 +330,36 @@ class ReviewEditor(QWidget):
         mirror_layout.addWidget(self.mirror_view, 1)
         self.text_tabs.addTab(self.mirror_side, self.tr("Mirror copy"))
         self.text_tabs.currentChanged.connect(lambda _index: self._refresh_mirror())
+        self.text_tabs.addTab(self._build_details(), self.tr("Record details"))
         layout.addWidget(self.text_tabs, 1)
+        side.setMinimumWidth(380)
+        return side
 
-        self.details_box = QGroupBox(self.tr("Record details"))
-        self.details_box.setCheckable(True)
-        self.details_box.setChecked(False)
-        details_layout = QVBoxLayout(self.details_box)
+    def _build_details(self) -> QWidget:
+        """The record's own details: reference number, title, type, office, date, tags."""
+        card = QFrame()
+        card.setObjectName("card")
+        outer = QVBoxLayout(card)
+        outer.setContentsMargins(6, 6, 16, 14)
         docs = self.ctx.services.documents
         self.details = MetadataForm({"doc_type": docs.known_values("doc_type"),
                                      "office": docs.known_values("office")}, auto_ref=False)
-        details_layout.addWidget(self.details)
+        self.details.setObjectName("scrolled")
+        self.details.layout().setContentsMargins(10, 10, 10, 10)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.details)
+        outer.addWidget(scroll, 1)
         self.save_details_button = QPushButton(self.tr("Save details"))
         self.save_details_button.clicked.connect(self.save_details)
-        details_layout.addWidget(self.save_details_button, 0, Qt.AlignmentFlag.AlignRight)
-        self.details_box.setFlat(True)  # a plain rule while closed, a box while open
-        self.details_box.toggled.connect(lambda shown: self.details_box.setFlat(not shown))
-        self.details_box.toggled.connect(self.details.setVisible)
-        self.details_box.toggled.connect(self.save_details_button.setVisible)
-        self.details.setVisible(False)
-        self.save_details_button.setVisible(False)
-        layout.addWidget(self.details_box)
-        return side
+        outer.addWidget(self.save_details_button, 0, Qt.AlignmentFlag.AlignRight)
+        return card
 
-    def _build_actions(self) -> QHBoxLayout:
-        bar = QHBoxLayout()
+    def _build_actions(self) -> WrapRow:
+        bar = WrapRow()
         self.save_button = QPushButton(self.tr("Save draft"))
         self.save_button.setToolTip("Ctrl+S")
-        self.save_button.clicked.connect(self.save_draft)
+        self.save_button.clicked.connect(lambda: self.save_all())
         self.submit_button = QPushButton(self.tr("Submit for review"))
         self.submit_button.clicked.connect(self.submit)
         self.approve_button = make_primary(QPushButton(self.tr("Approve")))
@@ -303,7 +378,7 @@ class ReviewEditor(QWidget):
         self.folder_button.clicked.connect(self.open_record_folder)
         for button in (self.save_button, self.submit_button):
             bar.addWidget(button)
-        bar.addStretch(1)
+        bar.add_gap()
         for button in (self.return_button, self.approve_button, self.reopen_button,
                        self.export_button, self.redact_button, self.folder_button):
             bar.addWidget(button)
@@ -311,9 +386,13 @@ class ReviewEditor(QWidget):
 
     # ----------------------------------------------------------------- loading
     def open_record(self, record_id: int) -> bool:
-        """Show a record (asks to save unsaved changes to another record first)."""
-        if self.record and self.record.id != record_id and not self.maybe_save():
-            return False
+        """Show a record (asks to save unsaved changes to another record first). Opening the
+        record already open goes on with what was typed."""
+        if self.record and self.has_unsaved():
+            if self.record.id == record_id and not self._newer_text():
+                return True
+            if not self.maybe_save():
+                return False
         try:
             with busy():
                 self._load(record_id)
@@ -323,7 +402,8 @@ class ReviewEditor(QWidget):
         return True
 
     def reload(self) -> None:
-        """Re-read the open record from the archive (unsaved edits are dropped)."""
+        """Re-read the open record from the archive. Unsaved text is dropped; details typed in
+        the form stay there."""
         if self.record:
             try:
                 self._load(self.record.id)
@@ -334,10 +414,12 @@ class ReviewEditor(QWidget):
         """Back to the empty state."""
         self.finish_timing()
         self.record = None
-        self.pages, self.words = [], []
+        self.pages, self.words, self._weak = [], [], []
         self.editor.load(EditableDocument(), {})
         self.scan.clear_page()
-        self._mirror_key = None
+        self.strip.set_words(None, [])
+        self._mirror_key = self._mirror_document = None
+        self._mirror_cache.clear()
         self.mirror_view.clear_page()
         self.stack.setCurrentIndex(0)
 
@@ -352,6 +434,10 @@ class ReviewEditor(QWidget):
             ocr = docs.latest_ocr(page.id)
             words.append(ocr.words if ocr else [])
         version = docs.current_version(record_id)
+        same = self.record is not None and self.record.id == record_id
+        if not same:
+            self._mirror_key = self._mirror_document = None
+            self._mirror_cache.clear()  # pictures of the record looked at before
         self.record, self.pages, self.words = record, pages, words
         self.version_no = version.version_no if version else 0
         ocr_text = {f"{p}:{i}": w.text for p, page_words in enumerate(words)
@@ -367,15 +453,21 @@ class ReviewEditor(QWidget):
                 label += " " + self.tr("(blank)")
             self.page_box.addItem(label)
         self.page_box.blockSignals(False)
+        self.page_box.setVisible(len(pages) > 1)
+        self._marks_timer.stop()
+        self.word_label.setText("")
+        self._count_weak()
         self.current_page = 0
         self._show_page(0)
-        self.details.set_record(record)
+        if not (same and self.details.changed()):
+            self.details.set_record(record)
         self._update_state()
         self.stack.setCurrentWidget(self.content)
+        self.scan.fit_to_window()
 
     def _placeholder(self, record: Record) -> str:
         if record.status == RecordStatus.FAILED:
-            return self.tr("The text could not be read. Use Retry in the Queue.")
+            return self.tr("The text could not be read. Use Retry in the Work queue.")
         if record.status in (RecordStatus.IMPORTED, RecordStatus.PROCESSING):
             return self.tr("The text appears here when reading is finished.")
         return ""
@@ -383,6 +475,7 @@ class ReviewEditor(QWidget):
     def _show_page(self, index: int) -> None:
         if not 0 <= index < len(self.pages):
             self.scan.clear_page()
+            self.strip.set_words(None, [])
             return
         self.current_page = index
         page = self.pages[index]
@@ -391,17 +484,90 @@ class ReviewEditor(QWidget):
         else:
             self.scan.set_page(self.ctx.services.documents.abs_path(page.display_path),
                                self.words[index], self._weak_on(index))
+            first = next((word for at, word, _text in self._weak if at == index), None)
+            if first is not None:
+                self.scan.rest_on(first)  # the loupe waits on the first word to check
+        self._show_strip()
+        self._show_word()
         self._refresh_mirror()
+
+    def _turn_to(self, index: int) -> None:
+        """Show the page of a word chosen in the text."""
+        self.page_box.blockSignals(True)
+        self.page_box.setCurrentIndex(index)
+        self.page_box.blockSignals(False)
+        self._show_page(index)
+
+    def _on_page_chosen(self, index: int) -> None:
+        """A page chosen by hand: the text goes to it too, so the scan, the cards and F4 are
+        all about the same word."""
+        self._show_page(index)
+        self.editor.select_page(index)
+        self._show_word()
 
     def _weak_on(self, index: int) -> set[int]:
         """Indexes of the words on page ``index`` that still need checking."""
-        prefix = f"{index}:"
-        return {int(ref[len(prefix):]) for ref in self.editor.weak_refs()
-                if ref.startswith(prefix)}
+        return {word for page, word, _text in self._weak if page == index}
+
+    def _count_weak(self) -> None:
+        weak, self._ai = self.editor.marks()
+        self._weak = [(*at, text.strip()) for ref, text in weak
+                      if (at := parse_ref(ref)) is not None]
+
+    def _refresh_marks(self) -> None:
+        """Bring the strip, the scan's marks and the counts in line with the text."""
+        self._marks_timer.stop()
+        if self.record is None:
+            return
+        self._count_weak()
+        self.scan.mark_weak(self._weak_on(self.current_page))
+        self._show_strip()
+        self._show_counts()
+        self._show_word()
+
+    def _show_strip(self) -> None:
+        page = self.current_page
+        words = self.words[page] if 0 <= page < len(self.words) else []
+        cards = [StripWord(n, QRectF(words[n].left, words[n].top, words[n].width,
+                                     words[n].height), text)
+                 for at, n, text in self._weak if at == page and n < len(words)]
+        self.strip.set_words(self.scan.page_pixmap(), cards,
+                             self.tr("No words to check on this page."))
+        for part in (self.strip, self.word_label):  # nothing left: the room goes to the scan
+            part.setVisible(bool(self._weak))
+
+    def _show_word(self) -> None:
+        """The word at the text cursor, large, and its card and place on the scan."""
+        found = self.editor.word_at_cursor()
+        text = found[1].strip() if found is not None and found[2] else ""
+        self.word_label.setText(self.word_label.fontMetrics().elidedText(
+            text, Qt.TextElideMode.ElideRight, WORD_WIDTH))
+        at = parse_ref(found[0]) if found is not None else None
+        self.strip.choose(at[1] if at is not None and at[0] == self.current_page else None)
+
+    def _show_counts(self) -> None:
+        editable = self._editable()
+        weak = len(self._weak)
+        self.weak_label.setText(self.tr("{n} word(s) to check").format(n=weak) if weak
+                                else self.tr("No words left to check"))
+        restyle(self.weak_label, "toCheck" if weak else "good")
+        self.next_weak_button.setEnabled(weak > 0)
+        self.checked_button.setEnabled(editable and weak > 0)
+        changed = self._ai
+        self.changes_label.setText(self.tr("{n} word(s) changed automatically").format(n=changed))
+        self.changes_bar.setVisible(changed > 0)
+
+    def _on_loupe_switched(self, on: bool) -> None:
+        self.scan.show_loupe(on)
+        self.ctx.config.review_loupe = on
+        with contextlib.suppress(OSError):  # only a preference: the next start shows it
+            self.ctx.config.save()
 
     # ----------------------------------------------------------------- mirror tab
     def _text_changed(self) -> None:
         self._text_changes += 1
+        if self.record is not None:
+            self._marks_timer.start()
 
     def _refresh_mirror(self) -> None:
         """When the Mirror copy tab is open, show the mirror of the page shown, making it
@@ -481,8 +647,8 @@ class ReviewEditor(QWidget):
     def _update_title_dirty(self, dirty: bool) -> None:
         if self.record:
             mark = " *" if dirty else ""
-            self.title.setText(f"{self.record.ref_no}{mark}"
-                               + (f" — {self.record.title}" if self.record.title else ""))
+            self.title.show_text(f"{self.record.ref_no}{mark}"
+                                 + (f" — {self.record.title}" if self.record.title else ""))
 
     def _update_state(self) -> None:
         record = self.record
@@ -505,14 +671,7 @@ class ReviewEditor(QWidget):
                 "Page(s) {pages} look blank and were not read.").format(
                 pages=", ".join(map(str, blank))))
         self.pages_button.setEnabled(status in PAGE_STATUSES and can(Permission.EDIT))
-        weak = self.editor.weak_count()
-        self.weak_label.setText(self.tr("{n} word(s) to check").format(n=weak) if weak
-                                else self.tr("No words left to check"))
-        self.next_weak_button.setEnabled(weak > 0)
-        self.checked_button.setEnabled(editable and weak > 0)
-        changed = self.editor.ai_count()
-        self.changes_label.setText(self.tr("{n} word(s) changed automatically").format(n=changed))
-        self.changes_bar.setVisible(changed > 0)
+        self._show_counts()
         self.save_button.setEnabled(editable)
         self.submit_button.setEnabled(status in EDITABLE_STATUSES and can(Permission.SUBMIT))
         review = status == RecordStatus.NEEDS_REVIEW and can(Permission.APPROVE)
@@ -523,9 +682,7 @@ class ReviewEditor(QWidget):
         self.redact_button.setEnabled(status in HAS_TEXT_STATUSES and can(Permission.EXPORT)
                                       and bool(self.pages)
                                       and all(p.display_path for p in self.pages))
-        final_needs_reviewer = status in FINAL_STATUSES and not can(Permission.APPROVE)
-        details_ok = status != RecordStatus.PROCESSING and can(Permission.EDIT) \
-            and not final_needs_reviewer
+        details_ok = self._details_editable()
         self.details.set_read_only(not details_ok)
         self.save_details_button.setEnabled(details_ok)
 
@@ -577,9 +734,10 @@ class ReviewEditor(QWidget):
         try:
             dialog.load()
         except (ServiceError, OSError, imageio.UnsupportedFileError) as exc:
+            dialog.deleteLater()
             show_error(self, exc)
             return
-        if dialog.exec() == QDialog.DialogCode.Accepted:
+        if show_dialog(dialog) == QDialog.DialogCode.Accepted:
             self._apply_pages(dialog.edits)
 
     def _page_edits(self) -> list[PageEdit]:
@@ -622,7 +780,7 @@ class ReviewEditor(QWidget):
             if exc.code != "pages_reread_edits":
                 show_error(self, exc)
             return
-        except ServiceError as exc:
+        except SAVE_ERRORS as exc:
             show_error(self, exc)
             return
         if record.status == RecordStatus.IMPORTED:
@@ -637,6 +795,13 @@ class ReviewEditor(QWidget):
     def _on_scan_word(self, index: int) -> None:
         if not self.editor.select_ref(f"{self.current_page}:{index}"):
             self.status_message.emit(self.tr("That word is no longer in the text."))
+        self._show_word()
+
+    def _on_strip_word(self, index: int) -> None:
+        """A card clicked under the page: its word in the text, the loupe on the scan."""
+        self.text_tabs.setCurrentWidget(self.editor)
+        self._on_scan_word(index)
+        self.scan.highlight_word(index, glide=True)
 
     def _on_text_word(self, ref: str) -> None:
         parsed = parse_ref(ref)
@@ -644,14 +809,19 @@ class ReviewEditor(QWidget):
             return
         page, index = parsed
         if page != self.current_page and 0 <= page < self.page_box.count():
-            self.page_box.setCurrentIndex(page)
+            self._turn_to(page)
         self.scan.highlight_word(index)
+        self._show_word()
 
     def next_weak(self) -> None:
         """Jump to the next word that needs checking."""
         self.text_tabs.setCurrentWidget(self.editor)
-        if self.record and not self.editor.next_weak():
+        if self.record is None:
+            return
+        if not self.editor.next_weak():
             self.status_message.emit(self.tr("No words left to check."))
+        elif ref := self.editor.ref_at_cursor():  # also when it is the word chosen already
+            self._on_text_word(ref)
 
     def next_change(self) -> None:
         """Jump to the next word automatic correction changed."""
@@ -669,16 +839,42 @@ class ReviewEditor(QWidget):
         """Accept the selected weak word(s) as correct."""
         self.text_tabs.setCurrentWidget(self.editor)
         if self.record and not self.editor.isReadOnly() and self.editor.mark_checked():
-            self._update_state()
-            self._show_page(self.current_page)
+            self._refresh_marks()
+            self._refresh_mirror()
 
     # ----------------------------------------------------------------- workflow
     def _editable(self) -> bool:
         return bool(self.record and self.record.status in EDITABLE_STATUSES
                     and self.ctx.can(Permission.EDIT))
 
-    def save_draft(self, quiet: bool = False) -> bool:
-        """Save the text as a new version. Returns False if saving failed."""
+    def _details_changed(self) -> bool:
+        return self._details_editable() and self.details.changed()
+
+    def _details_editable(self) -> bool:
+        """Approved and archived records need a reviewer to change their details."""
+        can, record = self.ctx.can, self.record
+        return record is not None and record.status != RecordStatus.PROCESSING \
+            and can(Permission.EDIT) \
+            and (record.status not in FINAL_STATUSES or can(Permission.APPROVE))
+
+    def has_unsaved(self) -> bool:
+        """True when text or record details were changed and not saved."""
+        return (self._editable() and self.editor.is_dirty()) or self._details_changed()
+
+    def save_all(self, quiet: bool = False) -> bool:
+        """Save the text and the record details. Returns False if either failed. ``quiet``:
+        say nothing, also not about a failure (what was typed stays on the screen)."""
+        wanted = self.has_unsaved()
+        if not (self.save_draft(quiet=True, tell=not quiet)
+                and self._save_details(tell=not quiet)):
+            return False
+        if wanted and not quiet:
+            self.status_message.emit(self.tr("Saved."))
+        return True
+
+    def save_draft(self, quiet: bool = False, tell: bool = True) -> bool:
+        """Save the text as a new version. Returns False if saving failed (``tell``: with a
+        message)."""
         if not self._editable() or not self.editor.is_dirty():
             return True
         assert self.record is not None
@@ -686,13 +882,15 @@ class ReviewEditor(QWidget):
             version = self.ctx.services.documents.save_draft(
                 self.ctx.user, self.record.id, self.editor.to_document(), self.version_no)
             self.record = self.ctx.services.documents.get_record(self.record.id)
-        except ServiceError as exc:
-            show_error(self, exc)
+        except SAVE_ERRORS as exc:
+            if tell:
+                show_error(self, exc)
             return False
         self.version_no = version.version_no
         self.editor.set_clean()
+        self._refresh_marks()
         self._update_state()
-        self._show_page(self.current_page)
+        self._refresh_mirror()
         self.record_changed.emit(self.record.id)
         if not quiet:
             self.status_message.emit(self.tr("Saved."))
@@ -700,23 +898,26 @@ class ReviewEditor(QWidget):
 
     def maybe_save(self) -> bool:
         """Ask about unsaved changes. Returns False if the user cancels."""
-        if not self._editable() or not self.editor.is_dirty():
+        if not self.has_unsaved():
             return True
+        assert self.record is not None
         answer = QMessageBox.question(
             self, self.tr("Unsaved changes"),
             self.tr("Save your changes to {ref} first?").format(ref=self.record.ref_no),
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
             | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
         if answer == QMessageBox.StandardButton.Save:
-            return self.save_draft()
+            return self.save_all()
         if answer == QMessageBox.StandardButton.Discard:
             self.editor.set_clean()
+            self.details.set_record(self.record)
+            self.reload()  # show what is stored: it is what would be approved or exported
             return True
         return False
 
-    def autosave(self) -> None:
-        """Save quietly (before the session locks)."""
-        self.save_draft(quiet=True)
+    def autosave(self) -> bool:
+        """Save quietly (while the session locks). False when something could not be saved."""
+        return self.save_all(quiet=True)
 
     # ----------------------------------------------------------------- checking time
     def note_activity(self, now: float | None = None) -> None:
@@ -751,9 +952,10 @@ class ReviewEditor(QWidget):
         assert self.record is not None
         try:
             self.record = action()
-        except ServiceError as exc:
+        except SAVE_ERRORS as exc:
             show_error(self, exc)
-            self.reload()
+            if isinstance(exc, ServiceError) and not self.has_unsaved():
+                self.reload()
             return False
         self.finish_timing()  # submitted, approved or returned: this sitting is over
         self._update_state()
@@ -763,35 +965,36 @@ class ReviewEditor(QWidget):
 
     def submit(self) -> None:
         """Encoder hands the record to a reviewer."""
-        if not self.record or not self.save_draft():
+        if not self.record or not self.save_all():
             return
-        record_id = self.record.id
-        self._apply(lambda: self.ctx.services.documents.submit_for_review(self.ctx.user,
-                                                                          record_id),
+        record_id, shown = self.record.id, self.version_no
+        self._apply(lambda: self.ctx.services.documents.submit_for_review(
+            self.ctx.user, record_id, version_no=shown),
                     self.tr("Sent to a reviewer."))
 
     def approve(self) -> None:
         """Reviewer accepts the text."""
-        if not self.record or not self.save_draft():
+        if not self.record or not self.save_all():
             return
         weak = self.editor.weak_count()
         if weak and not confirm(self, self.tr("Approve"), self.tr(
                 "{n} word(s) are still marked for checking. Approve anyway?").format(n=weak)):
             return
-        record_id = self.record.id
-        self._apply(lambda: self.ctx.services.documents.approve(self.ctx.user, record_id),
+        record_id, shown = self.record.id, self.version_no
+        self._apply(lambda: self.ctx.services.documents.approve(self.ctx.user, record_id,
+                                                                version_no=shown),
                     self.tr("Approved."))
 
     def return_record(self) -> None:
         """Reviewer sends the record back with a note."""
-        if not self.record or not self.save_draft():
+        if not self.record or not self.save_all():
             return
         dialog = NoteDialog(self)
-        if dialog.exec() != NoteDialog.DialogCode.Accepted:
+        if show_dialog(dialog) != NoteDialog.DialogCode.Accepted:
             return
-        record_id, note = self.record.id, dialog.text()
-        self._apply(lambda: self.ctx.services.documents.return_with_note(self.ctx.user,
-                                                                         record_id, note),
+        record_id, note, shown = self.record.id, dialog.text(), self.version_no
+        self._apply(lambda: self.ctx.services.documents.return_with_note(
+            self.ctx.user, record_id, note, version_no=shown),
                     self.tr("Returned to the encoder."))
 
     def reopen(self) -> None:
@@ -806,24 +1009,36 @@ class ReviewEditor(QWidget):
 
     def save_details(self) -> None:
         """Save the record details form."""
-        if not self.record:
-            return
-        record_id, meta = self.record.id, self.details.metadata()
-        self._apply(lambda: self.ctx.services.documents.update_metadata(self.ctx.user,
-                                                                        record_id, meta),
-                    self.tr("Details saved."))
-        if self.record:
-            self.details.set_record(self.record)
+        if self.record and self._save_details():
+            self.status_message.emit(self.tr("Details saved."))
+
+    def _save_details(self, tell: bool = True) -> bool:
+        """Save the details if they were changed. What was typed stays when that fails."""
+        if not self._details_changed():
+            return True
+        assert self.record is not None
+        try:
+            self.record = self.ctx.services.documents.update_metadata(
+                self.ctx.user, self.record.id, self.details.metadata())
+        except SAVE_ERRORS as exc:
+            if tell:
+                show_error(self, exc)
+            return False
+        self.details.set_record(self.record)
+        self._update_state()
+        self.record_changed.emit(self.record.id)
+        return True
 
     def export(self) -> None:
         """Write the .docx (and optional .doc/.txt) to the record's output folder."""
-        if not self.record or not self.save_draft():
+        if not self.record or not self.save_all() or not self._is_newest():
             return
         exports = self.ctx.services.exports
         dialog = ExportDialog(exports.available_formats(),
                               final=self.record.status in FINAL_STATUSES, parent=self,
-                              can_mirror=exports.can_mirror(self.record.id))
-        if dialog.exec() != ExportDialog.DialogCode.Accepted:
+                              can_mirror=exports.can_mirror(self.record.id),
+                              page=self._small_page())
+        if show_dialog(dialog) != ExportDialog.DialogCode.Accepted:
             return
         user, record_id, formats = self.ctx.user, self.record.id, dialog.formats()
         layout = dialog.layout()
@@ -854,6 +1069,26 @@ class ReviewEditor(QWidget):
             return
         self._export_finished(result)
 
+    def _newer_text(self) -> bool:
+        """True when someone else saved a newer text than the one shown."""
+        assert self.record is not None
+        version = self.ctx.services.documents.current_version(self.record.id)
+        return version is not None and version.version_no != self.version_no
+
+    def _is_newest(self) -> bool:
+        """False, with a message and the newer text, when someone else saved one meanwhile."""
+        if not self._newer_text():
+            return True
+        show_error(self, ConflictError("newer_text"))
+        self.reload()
+        return False
+
+    def _small_page(self) -> QPixmap | None:
+        """The page shown, small, for the export window."""
+        page = self.scan.page_pixmap()
+        return page.scaledToWidth(352, Qt.TransformationMode.SmoothTransformation) \
+            if page is not None else None
+
     def _export_finished(self, result: ExportResult) -> None:
         exports = self.ctx.services.exports
         self.record = result.record
@@ -866,7 +1101,9 @@ class ReviewEditor(QWidget):
         open_button = box.addButton(self.tr("Open folder"), QMessageBox.ButtonRole.ActionRole)
         box.addButton(QMessageBox.StandardButton.Close)
         box.exec()
-        if box.clickedButton() is open_button:
+        wanted = box.clickedButton() is open_button
+        box.deleteLater()
+        if wanted:
             open_folder(exports.output_dir(self.record))
 
     def redacted_copy(self) -> None:
@@ -874,7 +1111,7 @@ class ReviewEditor(QWidget):
         if not self.record or not self.maybe_save():
             return
         dialog = RedactDialog(self.ctx, self.record, self)
-        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.result is not None:
+        if show_dialog(dialog) == QDialog.DialogCode.Accepted and dialog.result is not None:
             self._export_finished(dialog.result)
 
     def open_record_folder(self) -> None:

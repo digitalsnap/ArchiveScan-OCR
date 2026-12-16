@@ -8,7 +8,8 @@ desktop
 
 Windows 10/11 64-bit desktop application built with PySide6 (Qt Widgets, Fusion style plus
 an application stylesheet in `app/ui/theme.py`). Not a web app: screens are native Qt
-widgets, and controls stay standard Qt controls.
+widgets; controls are standard Qt controls, plus a few drawn ones (slides, loupe, word
+strip, switch, days ring) that work with the keyboard too.
 
 ## Users
 

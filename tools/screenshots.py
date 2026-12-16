@@ -14,6 +14,7 @@ import argparse
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,7 +66,10 @@ def main(argv: list[str] | None = None) -> int:
         LoginDialog,
         NoteDialog,
     )
+    from app.ui.licence_dialog import LicenceDialog, first_run_note
     from app.ui.main_window import MainWindow
+    from app.ui.pages_dialog import PagesDialog
+    from app.ui.redact_dialog import RedactDialog
     from app.ui.theme import apply_theme
 
     app = QApplication.instance() or QApplication([])
@@ -76,16 +80,23 @@ def main(argv: list[str] | None = None) -> int:
     out: Path = args.out
     out.mkdir(parents=True, exist_ok=True)
 
-    def shot(widget: QWidget, name: str) -> None:
-        widget.show()
-        for _ in range(3):
+    def settle(seconds: float) -> None:
+        """Let the window work; the small pictures are read in the background."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
             app.processEvents()
+            time.sleep(0.01)
+
+    def shot(widget: QWidget, name: str, wait: float = 1.2) -> None:
+        widget.show()
+        settle(wait)
         widget.grab().save(str(out / f"{name}.png"))
         print("saved", out / f"{name}.png")
 
     with tempfile.TemporaryDirectory(prefix="archivescan-screens-") as tmp:
         services = open_archive(Path(tmp) / "archive")
-        shot(FirstRunDialog(services.auth, str(Path(tmp) / "archive")), "01-first-run")
+        shot(FirstRunDialog(services.auth, str(Path(tmp) / "archive"),
+                            first_run_note(services.licence.status())), "01-first-run")
         admin = services.auth.create_first_admin("admin", "Maria Santos", "Admin#2024pass")
         encoder = services.auth.create_user(admin, "encoder1", "Jose Reyes", Role.ENCODER,
                                             "Encoder#2024")
@@ -119,14 +130,17 @@ def main(argv: list[str] | None = None) -> int:
         window = MainWindow(ctx)
         window.resize(width, height)
         window.go("queue")
-        queue = window.queue
-        for row, record in enumerate(queue.model.records):
-            if record.ref_no == "LCR-2020-0472":  # show a selected row and a live Open button
-                queue.table.selectRow(row)
-                queue.table.setFocus()
         shot(window, "03-work-queue")
+        window.queue.show_as("list")
+        for row, record in enumerate(window.queue.model.records):
+            if record.ref_no == "LCR-2020-0472":  # show a selected row and a live Open button
+                window.queue.table.selectRow(row)
+        shot(window, "03-work-queue-list")
+        window.queue.show_as("slides")
         window.go("import")
+        window.import_view.add_paths([SAMPLES / r[0] for r in RECORDS])
         shot(window, "04-import")
+        window.import_view.clear_files()
         window.go("search")
         window.search.query.setText("certify")
         window.search.run_search()
@@ -142,19 +156,30 @@ def main(argv: list[str] | None = None) -> int:
         window.admin.tabs.setCurrentIndex(1)
         shot(window, "10-admin-audit")
         window.admin.tabs.setCurrentIndex(2)
-        shot(window, "11-admin-system")
+        shot(window, "11-admin-checking")
+        window.admin.tabs.setCurrentIndex(3)
+        shot(window, "12-admin-system")
         window.go("settings")
-        shot(window, "12-settings")
+        shot(window, "13-settings")
+        shot(LicenceDialog(ctx, window), "14-licence")
+        pages = PagesDialog(ctx, services.documents.get_record(ids["BRGY-2023-0114"]), window)
+        pages.load()
+        shot(pages, "15-pages")
+        pages.reject()
+        redact = RedactDialog(ctx, services.documents.get_record(ids["LCR-2020-0472"]), window)
+        redact.find()
+        shot(redact, "16-redacted-copy")
+        redact.reject()
 
         shot(ExportDialog(services.exports.available_formats(), final=False, parent=window),
-             "13-export")
-        shot(NoteDialog(parent=window), "14-return-note")
-        shot(ChangePasswordDialog(services.auth, admin, parent=window), "15-change-password")
+             "17-export")
+        shot(NoteDialog(parent=window), "18-return-note")
+        shot(ChangePasswordDialog(services.auth, admin, parent=window), "19-change-password")
         shot(WaitDialog(QCoreApplication.translate("ReviewEditor", "Export"),
                         QCoreApplication.translate(
                             "ReviewEditor",
                             "Making the old Word (.doc) file. This can take a minute."),
-                        window), "16-export-wait")
+                        window), "20-export-wait")
         QTimer.singleShot(0, app.quit)
         window.close()
         jobs.shutdown()

@@ -111,18 +111,20 @@ def ink_box(text: str, family: str = DEFAULT_FAMILY, bold: bool = False
     return _box(text, family, bold)
 
 
-@lru_cache(maxsize=8192)
+@lru_cache(maxsize=2048)  # one page needs about 1,100; fewer than that and it is all redone
 def _drawn(text: str, family: str, bold: bool) -> np.ndarray | None:
-    """``text`` drawn white on black, cut to its letters, 0 to 1."""
+    """``text`` drawn white on black, cut to its letters, 0 to 255. Kept as bytes and as a
+    copy of the letters only: with decimals and the whole canvas, the words of a few records
+    held half a gigabyte."""
     font = face(family, bold, SHAPE_SIZE)
     left, top, right, bottom = font.getbbox(text)
     canvas = Image.new("L", (right - left + 8, bottom - top + 8), 0)
     ImageDraw.Draw(canvas).text((4 - left, 4 - top), text, fill=255, font=font)
-    drawn = np.asarray(canvas, dtype=np.float32) / 255
-    ys, xs = np.nonzero(drawn > 0.5)
+    drawn = np.asarray(canvas)
+    ys, xs = np.nonzero(drawn > 127)
     if not len(xs):
         return None
-    return drawn[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    return drawn[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
 
 
 def likeness(text: str, printed: np.ndarray, family: str, blur: float = 0.0) -> float | None:
@@ -144,6 +146,7 @@ def likeness(text: str, printed: np.ndarray, family: str, blur: float = 0.0) -> 
         drawn = _drawn(text, family, bold)
         if drawn is None:
             continue
+        drawn = drawn.astype(np.float32) / 255
         drawn = cv2.GaussianBlur(cv2.resize(drawn, (width, height), interpolation=cv2.INTER_AREA),
                                  (0, 0), sigma).ravel()
         if drawn.std() == 0:

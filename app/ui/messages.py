@@ -9,15 +9,26 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import sqlite3
 
 from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from app.data.models import RecordStatus, Role
+from app.logsafe import describe
 from app.services.errors import ServiceError
 
 log = logging.getLogger(__name__)
 CTX = "Messages"
+
+# Qt writes the text of standard buttons itself and looks it up under this name. They are
+# listed here only so that they are translated with everything else.
+QT_BUTTONS = (
+    QT_TRANSLATE_NOOP("QPlatformTheme", "OK"), QT_TRANSLATE_NOOP("QPlatformTheme", "Cancel"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "Close"), QT_TRANSLATE_NOOP("QPlatformTheme", "Save"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "Discard"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "&Yes"), QT_TRANSLATE_NOOP("QPlatformTheme", "&No"),
+)
 
 MESSAGES: dict[str, str] = {
     "not_found": QT_TRANSLATE_NOOP(
@@ -33,6 +44,9 @@ MESSAGES: dict[str, str] = {
         "Messages", "Someone else saved a newer version of this record while you were "
         "working, so your changes were not saved. Copy any text you need, then open the "
         "record again."),
+    "newer_text": QT_TRANSLATE_NOOP(
+        "Messages", "Someone else saved a newer text of this record while it was open here. "
+        "The newer text is shown now. Check it, then try again."),
     "auth_invalid": QT_TRANSLATE_NOOP("Messages", "Wrong username or password."),
     "auth_remaining": QT_TRANSLATE_NOOP(
         "Messages", "{remaining} more wrong attempt(s) will lock this account for 15 minutes."),
@@ -220,24 +234,13 @@ STATUS_LABELS: dict[RecordStatus, str] = {
 
 # Status text and badge backgrounds: at least 4.5:1 against white and the selected-row fill.
 STATUS_COLORS: dict[RecordStatus, str] = {
-    RecordStatus.IMPORTED: "#5F6B7A",
-    RecordStatus.PROCESSING: "#2F5F8F",
-    RecordStatus.NEEDS_REVIEW: "#8A5A00",
-    RecordStatus.RETURNED: "#A8321F",
-    RecordStatus.APPROVED: "#2F6A40",
-    RecordStatus.ARCHIVED: "#0D6E6E",
-    RecordStatus.FAILED: "#9B1C1C",
-}
-
-# The coloured file tab at the start of each record row (always next to the status in words).
-STATUS_TAB_COLORS: dict[RecordStatus, str] = {
-    RecordStatus.IMPORTED: "#8A94A3",
-    RecordStatus.PROCESSING: "#6F95C2",
-    RecordStatus.NEEDS_REVIEW: "#D9A021",
-    RecordStatus.RETURNED: "#C0432F",
-    RecordStatus.APPROVED: "#3D7A4E",
-    RecordStatus.ARCHIVED: "#2E7D7D",
-    RecordStatus.FAILED: "#7A1F12",
+    RecordStatus.IMPORTED: "#5A5168",
+    RecordStatus.PROCESSING: "#14568C",
+    RecordStatus.NEEDS_REVIEW: "#7F4E00",
+    RecordStatus.RETURNED: "#A3271B",
+    RecordStatus.APPROVED: "#17613A",
+    RecordStatus.ARCHIVED: "#0C5F6B",
+    RecordStatus.FAILED: "#8E1B1B",
 }
 
 ROLE_LABELS: dict[Role, str] = {
@@ -281,7 +284,7 @@ def friendly_error(exc: BaseException) -> str:
         if exc.code == "auth_invalid" and "remaining" in params:
             text += " " + message_for("auth_remaining", remaining=params["remaining"])
         return text
-    if isinstance(exc, OSError):
+    if isinstance(exc, (OSError, sqlite3.OperationalError)):
         return message_for("disk_error")
     return message_for("unexpected")
 
@@ -299,5 +302,5 @@ def role_label(role: Role | str) -> str:
 def show_error(parent: QWidget | None, exc: BaseException, title: str | None = None) -> None:
     """Log the exception (without user data) and show a friendly message box."""
     if not isinstance(exc, ServiceError):
-        log.exception("Unexpected error shown to user", exc_info=exc)
+        log.error("Unexpected error shown to user: %s", describe(exc))
     QMessageBox.warning(parent, title or _tr(CTX, "ArchiveScan OCR"), friendly_error(exc))

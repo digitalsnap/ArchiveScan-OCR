@@ -18,6 +18,7 @@ fill-in line. Headings printed white on a dark bar are shown that way.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 from pathlib import Path
 
@@ -47,6 +48,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QTextEdit, QWidget
 
 from app.engine.document import Block, EditableDocument, Picture, Run
+from app.engine.drawing import INK as PRINT_INK
 from app.engine.geometry import WORD_LINE, PageSetup, Shape
 from app.ui.theme import AI_MARK_BG, AI_MARK_LINE, INK, MUTED, PAPER, RULE, WEAK_BG
 
@@ -75,13 +77,14 @@ SHAPES = _USER + 21        # block property: the row's lines and bars to draw (J
 CELL_REFS = _USER + 22     # table property: each cell's words on the page (JSON)
 OBJECT = "￼"          # character Qt uses for an inline image
 SCREEN_DPI = 96
-LINE_PICTURE_PX = 620      # widest picture on its own line
+LINE_PICTURE_PX = 500      # widest picture on its own line (fits a 1366-pixel screen)
 SIDE_PICTURE_PX = 130      # widest picture beside text
 ALIGN = {"left": Qt.AlignmentFlag.AlignLeft, "center": Qt.AlignmentFlag.AlignHCenter,
          "right": Qt.AlignmentFlag.AlignRight, "justify": Qt.AlignmentFlag.AlignJustify}
 PT_TO_PX = SCREEN_DPI / 72
 MAX_INDENT_PX = 320  # deeper indents (signature blocks) are shown shallower on screen
 LINE_BREAK = " "  # soft line break inside a paragraph (Shift+Enter)
+BAR_INK = "#" + PRINT_INK  # dark heading bars, as in the Word file (not the window's ink)
 HEADING_SIZES = {1: 16.0, 2: 13.5, 3: 12.5}
 
 
@@ -112,6 +115,18 @@ def _decode_shapes(text: str) -> list[Shape]:
         return [Shape.from_dict(s) for s in json.loads(text)] if text else []
     except (ValueError, TypeError, KeyError):
         return []
+
+
+@functools.lru_cache(maxsize=256)
+def _painted_shapes(text: str) -> tuple[Shape, ...]:
+    """The same for painting: asked for every row of a form each time it is drawn."""
+    return tuple(_decode_shapes(text))
+
+
+def _seen(shapes: tuple[Shape, ...], baseline: float, top: float, bottom: float) -> bool:
+    """True when any of a row's shapes reaches into the part of the text being painted."""
+    ys = [point[1] * PT_TO_PX for s in shapes for path in s.paths for point in path]
+    return bool(ys) and baseline + min(ys) <= bottom + 2 and baseline + max(ys) >= top - 2
 
 
 def _encode_tabs(tabs: list[tuple[float, bool]]) -> str:
@@ -200,7 +215,7 @@ def _char_format(ref: str | None = None, weak: bool = False, heading: int = 0,
         fmt.setProperty(BAR, True)
         fmt.setFontWeight(QFont.Weight.Bold)
         if not weak:
-            fmt.setBackground(QColor(INK))
+            fmt.setBackground(QColor(BAR_INK))
             fmt.setForeground(QColor(PAPER))
     if weak:
         fmt.setProperty(WEAK, True)
@@ -259,28 +274,36 @@ class DocumentEditor(QTextEdit):
             self._page_setups = list(document.page_setups)  # paper and margins: not edited
             self.clear()
             cursor = QTextCursor(self.document())
-            first = True
-            for block in document.blocks:
-                if block.kind == "table" or (block.pictures and block.kind != "picture"):
-                    if block.kind == "table":
-                        self._insert_table(cursor, block, first)
-                    else:
-                        self._insert_side_row(cursor, block, first)
-                    first = True  # reuse the empty block Qt leaves after a table
-                    continue
-                if block.kind == "page_break":
-                    self._insert_page_break(cursor, first)
-                elif block.kind == "picture":
-                    self._insert_picture_line(cursor, block, first)
-                else:
-                    self._insert_text_block(cursor, block, first)
-                first = False
+            cursor.beginEditBlock()  # laid out once, not after each word
+            try:
+                self._insert_blocks(cursor, document.blocks)
+            finally:
+                cursor.endEditBlock()  # still loading: the words keep their marks
             self.document().setModified(False)
             self.document().clearUndoRedoStacks()
             self.moveCursor(QTextCursor.MoveOperation.Start)
         finally:
             self._loading = False
         self._last_ref = None
+
+    def _insert_blocks(self, cursor: QTextCursor, blocks: list[Block]) -> None:
+        """Write the blocks of a document, in order."""
+        first = True
+        for block in blocks:
+            if block.kind == "table" or (block.pictures and block.kind != "picture"):
+                if block.kind == "table":
+                    self._insert_table(cursor, block, first)
+                else:
+                    self._insert_side_row(cursor, block, first)
+                first = True  # reuse the empty block Qt leaves after a table
+                continue
+            if block.kind == "page_break":
+                self._insert_page_break(cursor, first)
+            elif block.kind == "picture":
+                self._insert_picture_line(cursor, block, first)
+            else:
+                self._insert_text_block(cursor, block, first)
+            first = False
 
     def _new_block(self, cursor: QTextCursor, first: bool, fmt: QTextBlockFormat) -> None:
         if first:
@@ -622,10 +645,11 @@ class DocumentEditor(QTextEdit):
         return rows
 
     # ----------------------------------------------------------------- weak words
-    def _fragments(self):
-        """Yield every text fragment outside tables, in order."""
-        block = self.document().begin()
-        while block.isValid():
+    def _fragments(self, start: int = 0, end: int | None = None):
+        """Yield every text fragment, in order; with ``start`` and ``end`` only those of the
+        paragraphs between the two positions (typing looks at its own paragraph only)."""
+        block = self.document().findBlock(start) if start else self.document().begin()
+        while block.isValid() and (end is None or block.position() <= end):
             it = block.begin()
             while not it.atEnd():
                 fragment = it.fragment()
@@ -634,10 +658,35 @@ class DocumentEditor(QTextEdit):
                 it += 1
             block = block.next()
 
+    def marks(self) -> tuple[list[tuple[str, str]], int]:
+        """The words still to check (reference and text) and how many words automatic
+        correction changed, in one walk: called after every pause in typing."""
+        weak: list[tuple[str, str]] = []
+        changed = 0
+        block = self.document().begin()
+        while block.isValid():
+            text = None
+            for r in block.textFormats():
+                fmt = r.format
+                if fmt.hasProperty(AI_FROM):
+                    changed += 1
+                if fmt.boolProperty(WEAK) and (ref := _ref_of(fmt)):
+                    if text is None:  # Qt counts in UTF-16 units: an emoji is two
+                        text = block.text().encode("utf-16-le")
+                    weak.append((ref, text[2 * r.start:2 * (r.start + r.length)].decode(
+                        "utf-16-le", "replace")))
+            block = block.next()
+        return weak, changed
+
     def weak_refs(self) -> set[str]:
         """OCR references of words still marked for checking."""
         return {ref for f in self._fragments()
                 if f.charFormat().boolProperty(WEAK) and (ref := _ref_of(f.charFormat()))}
+
+    def weak_words(self) -> list[tuple[str, str]]:
+        """Reference and text of every word still marked for checking, in reading order."""
+        return [(ref, f.text()) for f in self._fragments()
+                if f.charFormat().boolProperty(WEAK) and (ref := _ref_of(f.charFormat()))]
 
     def weak_count(self) -> int:
         """Words still marked for checking."""
@@ -672,7 +721,7 @@ class DocumentEditor(QTextEdit):
         fmt.setProperty(WEAK, False)
         fmt.clearBackground()
         if fmt.boolProperty(BAR):  # back to white on the dark bar
-            fmt.setBackground(QColor(INK))
+            fmt.setBackground(QColor(BAR_INK))
             fmt.setForeground(QColor(PAPER))
         if fmt.hasProperty(AI_FROM):
             fmt.clearProperty(AI_FROM)
@@ -687,12 +736,13 @@ class DocumentEditor(QTextEdit):
 
     def _on_contents_change(self, position: int, _removed: int, added: int) -> None:
         """Drop the highlight from weak words the user has corrected, and the automatic
-        change mark from words the user has changed (typing or deleting)."""
-        if self._loading or self._updating:
+        change mark from words the user has changed (typing or deleting). Not while undoing:
+        a change made then would throw away everything that can still be redone."""
+        if self._loading or self._updating or self.document().isRedoAvailable():
             return
         end = position + added
         changed = []
-        for f in self._fragments():
+        for f in self._fragments(max(0, position - 1), end):
             if f.position() > end or f.position() + f.length() < position:
                 continue
             fmt = f.charFormat()
@@ -708,7 +758,7 @@ class DocumentEditor(QTextEdit):
         """Mark the weak word(s) under the cursor or selection as checked. Returns how many."""
         cursor = self.textCursor()
         lo, hi = cursor.selectionStart(), cursor.selectionEnd()
-        targets = [(f.position(), f.length()) for f in self._fragments()
+        targets = [(f.position(), f.length()) for f in self._fragments(lo, hi)
                    if f.charFormat().boolProperty(WEAK)
                    and f.position() <= hi and f.position() + f.length() >= lo]
         if not cursor.hasSelection():
@@ -722,12 +772,31 @@ class DocumentEditor(QTextEdit):
     def next_weak(self) -> bool:
         """Select the next weak word after the cursor (wrapping around)."""
         here = self.textCursor().selectionEnd()
-        weak = [(f.position(), f.length()) for f in self._fragments()
-                if f.charFormat().boolProperty(WEAK)]
-        if not weak:
+        weak = next(((f.position(), f.length()) for start in (here, 0)
+                     for f in self._fragments(start)
+                     if f.position() >= start and f.charFormat().boolProperty(WEAK)), None)
+        if weak is None:
             return False
-        start, length = next(((s, n) for s, n in weak if s >= here), weak[0])
-        self._select(start, length)
+        self._select(*weak)
+        return True
+
+    def select_page(self, page: int) -> bool:
+        """Go to the first word to check of a page (from 0), or to its first word. The
+        keyboard stays where it is."""
+        first: tuple[int, int, str] | None = None
+        for f in self._fragments():
+            ref = _ref_of(f.charFormat())
+            if ref is None or not ref.startswith(f"{page}:"):
+                continue
+            weak = f.charFormat().boolProperty(WEAK)
+            if weak or first is None:
+                first = (f.position(), f.length(), ref)
+            if weak:
+                break
+        if first is None:
+            return False
+        self._last_ref = first[2]
+        self._select(first[0], first[1], focus=False)
         return True
 
     def select_ref(self, ref: str) -> bool:
@@ -739,13 +808,14 @@ class DocumentEditor(QTextEdit):
                 return True
         return False
 
-    def _select(self, start: int, length: int) -> None:
+    def _select(self, start: int, length: int, focus: bool = True) -> None:
         cursor = QTextCursor(self.document())
         cursor.setPosition(start)
         cursor.setPosition(start + length, QTextCursor.MoveMode.KeepAnchor)
         self.setTextCursor(cursor)
         self.ensureCursorVisible()
-        self.setFocus()
+        if focus:
+            self.setFocus()
 
     def ref_at_cursor(self) -> str | None:
         """OCR reference of the word at the cursor (checks both sides)."""
@@ -757,6 +827,18 @@ class DocumentEditor(QTextEdit):
             after.movePosition(QTextCursor.MoveOperation.NextCharacter)
             ref = _ref_of(after.charFormat())
         return ref
+
+    def word_at_cursor(self) -> tuple[str, str, bool] | None:
+        """Reference, text and "still to check" of the word at the cursor."""
+        ref = self.ref_at_cursor()
+        if ref is None:
+            return None
+        here = self.textCursor()
+        for f in self._fragments(here.selectionStart(), here.selectionEnd()):
+            if _ref_of(f.charFormat()) == ref and f.position() <= here.selectionEnd() \
+                    and f.position() + f.length() >= here.selectionStart():
+                return ref, f.text(), f.charFormat().boolProperty(WEAK)
+        return None
 
     def _on_cursor_moved(self) -> None:
         if self._loading:
@@ -776,6 +858,8 @@ class DocumentEditor(QTextEdit):
             painter.translate(-self.horizontalScrollBar().value(),
                               -self.verticalScrollBar().value())
             left = self.document().documentMargin()
+            top = self.verticalScrollBar().value() + event.rect().top()
+            bottom = self.verticalScrollBar().value() + event.rect().bottom()
             drawn = ""
             block = self.document().begin()
             while block.isValid():
@@ -784,7 +868,10 @@ class DocumentEditor(QTextEdit):
                 if text and text != drawn and layout is not None and layout.lineCount():
                     line = layout.lineAt(0)
                     baseline = layout.position().y() + line.y() + line.ascent()
-                    for shape in _decode_shapes(text):
+                    shapes = _painted_shapes(text)
+                    if not _seen(shapes, baseline, top, bottom):
+                        shapes = ()
+                    for shape in shapes:
                         path = QPainterPath()
                         path.setFillRule(Qt.FillRule.OddEvenFill)
                         for points in shape.paths:

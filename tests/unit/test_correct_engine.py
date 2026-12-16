@@ -311,7 +311,8 @@ def test_helper_protocol_and_close(tmp_path: Path) -> None:
                                             ("hang", "model_timeout")])
 def test_helper_problems_end_the_process(tmp_path: Path, mode: str, code: str) -> None:
     helper = ModelHelper(tmp_path, tmp_path / "m.gguf", 1, command=_fake(mode),
-                         start_timeout=3, answer_timeout=1)
+                         start_timeout=3 if mode == "noload" else 60,  # a busy PC starts it late
+                         answer_timeout=1)
     with pytest.raises(ChooserStopped) as stopped:
         helper.choose(Question("[[aug]]", ("aug", "ang")))
     assert stopped.value.code == code

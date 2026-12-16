@@ -14,6 +14,8 @@ import pytest
 _TEST_HOME = Path(tempfile.mkdtemp(prefix="archivescan-test-home-"))
 os.environ["ARCHIVESCAN_HOME"] = str(_TEST_HOME)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# without fonts every letter is measured as a wide box, and no size would mean anything
+os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", ""), "Fonts"))
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "tests" / "fixtures" / "samples"

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QFileDialog,
     QFormLayout,
     QFrame,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSpinBox,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -33,8 +34,11 @@ from app.services.settings_service import (
     AppSettings,
     clean_lines,
 )
-from app.ui.common import UiContext, hint, page_title
+from app.ui.clean_sample import STEPS
+from app.ui.common import UiContext, hint, page_title, scrolling, section_title
+from app.ui.controls import Switch
 from app.ui.dialogs import make_primary
+from app.ui.loupe import LightPanel, Loupe
 from app.ui.messages import show_error
 from app.ui.metadata_form import fill_language_combo
 
@@ -51,13 +55,87 @@ class SettingsView(QWidget):
         super().__init__(parent)
         self.ctx = ctx
         outer = QVBoxLayout(self)
-        outer.addWidget(page_title(self.tr("Settings")))
-        body = QWidget()
-        layout = QVBoxLayout(body)
-        layout.setContentsMargins(0, 0, 8, 0)
+        outer.setSpacing(12)
+        head = QHBoxLayout()
+        head.addWidget(page_title(self.tr("Settings")), 1)
+        revert = QPushButton(self.tr("Undo changes"))
+        revert.clicked.connect(self.load)
+        save = make_primary(QPushButton(self.tr("Save settings")))
+        save.clicked.connect(self.save)
+        head.addWidget(revert)
+        head.addWidget(save)
+        outer.addLayout(head)
 
-        reading = QGroupBox(self.tr("Reading text (all computers using this archive)"))
-        form = QFormLayout(reading)
+        body = QHBoxLayout()
+        body.setSpacing(16)
+        self._names = QVBoxLayout()
+        self._names.setSpacing(4)
+        self._group = QButtonGroup(self)
+        self.pages = QStackedWidget()
+        self._add_section(self.tr("Reading text"), self._build_reading())
+        self._add_section(self.tr("Scan clean-up"), self._build_cleanup())
+        self._add_section(self.tr("Automatic correction"), self._build_correction())
+        self._add_section(self.tr("Office word list"), self._build_words())
+        self._add_section(self.tr("Redacted copies"), self._build_redacted())
+        self._add_section(self.tr("This computer"), self._build_machine())
+        self._group.idClicked.connect(self.pages.setCurrentIndex)
+        self._group.button(0).setChecked(True)
+        self._names.addStretch(1)
+        names = QWidget()
+        names.setLayout(self._names)
+        names.setFixedWidth(round(self.fontMetrics().averageCharWidth() * 31))
+        self._names.setContentsMargins(0, 0, 0, 0)
+        body.addWidget(names)
+        body.addWidget(self.pages, 1)
+        outer.addLayout(body, 1)
+        for field in (self.languages, self.threshold, self.workers, self.ai_cores,
+                      self.ui_language):  # short values need no wide fields
+            field.setMaximumWidth(280)
+        ctx.previews.ready.connect(self._on_picture)
+        self.load()
+
+    # ----------------------------------------------------------------- building
+    def _add_section(self, name: str, page: QWidget) -> None:
+        """One name in the list at the left, and its settings on a card."""
+        button = QPushButton(name)
+        button.setObjectName("section")
+        button.setCheckable(True)
+        self._group.addButton(button, self.pages.count())
+        self._names.addWidget(button)
+        self.pages.addWidget(page)
+
+    def _page(self, title: str, note: str = "") -> tuple[QWidget, QVBoxLayout]:
+        """An empty card that scrolls when a low screen cannot show it all."""
+        card = QFrame()
+        card.setObjectName("card")
+        frame = QVBoxLayout(card)
+        frame.setContentsMargins(4, 4, 4, 4)
+        body = QWidget()
+        body.setObjectName("scrolled")
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(16, 10, 16, 12)
+        layout.setSpacing(8)
+        layout.addWidget(section_title(title))
+        if note:
+            layout.addWidget(hint(note))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(body)
+        frame.addWidget(scroll)
+        return card, layout
+
+    @staticmethod
+    def _form(layout: QVBoxLayout) -> QFormLayout:
+        form = QFormLayout()
+        form.setHorizontalSpacing(20)
+        form.setVerticalSpacing(10)
+        layout.addLayout(form)
+        return form
+
+    def _build_reading(self) -> QWidget:
+        card, layout = self._page(
+            self.tr("Reading text"), self.tr("For every computer that uses this archive."))
+        form = self._form(layout)
         self.languages = QComboBox()
         form.addRow(self.tr("Default language of documents"), self.languages)
         self.threshold = QSpinBox()
@@ -69,14 +147,22 @@ class SettingsView(QWidget):
         self.workers = QSpinBox()
         self.workers.setRange(1, MAX_WORKERS)
         form.addRow(self.tr("Records read at the same time"), self.workers)
-        self.energy_saver = QCheckBox(self.tr(
+        self.energy_saver = Switch(self.tr(
             "Energy saver: read one record at a time (for older or battery-powered computers)"))
         self.energy_saver.toggled.connect(lambda on: self.workers.setEnabled(not on))
-        form.addRow("", self.energy_saver)
-        layout.addWidget(reading)
+        layout.addWidget(self.energy_saver)
+        layout.addStretch(1)
+        return card
 
-        cleanup = QGroupBox(self.tr("Scan clean-up before reading"))
-        cleanup_layout = QVBoxLayout(cleanup)
+    def _build_cleanup(self) -> QWidget:
+        """The clean-up steps, with what they do to a sample page."""
+        page = QWidget()
+        row = QHBoxLayout(page)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(12)
+        card, layout = self._page(
+            self.tr("Scan clean-up"),
+            self.tr("Before the text is read. For every computer that uses this archive."))
         self.toggles: dict[str, QCheckBox] = {}
         for key, text in (
                 ("auto_rotate", self.tr("Turn pages that are sideways or upside down")),
@@ -95,14 +181,43 @@ class SettingsView(QWidget):
                     "Copy logos, seals and pictures into the Word file"))):
             box = QCheckBox(text)
             self.toggles[key] = box
-            cleanup_layout.addWidget(box)
-        layout.addWidget(cleanup)
+            if key in STEPS:
+                box.toggled.connect(self._show_sample)
+            layout.addWidget(box)
+        layout.addStretch(1)
+        row.addWidget(card, 1)
+        row.addWidget(self._build_sample())
+        return page
 
-        correction = QGroupBox(self.tr("Automatic correction (all computers using this archive)"))
-        correction_form = QFormLayout(correction)
-        self.auto_correct = QCheckBox(self.tr(
+    def _build_sample(self) -> LightPanel:
+        """A sample page as scanned and as it is read, under two loupes."""
+        panel = LightPanel()
+        panel.setFixedWidth(300)
+        frame = QVBoxLayout(panel)
+        frame.setContentsMargins(4, 4, 4, 4)
+        scroll, column = scrolling((8, 8, 8, 8), 4)
+        frame.addWidget(scroll)
+        self.before, self.after = Loupe(190), Loupe(190)
+        for loupe, text in ((self.before, self.tr("As scanned")),
+                            (self.after, self.tr("As it is read"))):
+            column.addWidget(loupe, 0, Qt.AlignmentFlag.AlignHCenter)
+            label = section_title(text)
+            label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            column.addWidget(label)
+        note = hint(self.tr("A sample page, to show straightening, specks, faded text and "
+                            "black and white."))
+        note.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        column.addWidget(note)
+        column.addStretch(1)
+        return panel
+
+    def _build_correction(self) -> QWidget:
+        card, layout = self._page(
+            self.tr("Automatic correction"),
+            self.tr("For every computer that uses this archive."))
+        self.auto_correct = Switch(self.tr(
             "Correct unsure words automatically after reading, then send records for approval"))
-        self.ai_model = QCheckBox(self.tr("Use the language model when more than one word fits"))
+        self.ai_model = Switch(self.tr("Use the language model when more than one word fits"))
         self.ai_cores = QSpinBox()
         self.ai_cores.setRange(0, MAX_AI_CORES)
         self.ai_cores.setSpecialValueText(self.tr("Automatic"))
@@ -111,48 +226,58 @@ class SettingsView(QWidget):
             "computer quicker for other work, but correction takes longer."))
         self.auto_correct.toggled.connect(self._update_correction)
         self.ai_model.toggled.connect(self._update_correction)
-        correction_form.addRow("", self.auto_correct)
-        correction_form.addRow("", self.ai_model)
-        correction_form.addRow(self.tr("Processor cores for the language model"), self.ai_cores)
-        correction_form.addRow("", hint(self.tr(
+        layout.addWidget(self.auto_correct)
+        layout.addWidget(self.ai_model)
+        self._form(layout).addRow(self.tr("Processor cores for the language model"),
+                                  self.ai_cores)
+        layout.addWidget(hint(self.tr(
             "The language model needs the AI correction pack and is not used on computers "
             "with less than 6 GB of memory. Switching automatic correction off applies to "
             "records read after that. The approver sees every automatic change before "
             "approving.")))
-        layout.addWidget(correction)
+        layout.addStretch(1)
+        return card
 
-        words = QGroupBox(self.tr("Office word list (all computers using this archive)"))
-        words_layout = QVBoxLayout(words)
-        words_layout.addWidget(hint(self.tr(
+    def _build_words(self) -> QWidget:
+        card, layout = self._page(self.tr("Office word list"), self.tr(
             "Names of barangays, streets, offices and people, and other words your records use "
             "often: one per line. Automatic correction then prefers them over similar words "
-            "it was unsure of.")))
-        self.office_words, self.office_count = self._list_box(words_layout)
-        layout.addWidget(words)
+            "it was unsure of."))
+        self.office_words, self.office_count = self._list_box(layout)
+        self.office_words.setAccessibleName(self.tr("Office word list"))
+        return card
 
-        redact = QGroupBox(self.tr("Redacted copies (all computers using this archive)"))
-        redact_layout = QVBoxLayout(redact)
-        redact_layout.addWidget(hint(self.tr(
+    def _build_redacted(self) -> QWidget:
+        card, layout = self._page(self.tr("Redacted copies"), self.tr(
             "Names and other words to black out when a redacted copy is made: one per line. "
-            "ID numbers, phone numbers and e-mail addresses are found without a list.")))
-        self.redact_terms, self.redact_count = self._list_box(redact_layout)
-        layout.addWidget(redact)
+            "ID numbers, phone numbers and e-mail addresses are found without a list."))
+        self.redact_terms, self.redact_count = self._list_box(layout)
+        self.redact_terms.setAccessibleName(self.tr("Redacted copies"))
+        return card
 
-        machine = QGroupBox(self.tr("This computer"))
-        machine_form = QFormLayout(machine)
+    def _build_machine(self) -> QWidget:
+        card, layout = self._page(self.tr("This computer"))
+        form = self._form(layout)
         folder_row = QHBoxLayout()
+        folder_row.setSpacing(8)
         self.archive_root = QLineEdit()
+        self.archive_root.setAccessibleName(self.tr("Archive folder"))
         browse = QPushButton(self.tr("Browse…"))
         browse.clicked.connect(self._browse)
         folder_row.addWidget(self.archive_root, 1)
         folder_row.addWidget(browse)
-        machine_form.addRow(self.tr("Archive folder"), folder_row)
+        form.addRow(self.tr("Archive folder"), folder_row)
         self.ui_language = QComboBox()
         for code, name in UI_LANGUAGES:
             self.ui_language.addItem(name, code)
-        machine_form.addRow(self.tr("Display language"), self.ui_language)
+        form.addRow(self.tr("Display language"), self.ui_language)
+        form.addRow("", hint(self.tr(
+            "Changes to the archive folder or display language take effect after ArchiveScan "
+            "OCR is restarted.")))
         scanner_row = QHBoxLayout()
+        scanner_row.setSpacing(8)
         self.watch_folder = QLineEdit()
+        self.watch_folder.setAccessibleName(self.tr("Scanner folder"))
         self.watch_folder.setPlaceholderText(self.tr("Not watching a folder"))
         scanner_browse = QPushButton(self.tr("Browse…"))
         scanner_browse.clicked.connect(self._browse_scanner)
@@ -161,31 +286,34 @@ class SettingsView(QWidget):
         scanner_row.addWidget(self.watch_folder, 1)
         scanner_row.addWidget(scanner_browse)
         scanner_row.addWidget(scanner_clear)
-        machine_form.addRow(self.tr("Scanner folder"), scanner_row)
-        machine_form.addRow("", hint(self.tr(
+        form.addRow(self.tr("Scanner folder"), scanner_row)
+        form.addRow("", hint(self.tr(
             "New scans saved to this folder are imported one record per file while someone "
             "is signed in, then moved to its Imported folder.")))
-        machine_form.addRow("", hint(self.tr(
-            "Changes to the archive folder or display language take effect after ArchiveScan "
-            "OCR is restarted.")))
-        layout.addWidget(machine)
         layout.addStretch(1)
-        scroll = QScrollArea()  # small office screens (1366 x 768) cannot show it all
-        scroll.setWidget(body)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        outer.addWidget(scroll, 1)
+        return card
 
-        bar = QHBoxLayout()
-        bar.addStretch(1)
-        revert = QPushButton(self.tr("Undo changes"))
-        revert.clicked.connect(self.load)
-        save = make_primary(QPushButton(self.tr("Save settings")))
-        save.clicked.connect(self.save)
-        bar.addWidget(revert)
-        bar.addWidget(save)
-        outer.addLayout(bar)
-        self.load()
+    # ----------------------------------------------------------------- the sample page
+    def _show_sample(self) -> None:
+        """The same place of the sample page before and after the chosen steps."""
+        if not self.isVisible():
+            return
+        steps = frozenset(key for key in STEPS if self.toggles[key].isChecked())
+        previews = self.ctx.previews
+        for loupe, picture in ((self.before, previews.sample(None)),
+                               (self.after, previews.sample(steps))):
+            if picture is not None:  # until then the older one stays
+                loupe.set_picture(picture, 0.5)
+                loupe.look_at(picture.width() * 0.5, picture.height() * 0.3)
+
+    def _on_picture(self, kind: str, _record_id: int) -> None:
+        if kind == "sample":
+            self._show_sample()
+
+    def showEvent(self, event) -> None:
+        """Make the sample once the screen is looked at."""
+        super().showEvent(event)
+        self._show_sample()
 
     def _list_box(self, layout: QVBoxLayout) -> tuple[QPlainTextEdit, QLabel]:
         """A one-entry-per-line list with its count and "Add from a text file…"."""
@@ -201,7 +329,7 @@ class SettingsView(QWidget):
         row = QHBoxLayout()
         row.addWidget(count, 1)
         row.addWidget(add)
-        layout.addWidget(box)
+        layout.addWidget(box, 1)
         layout.addLayout(row)
         return box, count
 

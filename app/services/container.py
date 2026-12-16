@@ -15,6 +15,7 @@ from app.services.checking_service import CheckingService
 from app.services.correction import CorrectionService
 from app.services.document_service import DocumentService
 from app.services.export_service import ExportService
+from app.services.glance_service import GlanceService
 from app.services.licence_service import LicenceService
 from app.services.page_service import PageService
 from app.services.processing import ProcessingService
@@ -47,6 +48,7 @@ class Services:
     redactions: RedactionService
     licence: LicenceService
     checking: CheckingService
+    glances: GlanceService
 
     def engine_status(self) -> tuple[bool, str]:
         """(ready, description) for the status bar and Settings."""
@@ -84,4 +86,5 @@ def open_archive(archive_root: Path,
         redactions=RedactionService(db, documents, settings),
         licence=licence,
         checking=CheckingService(db),
+        glances=GlanceService(documents),
     )

@@ -7,6 +7,7 @@ Rules tested (see app/services/correction.py):
 
 from __future__ import annotations
 
+import datetime as dt
 import random
 import shutil
 import sqlite3
@@ -24,7 +25,9 @@ from app.data.models import AiState, RecordStatus
 from app.engine.correct.base import Chooser, Question
 from app.engine.correct.lexicon import Lexicon
 from app.engine.correct.model_helper import ModelHelper
+from app.engine.document import Run
 from app.engine.ocr.base import OcrWord
+from app.services import correction
 from app.services.audit import list_audit
 from app.services.correction import CorrectionService, ModelGate
 from app.services.document_service import RecordMetadata
@@ -94,7 +97,7 @@ def test_migrating_a_0_3_database_keeps_records_and_versions(tmp_path: Path) -> 
         conn.execute("INSERT INTO versions (uuid, record_id, version_no, source, content_json,"
                      " plain_text, created_at) VALUES ('v1', 1, 1, 'ocr', '{}', 'text', 'now')")
     new = Database(tmp_path / "a.db")
-    assert new.migrate() == 6
+    assert new.migrate() == 7
     with new.read() as conn:
         row = conn.execute("SELECT queued_at, ai_state, created_at FROM records").fetchone()
         assert row["queued_at"] == row["created_at"] and row["ai_state"] == "none"
@@ -143,6 +146,59 @@ def test_the_office_word_list_fixes_a_misread_place_name(make_services, tmp_path
     assert services.correction.local_words() is words  # kept until the list changes
     entry = next(e for e in list_audit(services.db) if e.action == "settings_change")
     assert entry.details["office_words"] == {"count": 2}
+
+
+def test_words_of_approved_records_are_added_not_read_all_again(make_services, tmp_path,
+                                                                monkeypatch) -> None:
+    services = _services(make_services, FakeEngine())
+    _, encoder, reviewer = make_users(services)
+    day = [dt.datetime(2027, 1, 4, 8, tzinfo=dt.UTC)]
+    services.documents.clock = lambda: day[0]
+    ids = _import(services, encoder, tmp_path, 3)
+    for rid in ids:
+        services.processing.process_record(rid)
+
+    def approve(rid: int, word: str) -> None:
+        day[0] += dt.timedelta(minutes=1)
+        content = services.documents.current_version(rid).content
+        content.blocks.append(content.blocks[-1].__class__("paragraph", [Run(word)]))
+        version = services.documents.current_version(rid).version_no
+        services.documents.save_draft(encoder, rid, content, base_version_no=version)
+        services.documents.submit_for_review(encoder, rid)
+        services.documents.approve(reviewer, rid)
+
+    read: list[int] = []
+    texts = services.correction._approved_texts
+
+    def counting(conn, after=""):
+        rows = texts(conn, after)
+        read.append(len(rows))
+        return rows
+
+    monkeypatch.setattr(services.correction, "_approved_texts", counting)
+    approve(ids[0], "Magdiwang")
+    first = services.correction.archive_words()
+    approve(ids[1], "Kabihasnan")
+    second = services.correction.archive_words()
+    assert read == [1, 1]  # the second time only the new record
+    assert second is not first and "magdiwang" in second and "kabihasnan" in second
+    assert "kabihasnan" not in first  # in use by others: never changed
+    services.documents.reopen(reviewer, ids[0])
+    approve(ids[2], "Sandigan")
+    third = services.correction.archive_words()  # as many records, but not the same ones
+    assert read[-1] == 2 and "sandigan" in third and "magdiwang" not in third
+
+
+def test_word_lists_are_put_away_when_nothing_is_corrected(make_services, monkeypatch) -> None:
+    services = _services(make_services, FakeEngine())
+    loads: list[int] = []
+    services.correction._lexicon_factory = lambda: loads.append(1) or Lexicon(["bayan"])
+    first = services.correction.lexicon()
+    services.correction.forget_if_idle()
+    assert services.correction.lexicon() is first and loads == [1]  # used just now
+    monkeypatch.setattr(correction, "LEXICON_IDLE_S", -1.0)
+    services.correction.forget_if_idle()
+    assert "bayan" in services.correction.lexicon() and loads == [1, 1]
 
 
 # --------------------------------------------------------------------------- correction stage

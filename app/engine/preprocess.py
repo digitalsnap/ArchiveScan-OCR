@@ -1,7 +1,7 @@
 """Image clean-up before OCR.
 
 Order: auto-rotate (Tesseract OSD) -> find the paper (photos only) -> enlarge (low
-resolution only) -> deskew -> border crop -> median denoise -> CLAHE contrast -> adaptive
+resolution only) -> deskew and border crop -> median denoise -> CLAHE contrast -> adaptive
 threshold. The first five change geometry and are applied to the display image too, so OCR
 word boxes line up with what the reviewer sees. The last three only change pixel values and
 are applied to the OCR image alone.
@@ -37,6 +37,11 @@ OrientationDetector = Callable[[np.ndarray], Orientation]
 MIN_OSD_CONFIDENCE = 1.0  # weaker guesses are ignored (the pipeline also checks by reading)
 MAX_SKEW_DEGREES = 15.0
 MIN_SKEW_DEGREES = 0.15
+DARK_EDGE = 0.1            # share of a side that is dark: a scanner's lid or bed shows there
+DARK = 70                  # grey level under which a scanner's lid or bed is dark
+EDGE_SHARE = 0.6           # rows and columns at an edge are cut while this much is dark ...
+STRIP_SHARE = 0.95         # ... but before a turn only those dark all along: more would cut
+                           # into the corners of a crooked sheet
 SPECK_AREA = 15            # px; smaller ink blobs count as specks when judging noise
 DESPECKLE_AREA = 8         # px; blobs removed after thresholding (a 300-DPI period is ~30 px)
 NOISY_SPECKLE_RATIO = 2.0  # specks per glyph above which thresholding is skipped
@@ -80,7 +85,7 @@ class PreprocessResult:
     ocr_image: np.ndarray        # geometry-corrected and enhanced grayscale/binary page
     rotation: int = 0            # clockwise degrees applied by auto-rotate
     skew: float = 0.0            # degrees applied by deskew (positive = counter-clockwise)
-    crop: tuple[int, int, int, int] | None = None  # (x, y, w, h) kept after border crop
+    grown: tuple[float, float] = (0.0, 0.0)  # px of width and height the turn added (left)
     steps: list[str] = field(default_factory=list)
     dpi: int | None = None       # the page's resolution when estimated (none recorded) or
                                  # changed by enlarging; None: the file's own holds
@@ -122,14 +127,32 @@ def _normalise_rect_angle(width: float, height: float, angle: float) -> float:
     return ((angle + 45.0) % 90.0) - 45.0
 
 
+def without_dark_edges(mask: np.ndarray) -> np.ndarray:
+    """The ink mask without what is joined to a dark side of the picture (the scanner's lid
+    or bed around the page). All round the page it would hide the text lines inside it, and
+    beside it its own slanting edge would be measured as if it were a line."""
+    sides = (mask[0], mask[-1], mask[:, 0], mask[:, -1])
+    if max(float((side > 0).mean()) for side in sides) < DARK_EDGE:
+        return mask
+    count, labels = cv2.connectedComponents(mask, connectivity=8)
+    drop = np.zeros(count, bool)
+    for side in (labels[0], labels[-1], labels[:, 0], labels[:, -1]):
+        drop[side] = True
+    drop[0] = False
+    out = mask.copy()
+    out[drop[labels]] = 0
+    return out
+
+
 def estimate_skew(gray: np.ndarray) -> float:
     """Estimate page skew in degrees from minAreaRect over text-line blobs.
 
     Words are merged into line blobs with a wide horizontal closing; the median long-side
     angle of the line blobs is the skew. Falls back to one minAreaRect over all text
     pixels when fewer than three lines are found. Returns 0.0 when nothing is measurable.
+    Dark scanner edges are left out (:func:`without_dark_edges`).
     """
-    mask = text_mask(gray)
+    mask = without_dark_edges(text_mask(gray))
     w = mask.shape[1]
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (max(15, w // 60), 3))
     lines = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
@@ -158,17 +181,24 @@ def estimate_skew(gray: np.ndarray) -> float:
     return median
 
 
-def rotate_by(image: np.ndarray, degrees: float) -> np.ndarray:
-    """Rotate counter-clockwise by ``degrees`` around the centre, growing the canvas, white fill."""
+def rotate_by(image: np.ndarray, degrees: float, fill: int = 255) -> np.ndarray:
+    """Rotate counter-clockwise by ``degrees`` around the centre, growing the canvas. The new
+    corners are filled with the grey level ``fill`` (white)."""
     h, w = image.shape[:2]
     matrix = cv2.getRotationMatrix2D((w / 2, h / 2), degrees, 1.0)
     cos, sin = abs(matrix[0, 0]), abs(matrix[0, 1])
     new_w, new_h = int(h * sin + w * cos), int(h * cos + w * sin)
     matrix[0, 2] += new_w / 2 - w / 2
     matrix[1, 2] += new_h / 2 - h / 2
-    fill = (255, 255, 255) if image.ndim == 3 else 255
     return cv2.warpAffine(image, matrix, (new_w, new_h), flags=cv2.INTER_CUBIC,
-                          borderMode=cv2.BORDER_CONSTANT, borderValue=fill)
+                          borderMode=cv2.BORDER_CONSTANT, borderValue=(fill, fill, fill))
+
+
+def turned_area(shape: tuple[int, ...], degrees: float) -> np.ndarray:
+    """Which pixels of a picture of ``shape`` turned by :func:`rotate_by` come from the
+    picture: True on it, False in the filled corners and where the two blend."""
+    area = rotate_by(np.full(shape[:2], 255, np.uint8), degrees, fill=0)
+    return cv2.erode(area, np.ones((3, 3), np.uint8), borderValue=0) == 255
 
 
 def deskew_angle_to_apply(measured: float) -> float:
@@ -180,25 +210,37 @@ def deskew_angle_to_apply(measured: float) -> float:
     return measured
 
 
-def find_border_crop(gray: np.ndarray, dark: int = 70, min_fraction: float = 0.6
-                     ) -> tuple[int, int, int, int] | None:
+def _dark_run(dark: np.ndarray, looked_at: np.ndarray, share: float) -> int:
+    """How many rows from the first one on are dark: more than ``share`` of the pixels looked
+    at (both arrays hold counts per row). Rows with none to look at are passed over, and count
+    only when dark ones follow."""
+    is_dark = dark > share * looked_at
+    stop = np.flatnonzero(~(is_dark | (looked_at == 0)))
+    run = int(stop[0]) if len(stop) else len(dark)
+    return run if is_dark[:run].any() else 0
+
+
+def find_border_crop(gray: np.ndarray, area: np.ndarray | None = None,
+                     min_fraction: float = EDGE_SHARE) -> tuple[int, int, int, int] | None:
     """Box (x, y, w, h) that drops dark scanner-lid borders along the page edges.
 
     Rows/columns are trimmed from each edge while more than ``min_fraction`` of their
-    pixels are darker than ``dark``. Returns None when there is nothing to trim.
+    pixels are darker than ``DARK``. On a straightened page only the pixels in ``area`` (the
+    scan itself, :func:`turned_area`) are counted: the corners filled in by the turn would
+    hide the dark edge behind them. Returns None when there is nothing to trim.
     """
     h, w = gray.shape
-    dark_rows = (gray < dark).mean(axis=1) > min_fraction
-    dark_cols = (gray < dark).mean(axis=0) > min_fraction
-
-    def run_length(flags: np.ndarray) -> int:
-        n = 0
-        while n < len(flags) and flags[n]:
-            n += 1
-        return n
-
-    top, bottom = run_length(dark_rows), run_length(dark_rows[::-1])
-    left, right = run_length(dark_cols), run_length(dark_cols[::-1])
+    is_dark = gray < DARK
+    if area is None:
+        rows_seen, cols_seen = np.full(h, w), np.full(w, h)
+    else:
+        is_dark &= area
+        rows_seen, cols_seen = np.count_nonzero(area, axis=1), np.count_nonzero(area, axis=0)
+    rows, cols = np.count_nonzero(is_dark, axis=1), np.count_nonzero(is_dark, axis=0)
+    top = _dark_run(rows, rows_seen, min_fraction)
+    bottom = _dark_run(rows[::-1], rows_seen[::-1], min_fraction)
+    left = _dark_run(cols, cols_seen, min_fraction)
+    right = _dark_run(cols[::-1], cols_seen[::-1], min_fraction)
     if top + bottom + left + right == 0:
         return None
     # step past the soft shadow between lid and paper
@@ -210,6 +252,38 @@ def find_border_crop(gray: np.ndarray, dark: int = 70, min_fraction: float = 0.6
     if (x1 - x0) < w * 0.5 or (y1 - y0) < h * 0.5:
         return None
     return (x0, y0, x1 - x0, y1 - y0)
+
+
+def _cut(image: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray:
+    x, y, w, h = box
+    return image[y:y + h, x:x + w].copy()
+
+
+def straighten(display: np.ndarray, degrees: float, crop_borders: bool
+               ) -> tuple[np.ndarray, tuple[float, float], bool]:
+    """The page turned by ``degrees``, the width and height the turn still adds to it, and
+    whether a dark scanner edge was cut off (only with ``crop_borders``).
+
+    A dark strip along a side of the scan is cut before the turn, while it is level. What is
+    dark beside a crooked sheet is level only after the turn, when the sheet is, so it is cut
+    then. A side cut then ends at the sheet, and what the turn added to it is gone.
+    """
+    strip = find_border_crop(to_gray(display), min_fraction=STRIP_SHARE) if crop_borders else None
+    if strip is not None:
+        display = _cut(display, strip)
+    height, width = display.shape[:2]
+    turned = rotate_by(display, degrees)
+    tall, wide = turned.shape[:2]
+    grown = (float(wide - width), float(tall - height))
+    if not crop_borders:
+        return turned, grown, False
+    box = find_border_crop(to_gray(turned), turned_area(display.shape, degrees))
+    if box is None:
+        return turned, grown, strip is not None
+    x, y, w, h = box
+    grown = (grown[0] * ((x == 0) + (x + w == wide)) / 2,
+             grown[1] * ((y == 0) + (y + h == tall)) / 2)
+    return _cut(turned, box), grown, True
 
 
 def adaptive_threshold(gray: np.ndarray) -> np.ndarray:
@@ -382,7 +456,7 @@ def preprocess(
     steps: list[str] = []
     rotation = 0
     skew = 0.0
-    crop = None
+    grown = (0.0, 0.0)
 
     if opts.auto_rotate and detect_orientation is not None:
         probe = cv2.medianBlur(to_gray(display), 3)
@@ -415,16 +489,17 @@ def preprocess(
         measured = estimate_skew(to_gray(display))
         if abs(measured) >= MIN_SKEW_DEGREES:
             skew = deskew_angle_to_apply(measured)
-            display = rotate_by(display, skew)
+            display, grown, cut = straighten(display, skew, opts.crop_borders)
             steps.append(f"deskew:{skew:.2f}")
+            if cut:
+                steps.append("crop")
 
-    if opts.crop_borders:
+    if opts.crop_borders and not skew:
         crop = find_border_crop(to_gray(display))
         if crop is not None:
-            x, y, w, h = crop
-            display = display[y:y + h, x:x + w].copy()
+            display = _cut(display, crop)
             steps.append("crop")
 
     ocr_image = enhance(to_gray(display), opts, steps)
     return PreprocessResult(display=display, ocr_image=ocr_image, rotation=rotation,
-                            skew=skew, crop=crop, steps=steps, dpi=estimated)
+                            skew=skew, grown=grown, steps=steps, dpi=estimated)

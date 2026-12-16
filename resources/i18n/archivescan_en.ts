@@ -163,6 +163,210 @@ If you are sure no other copy is running (for example after a power cut on anoth
         <source>Licence installed</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>reference number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>document type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>office</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>document date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>language</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no such username</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the account is switched off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the account is locked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>wrong password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>default language</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>words to highlight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>records read at the same time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>energy saver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>automatic correction</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>language model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>processor cores</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>office word list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>names to black out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} file(s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s) of low resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s) read again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} word(s) to check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} blank page(s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>version {n}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} word(s) still to check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s) moved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s) turned</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s) split</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s) joined</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s) taken out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s) put back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} redaction mark(s) dropped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} mark(s) added</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} mark(s) taken off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} mark(s) in all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} mark(s) checked again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>for {n} computer(s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>redacted copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>draft</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} word(s) changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>until {time}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>switched on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>switched off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>unlocked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>scan clean-up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>from the scanner folder</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AuditTab</name>
@@ -203,7 +407,19 @@ If you are sure no other copy is running (for example after a power cut on anoth
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Audit log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose an entry about a record to see everything that was done with it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The audit log cannot be changed or deleted. It shows the latest 500 entries for the chosen filter.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What happened to this record</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -262,6 +478,10 @@ If you are sure no other copy is running (for example after a power cut on anoth
     </message>
     <message>
         <source>Checking time is counted in Review while someone uses the keyboard or mouse on a record they can change or approve; pauses over 2 minutes are left out. Times are added up per record, never per person. Only approved records are counted, and blank pages are left out. Corrected words compare the text as read with the approved text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No approved records with checking time yet. Check and approve a few records, then look here again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -355,10 +575,6 @@ If you are sure no other copy is running (for example after a power cut on anoth
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Page layout</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Flowing text (paragraphs you can edit freely)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -416,6 +632,33 @@ If you are sure no other copy is running (for example after a power cut on anoth
     </message>
 </context>
 <context>
+    <name>FileSlides</name>
+    <message>
+        <source>{n} DPI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>DPI unknown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No picture of this file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Low resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>FirstRunDialog</name>
     <message>
         <source>Welcome to {app}</source>
@@ -455,6 +698,25 @@ Records will be stored in:
     </message>
 </context>
 <context>
+    <name>GlassCard</name>
+    <message>
+        <source>Nothing here yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} page(s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scan image is not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} word(s) to check</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ImportView</name>
     <message>
         <source>Import scans</source>
@@ -462,6 +724,10 @@ Records will be stored in:
     </message>
     <message>
         <source>Add scanned pages (JPG, PNG, TIFF, WebP or PDF), or drag them here. The original files are copied into the archive and are never changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag scans here, or add files.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -478,22 +744,6 @@ Records will be stored in:
     </message>
     <message>
         <source>Clear list</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>File</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pages</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>DPI</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Check</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -529,6 +779,10 @@ Records will be stored in:
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scans ({kinds})</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add a folder of scans</source>
         <translation type="unfinished"></translation>
     </message>
@@ -541,19 +795,11 @@ Records will be stored in:
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Looking at the files. Please wait.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Some files were not added</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>unknown</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Low resolution</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>OK</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -562,6 +808,10 @@ Records will be stored in:
     </message>
     <message>
         <source>Import</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying the scans into the archive and checking each copy. Please wait.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -596,6 +846,30 @@ Records will be stored in:
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>trial day left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>trial days left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>trial ended</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>day to renew</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>days to renew</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>licence ended</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This computer is on the 30-day trial. Everything works until {date} ({n} day(s) left). To keep importing and reading scans after that, install a licence.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -616,7 +890,15 @@ Records will be stored in:
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A licence that starts on {date} is installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This computer&apos;s date looks wrong: it is earlier than a date ArchiveScan OCR has already seen. Set the correct date and time in Windows.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The {n}-day trial starts today. Everything works during the trial and no licence is needed yet.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -624,6 +906,22 @@ Records will be stored in:
     <name>LicenceDialog</name>
     <message>
         <source>Licence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Always works, with or without a licence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opening, checking, approving, searching and exporting the records already here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needs the trial or a licence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Importing new scans and reading them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -644,6 +942,14 @@ Records will be stored in:
     </message>
     <message>
         <source>Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The licence is installed. It covers this computer from {start} to {end}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The licence is installed. This computer is licensed until {end}.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -682,15 +988,15 @@ Records will be stored in:
         <source>Licence files (*.lic);;All files (*)</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>The licence is installed. This computer is licensed until {date}.</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>LoginDialog</name>
     <message>
         <source>Sign in - {app}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Works without the internet</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -715,6 +1021,10 @@ Records will be stored in:
     </message>
     <message>
         <source>Sign out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -825,7 +1135,23 @@ Records will be stored in:
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Screens</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Correcting {n} record(s) automatically…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your changes to {ref} could not be saved when the screen was locked. Sign out and lose them?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your changes to {ref} could not be saved when the screen was locked. They are still here: save them now.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -866,6 +1192,10 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Someone else saved a newer version of this record while you were working, so your changes were not saved. Copy any text you need, then open the record again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Someone else saved a newer text of this record while it was open here. The newer text is shown now. Check it, then try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1299,13 +1629,28 @@ Archive: {archive}</source>
     </message>
 </context>
 <context>
+    <name>PageList</name>
+    <message>
+        <source>Pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>PagesDialog</name>
     <message>
         <source>Pages of {ref}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Pages cannot be turned, split, joined or put back now, because they would have to be read again, and that needs the trial or a licence (Help &gt; Licence). Moving and taking out pages still works.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag pages to put them in order. Moving and taking out pages keeps the text already checked. Pages that are turned, split, put back or read anyway are read again, and only they. The original scans are never changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1386,17 +1731,40 @@ Archive: {archive}</source>
     </message>
 </context>
 <context>
+    <name>QPlatformTheme</name>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Yes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;No</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>QueueView</name>
     <message>
         <source>Work queue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Double-click a record to check its text. Records are read in the background; you can keep working.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1413,6 +1781,22 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Pages…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move the pointer over a record to look closer. Double-click it to check its text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Slides</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1436,7 +1820,19 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>No records have this status.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No records yet. Import scans to start.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reading {n} record(s)…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} older record(s) are not listed here. Choose a status, or use Search.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1453,6 +1849,13 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Remove {n} record(s) from the list? Their files stay in the archive folder and the action is recorded in the audit log.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RecordSlides</name>
+    <message>
+        <source>The scan image is not available.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1554,6 +1957,30 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Ctrl and the mouse wheel make the page larger or smaller.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Under this box. Check that it covers the whole name or number, and nothing else.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places blacked out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>{n} place(s) blacked out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a mark to look under it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Name on the list</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1610,6 +2037,14 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Marks not saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the marks on this record first?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Making the redacted copy…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1632,7 +2067,7 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open a record from the Queue or from Search to check its text here.</source>
+        <source>No record is open.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1641,6 +2076,18 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Read them anyway</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loupe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the scan enlarged under the pointer and on the word being checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1756,15 +2203,15 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The text could not be read. Use Retry in the Queue.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The text appears here when reading is finished.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This page has not been read yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No words to check on this page.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1785,6 +2232,14 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>{n} word(s) to check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a record from the Work queue or from Search to check its text here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text could not be read. Use Retry in the Work queue.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1932,6 +2387,46 @@ Archive: {archive}</source>
         <source>Administrator</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>import scans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>check and correct the text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>submit records for approval</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>approve or return records</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>reopen approved records</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>remove records</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>manage users</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>change settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>see the audit log</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -1941,34 +2436,15 @@ Archive: {archive}</source>
     </message>
 </context>
 <context>
-    <name>SearchModel</name>
-    <message>
-        <source>Reference no.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Title</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Document date</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Office</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Found in text</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>SearchView</name>
+    <message>
+        <source>Found in the title or details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In the text. Its place on the scan is not known.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Search</source>
         <translation type="unfinished"></translation>
@@ -1982,7 +2458,27 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Any status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous place in this record</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next place in this record</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1993,15 +2489,15 @@ Archive: {archive}</source>
         <source>Nothing found. Try fewer or shorter words.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Place {n} of {total}, page {page}</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SettingsView</name>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Reading text (all computers using this archive)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2022,10 +2518,6 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Energy saver: read one record at a time (for older or battery-powered computers)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Scan clean-up before reading</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2073,10 +2565,6 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Automatic correction (all computers using this archive)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Correct unsure words automatically after reading, then send records for approval</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2101,15 +2589,7 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Office word list (all computers using this archive)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Names of barangays, streets, offices and people, and other words your records use often: one per line. Automatic correction then prefers them over similar words it was unsure of.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Redacted copies (all computers using this archive)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2158,6 +2638,46 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Save settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scan clean-up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic correction</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Office word list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redacted copies</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For every computer that uses this archive.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Before the text is read. For every computer that uses this archive.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As scanned</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As it is read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A sample page, to show straightening, specks, faded text and black and white.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2283,6 +2803,14 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>schema version {v}, journal {mode}</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2344,6 +2872,10 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Neither Microsoft Word nor LibreOffice is installed, so .doc export is switched off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking the database. Please wait.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2409,6 +2941,10 @@ Archive: {archive}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Users</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add user…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2426,6 +2962,10 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Unlock</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What each role can do</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2450,6 +2990,13 @@ Archive: {archive}</source>
     </message>
     <message>
         <source>Switch off the account {user}? They will not be able to sign in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WordStrip</name>
+    <message>
+        <source>Words to check on this page</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

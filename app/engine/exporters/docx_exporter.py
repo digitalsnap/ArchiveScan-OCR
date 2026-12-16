@@ -54,7 +54,7 @@ log = logging.getLogger(__name__)
 _XML_INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1fï¿¾ï¿¿]")
 AI_MARK_FILL = "DDCFF4"  # the review screen's mark (app.ui.theme.AI_MARK_BG)
 AI_MARK_LINE = "6A4FA3"  # app.ui.theme.AI_MARK_LINE
-BAR_FILL = INK           # a dark heading bar (app.ui.theme.INK), with white letters
+BAR_FILL = INK           # a dark heading bar, with white letters
 EMU_PER_POINT = 12700
 SHAPE_NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
             'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '

@@ -19,7 +19,9 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import sqlite3
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -40,6 +42,7 @@ MAX_ATTEMPTS = 2
 LEXICON_LANGUAGES = ("eng", "fil", "ceb")
 ARCHIVE_WORD_RECORDS = 3000   # most recent approved records whose words are trusted
 GIVE_UP_AFTER_FAILURES = 3    # model start/answer failures in a row before it is switched off
+LEXICON_IDLE_S = 600.0         # without corrections before the word lists are put away
 _SPLIT = re.compile(r"\s+")
 
 
@@ -56,17 +59,28 @@ class CorrectionService:
         self._local: tuple[tuple[int, str], Lexicon] | None = None
         self._lexicon_factory = lexicon_factory or default_lexicon
         self._lexicon: Lexicon | None = None
+        self._lexicon_used = 0.0
         self._archive: tuple[tuple[int, str | None], Lexicon] | None = None
         self._lock = threading.Lock()
 
     # ----------------------------------------------------------------- word lists
     def lexicon(self) -> Lexicon:
-        """General word lists, read once."""
+        """General word lists, read when first needed."""
         with self._lock:
+            self._lexicon_used = time.monotonic()
             if self._lexicon is None:
                 self._lexicon = self._lexicon_factory()
                 log.info("Word lists loaded: %d words", len(self._lexicon))
             return self._lexicon
+
+    def forget_if_idle(self) -> None:
+        """Give the memory of the word lists back (about 90 MB) once nothing has been
+        corrected for a while; they are read again, in a second or two, when needed."""
+        with self._lock:
+            if self._lexicon is not None \
+                    and time.monotonic() - self._lexicon_used > LEXICON_IDLE_S:
+                self._lexicon = None
+                log.info("Word lists put away")
 
     def archive_words(self) -> Lexicon:
         """Words from approved records (people checked them), refreshed when that changes."""
@@ -77,17 +91,32 @@ class CorrectionService:
             key = (int(key_row[0]), key_row[1])
             if self._archive is not None and self._archive[0] == key:
                 return self._archive[1]
-            rows = conn.execute(
-                "SELECT v.plain_text FROM records r JOIN versions v ON v.record_id = r.id"
-                " WHERE r.deleted_at IS NULL AND r.status IN ('approved', 'archived')"
-                " AND v.version_no = (SELECT MAX(version_no) FROM versions"
-                "                     WHERE record_id = r.id)"
-                " ORDER BY r.approved_at DESC LIMIT ?", (ARCHIVE_WORD_RECORDS,)).fetchall()
-        words = Lexicon()
+            words = Lexicon()
+            rows: list[sqlite3.Row] = []
+            if self._archive is not None and key[0] > self._archive[0][0]:
+                (count, last), known = self._archive
+                rows = self._approved_texts(conn, last or "")
+                if len(rows) == key[0] - count:  # only approvals since: add their words
+                    words.include(known)
+                else:
+                    rows = []
+            if not rows:
+                rows = self._approved_texts(conn)
         for row in rows:
             words.add(core for token in _SPLIT.split(row[0]) if (core := word_core(token)))
         self._archive = (key, words)
         return words
+
+    @staticmethod
+    def _approved_texts(conn: sqlite3.Connection, after: str = "") -> list[sqlite3.Row]:
+        """Texts of the newest approved records, or only of those approved after ``after``."""
+        return conn.execute(
+            "SELECT v.plain_text FROM records r JOIN versions v ON v.record_id = r.id"
+            " WHERE r.deleted_at IS NULL AND r.status IN ('approved', 'archived')"
+            " AND (? = '' OR r.approved_at > ?)"
+            " AND v.version_no = (SELECT MAX(version_no) FROM versions"
+            "                     WHERE record_id = r.id)"
+            " ORDER BY r.approved_at DESC LIMIT ?", (after, after, ARCHIVE_WORD_RECORDS)).fetchall()
 
     def local_words(self) -> Lexicon:
         """Words of this office: from approved records and the office word list

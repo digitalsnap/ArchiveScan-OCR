@@ -73,6 +73,8 @@ class LicenceStatus:
     trial_ends: dt.date | None = None
     clock_behind: bool = False  # the PC's date is earlier than a date already seen
     other_pc: bool = False      # licences are installed, but none names this PC
+    covered_until: dt.date | None = None  # last day, with renewals that follow on directly
+    starts_later: dt.date | None = None   # first day of an installed licence still to start
 
     @property
     def allows_new_work(self) -> bool:
@@ -216,12 +218,20 @@ class LicenceService:
         code = self.machine_code()
         licences = self.installed()
         mine = [lic for lic in licences if lic.covers(code) and lic.starts <= today]
-        base = {"today": today, "machine_code": code, "clock_behind": behind}
+        later = sorted((lic for lic in licences if lic.covers(code) and lic.starts > today),
+                       key=lambda lic: lic.starts)
+        base = {"today": today, "machine_code": code, "clock_behind": behind,
+                "starts_later": later[0].starts if later else None}
         if mine:
             best = max(mine, key=lambda lic: lic.ends)
             grace_end = best.ends + dt.timedelta(days=GRACE_DAYS)
             if today <= best.ends:
-                state, left = LicenceState.ACTIVE, (best.ends - today).days + 1
+                until = best.ends
+                for lic in later:  # renewed early: the next licence goes on where this ends
+                    if lic.starts <= until + dt.timedelta(days=1):
+                        until = max(until, lic.ends)
+                base["covered_until"] = until
+                state, left = LicenceState.ACTIVE, (until - today).days + 1
             elif today <= grace_end:
                 state, left = LicenceState.GRACE, (grace_end - today).days + 1
             else:

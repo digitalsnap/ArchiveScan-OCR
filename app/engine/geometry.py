@@ -22,7 +22,6 @@ Lengths in :class:`PageSetup` are inches; lengths in :class:`BlockSpacing` are p
 from __future__ import annotations
 
 import itertools
-import math
 import statistics
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -112,16 +111,6 @@ class BlockSpacing:
     shapes: list[Shape] = field(default_factory=list)  # form rows: lines and bars to draw
 
 
-def unskewed(width: float, height: float, skew_degrees: float) -> tuple[float, float]:
-    """Size of the page before straightening grew its canvas."""
-    angle = math.radians(abs(skew_degrees))
-    c, s = math.cos(angle), math.sin(angle)
-    det = c * c - s * s
-    if angle == 0 or det < 0.5:
-        return width, height
-    return (width * c - height * s) / det, (height * c - width * s) / det
-
-
 def paper_size(width: float, height: float) -> tuple[float, float]:
     """Standard paper (width, height) for a scan of that many inches, or the scan's own size."""
     def close(value: float, standard: float) -> bool:
@@ -156,7 +145,7 @@ def page_setup(layout: PageLayout) -> PageSetup | None:
         return None
     dpi = layout.dpi
     width, height = layout.width / dpi, layout.height / dpi
-    paper_w, paper_h = paper_size(*unskewed(width, height, layout.skew))
+    paper_w, paper_h = paper_size(width - layout.grown[0] / dpi, height - layout.grown[1] / dpi)
     dx, dy = max(0.0, width - paper_w) / 2, max(0.0, height - paper_h) / 2
     left = min(b[0] for b in boxes) / dpi - dx
     right = paper_w - (max(b[2] for b in boxes) / dpi - dx)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import math
+from dataclasses import replace
 
 import pytest
 
@@ -13,7 +13,6 @@ from app.engine.geometry import (
     block_spacing,
     page_setup,
     paper_size,
-    unskewed,
 )
 from app.engine.layout import build_page_layout, column_blocks
 from app.engine.ocr.base import OcrWord
@@ -53,12 +52,15 @@ def test_paper_size_snaps_to_standard_paper(size, paper) -> None:
     assert paper_size(*size) == paper
 
 
-def test_unskewed_undoes_the_canvas_growth_of_straightening() -> None:
-    a = math.radians(3)
-    grown = (8.27 * math.cos(a) + 11.69 * math.sin(a), 11.69 * math.cos(a) + 8.27 * math.sin(a))
-    assert unskewed(*grown, 3) == pytest.approx((8.27, 11.69), abs=1e-6)
-    assert unskewed(*grown, -3) == pytest.approx((8.27, 11.69), abs=1e-6)
-    assert unskewed(8.27, 11.69, 0) == (8.27, 11.69)
+def test_paper_is_found_although_straightening_made_the_page_larger() -> None:
+    wide, tall = A4_PX
+    grown = (180, 130)  # px: what a turn of 3 degrees adds
+    moved = [replace(word, left=word.left + 90, top=word.top + 65) for word in _letter_page()]
+    layout = build_page_layout(moved, wide + grown[0], tall + grown[1], grown=grown)
+    assert page_setup(layout) == PageSetup(width=8.27, height=11.69, top=1.0, bottom=1.0,
+                                           left=1.0, right=1.0)
+    # cut at the sheet afterwards (dark scanner edges), nothing of it is left
+    assert page_setup(build_page_layout(_letter_page(), wide, tall)).width == 8.27
 
 
 def test_page_setup_measures_paper_and_margins() -> None:

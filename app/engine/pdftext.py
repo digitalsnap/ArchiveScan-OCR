@@ -22,6 +22,7 @@ from typing import Any
 import numpy as np
 
 from app.engine.ocr.base import OcrWord
+from app.engine.pdfium import PDFIUM, page_picture
 
 log = logging.getLogger(__name__)
 
@@ -340,20 +341,18 @@ def render_without_text(path: Path, index: int, dpi: int) -> np.ndarray:
     out (RGB). The file is read into memory; nothing is written back."""
     import pypdfium2 as pdfium
 
-    from app.engine.imageio import to_array
-
-    pdf = pdfium.PdfDocument(path.read_bytes())
-    try:
-        page = pdf[index]
+    with PDFIUM:
+        pdf = pdfium.PdfDocument(path.read_bytes())
         try:
-            removed = _drop_text(page.raw, False)
-            log.debug("pdf page without text: %d text objects taken out", removed)
-            pil = page.render(scale=dpi / 72).to_pil()
+            page = pdf[index]
+            try:
+                removed = _drop_text(page.raw, False)
+                log.debug("pdf page without text: %d text objects taken out", removed)
+                image = page_picture(page, dpi / 72)
+            finally:
+                page.close()
         finally:
-            page.close()
-    finally:
-        pdf.close()
-    image = to_array(pil)
+            pdf.close()
     return image if image.ndim == 3 else np.stack([image] * 3, axis=2)
 
 
@@ -374,15 +373,16 @@ def page_text(path: Path, index: int, dpi: int) -> tuple[np.ndarray, list[OcrWor
     import pypdfium2 as pdfium
 
     background = render_without_text(path, index, dpi)
-    pdf = pdfium.PdfDocument(path.read_bytes())
-    try:
-        page = pdf[index]
+    with PDFIUM:
+        pdf = pdfium.PdfDocument(path.read_bytes())
         try:
-            words = safe_page_words(page, (background.shape[1], background.shape[0]))
+            page = pdf[index]
+            try:
+                words = safe_page_words(page, (background.shape[1], background.shape[0]))
+            finally:
+                page.close()
         finally:
-            page.close()
-    finally:
-        pdf.close()
+            pdf.close()
     return background, words
 
 
@@ -390,16 +390,15 @@ def read_page(path: Path, index: int, dpi: int) -> tuple[np.ndarray, list[OcrWor
     """Page ``index`` rendered at ``dpi`` and its own words (None: read it by OCR)."""
     import pypdfium2 as pdfium
 
-    from app.engine.imageio import to_array
-
-    pdf = pdfium.PdfDocument(str(path))
-    try:
-        page = pdf[index]
+    with PDFIUM:
+        pdf = pdfium.PdfDocument(str(path))
         try:
-            pil = page.render(scale=dpi / 72).to_pil()
-            words = safe_page_words(page, pil.size)
+            page = pdf[index]
+            try:
+                image = page_picture(page, dpi / 72)
+                words = safe_page_words(page, (image.shape[1], image.shape[0]))
+            finally:
+                page.close()
         finally:
-            page.close()
-    finally:
-        pdf.close()
-    return to_array(pil), words
+            pdf.close()
+    return image, words

@@ -112,3 +112,11 @@ def test_signs_are_sized_by_their_width() -> None:
 
 def test_turned_text_is_far_taller_for_its_width_than_text_printed_across() -> None:
     assert fontfit.aspect("If") > 1.0 > 0.2 > fontfit.aspect("746000001")
+
+
+def test_drawn_words_are_kept_small() -> None:
+    """Thousands are kept while records are checked: bytes, and only the letters' own."""
+    drawn = fontfit._drawn("Account", "Arial", False)
+    assert drawn.dtype == np.uint8 and drawn.base is None
+    assert drawn.min() == 0 and drawn.max() == 255
+    assert fontfit._drawn.cache_info().maxsize <= 2048

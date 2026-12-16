@@ -170,6 +170,8 @@ class BootstrapConfig:
     archive_root: str
     ui_language: str = "en"
     watch_folder: str = ""  # the scanner's folder: new scans are imported from it; "" off
+    queue_view: str = "slides"  # how this user likes the work queue: "slides" or "list"
+    review_loupe: bool = True   # the loupe over the scan in Review
 
     @property
     def archive_path(self) -> Path:
@@ -185,7 +187,7 @@ class BootstrapConfig:
     def load(cls) -> BootstrapConfig:
         """Read config.json, falling back to defaults for anything missing or unreadable."""
         path = user_data_dir() / CONFIG_FILE
-        data: dict[str, str] = {}
+        data: dict[str, object] = {}
         if path.is_file():
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -196,6 +198,8 @@ class BootstrapConfig:
             archive_root=str(root or default_archive_root()),
             ui_language=str(data.get("ui_language", "en")),
             watch_folder=str(data.get("watch_folder", "") or ""),
+            queue_view="list" if data.get("queue_view") == "list" else "slides",
+            review_loupe=data.get("review_loupe") is not False,
         )
 
     def save(self) -> None:

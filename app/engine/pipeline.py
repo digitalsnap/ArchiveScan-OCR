@@ -139,7 +139,7 @@ def process_page(page: imageio.PageImage, engine: OcrEngine, options: PipelineOp
                             languages=options.languages, engine=engine.version(), words=[],
                             rotation=prep.rotation, skew=prep.skew)
         layout = build_page_layout([], width, height, page_index, [], [],
-                                   dpi=dpi or DEFAULT_DPI, skew=prep.skew)
+                                   dpi=dpi or DEFAULT_DPI)
         return PageResult(page_index=page_index, display_image=prep.display, ocr=ocr,
                           layout=layout, steps=prep.steps, dpi=dpi,
                           seconds=time.perf_counter() - started, blank=True)
@@ -257,7 +257,7 @@ def process_page(page: imageio.PageImage, engine: OcrEngine, options: PipelineOp
                         words=words,
                         rotation=prep.rotation, skew=prep.skew)
     layout = build_page_layout(words, width, height, page_index, tables, figures,
-                               dpi=dpi or DEFAULT_DPI, skew=prep.skew,
+                               dpi=dpi or DEFAULT_DPI, grown=prep.grown,
                                form=FormMarks(fill_lines, on_bars, drawn) if is_form else None)
     return PageResult(page_index=page_index, display_image=prep.display, ocr=ocr, layout=layout,
                       steps=prep.steps, dpi=dpi, seconds=time.perf_counter() - started,

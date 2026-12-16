@@ -414,3 +414,19 @@ def test_job_manager_runs_in_background_without_blocking(qtbot, real_services, s
     assert any(p[1] == p[2] == 1 for p in progress)
     gaps = [b - a for a, b in itertools.pairwise(ticks)]
     assert len(ticks) > 20 and max(gaps) < 1.0, "GUI thread was blocked during OCR"
+
+
+def test_search_shows_the_best_hits_first_with_their_text(fake_services, tmp_path) -> None:
+    services = fake_services
+    _admin, encoder, _reviewer = make_users(services)
+    Image.new("L", (200, 200), 255).save(tmp_path / "s.png")
+    for title in ("Budget", "Ordinance", "Ordinance on the ordinance", "Minutes"):
+        services.documents.import_record(encoder, [tmp_path / "s.png"],
+                                         RecordMetadata(title=title))
+    hits = services.documents.search("ordin")
+    assert [h.record.title for h in hits] in (
+        ["Ordinance", "Ordinance on the ordinance"], ["Ordinance on the ordinance", "Ordinance"])
+    assert [h.rank for h in hits] == sorted(h.rank for h in hits)
+    assert services.documents.search("ordin", limit=1)[0].record.id == hits[0].record.id
+    assert hits[0].record.page_count == 1
+    assert services.documents.search("nowhere") == []

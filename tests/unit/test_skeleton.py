@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -62,6 +63,15 @@ def test_remove_stale_temp_files_only_touches_our_marker(tmp_path: Path) -> None
     keep.write_bytes(b"real")
     assert remove_stale_temp_files(tmp_path) == 1
     assert keep.exists() and not stale.exists()
+
+
+def test_temp_files_of_work_still_going_on_are_left(tmp_path: Path) -> None:
+    old, new = (tmp_path / f"{TMP_MARKER}{n}-x.docx" for n in ("old", "new"))
+    for path in (old, new):
+        path.write_bytes(b"partial")
+    os.utime(old, (1_000_000, 1_000_000))
+    assert remove_stale_temp_files(tmp_path, before=2_000_000) == 1
+    assert new.exists() and not old.exists()
 
 
 def test_sha256_matches_known_value(tmp_path: Path) -> None:

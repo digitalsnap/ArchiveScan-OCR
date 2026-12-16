@@ -17,6 +17,7 @@ from app.engine.preprocess import (
     MIN_READ_SCALE,
     SMALL_PRINT,
     PreprocessOptions,
+    PreprocessResult,
     _normalise_rect_angle,
     adaptive_threshold,
     estimate_skew,
@@ -100,6 +101,134 @@ def test_border_crop_removes_scanner_edge(samples_dir: Path) -> None:
 
 def test_clean_page_has_no_border_crop(samples_dir: Path) -> None:
     assert find_border_crop(to_gray(_sample(samples_dir, "clean_eng_01.png"))) is None
+
+
+# ------------------------------------------------------------------- dark edges, crooked pages
+PAPER, LID = 245, 25
+NO_TURN = PreprocessOptions(auto_rotate=False)
+
+
+def _a4(samples_dir: Path) -> np.ndarray:
+    """A synthetic sample on a whole, slightly grey A4 page at 300 DPI."""
+    sample = np.minimum(to_gray(_sample(samples_dir, "clean_eng_01.png")), PAPER)
+    page = np.full((3508, 2480), PAPER, np.uint8)
+    page[100:100 + sample.shape[0], :sample.shape[1]] = sample
+    return page
+
+
+def _laid(page: np.ndarray, degrees: float, around: int, size: tuple[int, int] | None = None
+          ) -> np.ndarray:
+    """A scan of ``size`` (the page's own) with the page lying ``degrees`` crooked on it and
+    the grey level ``around`` beside it."""
+    height, width = page.shape
+    wide, tall = size or (width, height)
+    matrix = cv2.getRotationMatrix2D((width / 2, height / 2), degrees, 1.0)
+    matrix[:, 2] += (wide - width) / 2, (tall - height) / 2
+    return cv2.warpAffine(page, matrix, (wide, tall), flags=cv2.INTER_CUBIC, borderValue=around)
+
+
+def _dark_strip(page: np.ndarray) -> np.ndarray:
+    """The page with the scanner's lid showing as a level strip on its left and top sides."""
+    out = page.copy()
+    out[:, :110] = LID
+    out[:70] = LID
+    return out
+
+
+def _dark_margin(result: PreprocessResult) -> float:
+    """Share of dark pixels in the outer 8 mm of the cleaned page."""
+    gray = to_gray(result.display)
+    outer = np.ones(gray.shape, bool)
+    outer[95:-95, 95:-95] = False
+    return float((gray[outer] < 100).mean())
+
+
+def _print_size(gray: np.ndarray) -> tuple[int, int]:
+    """Width and height of the box around everything dark."""
+    _, _, width, height = cv2.boundingRect((gray < 128).astype(np.uint8))
+    return width, height
+
+
+BED = (2700, 3800)
+
+
+@pytest.mark.parametrize("degrees", [0.0, 1.0, 2.0, -3.0])
+@pytest.mark.parametrize("scan", ["strip", "feeder", "bed"])
+def test_dark_edge_is_cut_on_straight_and_on_straightened_pages(
+        samples_dir: Path, scan: str, degrees: float) -> None:
+    page = _a4(samples_dir)
+    image = {"strip": lambda: _dark_strip(_laid(page, degrees, PAPER)),  # crooked print
+             "feeder": lambda: _laid(page, degrees, LID),                # crooked sheet, pulled
+             "bed": lambda: _laid(page, degrees, LID, BED)}[scan]()      # ... on a dark bed
+    result = preprocess(image, NO_TURN, dpi=300)
+    assert result.skew == pytest.approx(-degrees, abs=0.1)
+    assert abs(estimate_skew(to_gray(result.display))) < 0.1
+    assert ("crop" in result.steps) == (scan != "feeder" or degrees != 0)
+    assert _dark_margin(result) == 0.0
+    # nothing printed is lost: the print reaches as far each way as on the page as it was
+    assert _print_size(to_gray(result.display)) == pytest.approx(_print_size(page), abs=8)
+    # what the turn added to the page is known, so the paper's size is found (within 5 %)
+    tall, wide = result.display.shape[:2]
+    assert wide - result.grown[0] == pytest.approx(2480, rel=0.05)
+    assert tall - result.grown[1] == pytest.approx(3508, rel=0.05)
+
+
+def test_dark_edge_is_cut_on_a_colour_scan(samples_dir: Path) -> None:
+    colour = np.dstack([_laid(_a4(samples_dir), 2.0, LID, BED)] * 3)
+    result = preprocess(colour, NO_TURN, dpi=300)
+    assert result.display.shape[2] == 3
+    assert "crop" in result.steps and _dark_margin(result) == 0.0
+
+
+def test_dark_edge_stays_when_cutting_is_off(samples_dir: Path) -> None:
+    options = PreprocessOptions(auto_rotate=False, crop_borders=False)
+    result = preprocess(_laid(_a4(samples_dir), 2.0, LID), options, dpi=300)
+    assert "crop" not in result.steps and result.skew == pytest.approx(-2.0, abs=0.1)
+    assert _dark_margin(result) > 0.05
+
+
+def _with(page: np.ndarray, what: str) -> np.ndarray:
+    out = page.copy()
+    if what == "heading bar":
+        out[330:450] = 40
+    elif what == "photo in the corner":
+        out[:700, :600] = 45
+    elif what == "photo at the foot":
+        out[3200:, 900:1800] = 35
+    return out
+
+
+@pytest.mark.parametrize("what", ["", "heading bar", "photo in the corner", "photo at the foot"])
+@pytest.mark.parametrize("degrees", [0.0, 2.0, -2.0])
+def test_dark_parts_of_the_page_itself_are_not_cut(samples_dir: Path, what: str,
+                                                   degrees: float) -> None:
+    page = _with(_a4(samples_dir), what)
+    whole = _rotated_ccw(page, degrees) if degrees else page
+    result = preprocess(whole, NO_TURN, dpi=300)
+    assert "crop" not in result.steps
+    assert (to_gray(result.display) < 100).sum() == pytest.approx((page < 100).sum(), rel=0.03)
+
+
+def test_heading_bar_is_kept_when_the_dark_edge_beside_it_is_cut(samples_dir: Path) -> None:
+    # the bar runs into the dark edge on both sides
+    page = _with(_a4(samples_dir), "heading bar")
+    result = preprocess(_laid(page, 2.0, LID), NO_TURN, dpi=300)
+    assert "crop" in result.steps
+    dark_rows = (to_gray(result.display) < 100).mean(axis=1) > 0.9
+    assert dark_rows.sum() == pytest.approx(120, abs=6)
+    assert not dark_rows[:200].any() and not dark_rows[-200:].any()
+
+
+def test_few_lines_are_measured_and_not_the_dark_edge_beside_them() -> None:
+    # a certificate with two lines: the slanting edge of the dark side is longer than them
+    page = Image.new("L", (2480, 3508), PAPER)
+    draw = ImageDraw.Draw(page)
+    draw.text((500, 900), "CERTIFICATE OF LIVE BIRTH", fill=20, font=font(90))
+    draw.text((700, 1500), "JUAN DELA CRUZ", fill=20, font=font(90))
+    for degrees in (1.5, -1.5):
+        for size in (None, BED):
+            crooked = _laid(np.asarray(page), degrees, LID, size)
+            assert estimate_skew(crooked) == pytest.approx(-degrees, abs=0.25)
 
 
 def test_all_steps_off_returns_plain_gray_copy(samples_dir: Path) -> None:

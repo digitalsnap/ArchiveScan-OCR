@@ -25,10 +25,12 @@ from app.config import BootstrapConfig
 from app.data.db import MigrationError
 from app.data.models import User
 from app.engine.ocr.base import OcrEngine
+from app.logsafe import SafeFormatter
 from app.services.container import Services, default_engine, open_archive
 from app.services.job_manager import JobManager
 from app.ui.common import UiContext
 from app.ui.dialogs import ChangePasswordDialog, FirstRunDialog, LoginDialog
+from app.ui.licence_dialog import first_run_note
 from app.ui.main_window import MainWindow
 from app.ui.messages import message_for
 from app.ui.theme import UI_IMAGES, apply_theme
@@ -39,7 +41,8 @@ LOCK_FILE = ".archivescan.lock"
 
 
 def setup_logging(level: int = logging.INFO) -> Path:
-    """Rotating log file (1 MB x 5) in the user's ArchiveScan folder; never logs record text."""
+    """Rotating log file (1 MB x 5) in the user's ArchiveScan folder; never logs record text,
+    nor the text of an error (see ``app.logsafe``)."""
     folder = config.log_dir()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / LOG_FILE
@@ -49,7 +52,7 @@ def setup_logging(level: int = logging.INFO) -> Path:
             root.removeHandler(handler)
             handler.close()
     handler = RotatingFileHandler(path, maxBytes=1_000_000, backupCount=5, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    handler.setFormatter(SafeFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     root.addHandler(handler)
     root.setLevel(level)
 
@@ -205,7 +208,9 @@ class AppController(QObject):
         if recovered:
             log.info("Resumed %d record(s) interrupted at the last shutdown", len(recovered))
         if not services.auth.has_users():
-            first = FirstRunDialog(services.auth, str(services.archive_root))
+            status = services.licence.status()
+            first = FirstRunDialog(services.auth, str(services.archive_root),
+                                   first_run_note(status), not status.allows_new_work)
             if first.exec() != QDialog.DialogCode.Accepted or first.user is None:
                 return False
             user: User | None = first.user

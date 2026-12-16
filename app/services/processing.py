@@ -12,6 +12,7 @@ import dataclasses
 import json
 import logging
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -31,6 +32,7 @@ from app.services.settings_service import SettingsService
 
 log = logging.getLogger(__name__)
 Progress = Callable[[int, int], None]
+LEFTOVER_AGE_S = 3600.0  # an unfinished file this old belongs to no work still going on
 
 
 class Cancelled(Exception):
@@ -111,11 +113,19 @@ class ProcessingService:
                             {"ref_no": row["ref_no"]}, at=stamp)
                 write_outbox(conn, "record", row["uuid"], row["version"] + 1, "update",
                              {"status": "imported"}, stamp)
-        removed = remove_stale_temp_files(self.documents.archive_root / RECORDS_DIR)
-        if rows or removed:
-            log.info("Recovered %d interrupted record(s); removed %d temp file(s)",
-                     len(rows), removed)
+        if rows:
+            log.info("Recovered %d interrupted record(s)", len(rows))
         return [int(r["id"]) for r in rows]
+
+    def remove_leftovers(self) -> int:
+        """Delete the unfinished files of a crash. This looks into every record folder, so it
+        runs in the background while new files are being written: only files that have been
+        there for an hour are touched, the others wait for the next start."""
+        removed = remove_stale_temp_files(self.documents.archive_root / RECORDS_DIR,
+                                          before=time.time() - LEFTOVER_AGE_S)
+        if removed:
+            log.info("Removed %d unfinished file(s)", removed)
+        return removed
 
     def claim(self, record_id: int) -> Record | None:
         """Atomically move a queued record to ``processing``; None if someone else has it."""

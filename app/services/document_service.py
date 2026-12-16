@@ -364,9 +364,7 @@ class DocumentService:
         query = fts_query(text)
         if not query:
             return []
-        sql = (f"SELECT r.*, {self._PAGE_COUNT},"
-               " snippet(records_fts, 3, '[', ']', ' … ', 14) AS snip,"
-               " bm25(records_fts, 8.0, 4.0, 2.0, 1.0) AS rank"
+        sql = ("SELECT r.id, bm25(records_fts, 8.0, 4.0, 2.0, 1.0) AS rank"
                " FROM records_fts JOIN records r ON r.id = records_fts.rowid"
                " WHERE records_fts MATCH ? AND r.deleted_at IS NULL")
         args: list[object] = [query]
@@ -377,10 +375,20 @@ class DocumentService:
         args.append(limit)
         with self.db.read() as conn:
             try:
-                rows = conn.execute(sql, args).fetchall()
+                ranks = {int(r["id"]): float(r["rank"]) for r in conn.execute(sql, args)}
+                # the piece of text is costly: made for the hits shown, not for every one
+                rows = conn.execute(
+                    f"SELECT r.*, {self._PAGE_COUNT},"
+                    " snippet(records_fts, 3, '[', ']', ' … ', 14) AS snip"
+                    " FROM records_fts JOIN records r ON r.id = records_fts.rowid"
+                    " WHERE records_fts MATCH ?"
+                    f" AND +records_fts.rowid IN ({','.join('?' * len(ranks))})",
+                    (query, *ranks)).fetchall()
             except sqlite3.OperationalError:
                 return []
-        return [SearchHit(Record.from_row(r), r["snip"] or "", float(r["rank"])) for r in rows]
+        found = {int(r["id"]): r for r in rows}
+        return [SearchHit(Record.from_row(found[n]), found[n]["snip"] or "", rank)
+                for n, rank in ranks.items() if n in found]
 
     def _reindex(self, conn: sqlite3.Connection, record_id: int) -> None:
         conn.execute("DELETE FROM records_fts WHERE rowid = ?", (record_id,))
@@ -480,35 +488,51 @@ class DocumentService:
             row = conn.execute("SELECT * FROM versions WHERE uuid = ?", (vid,)).fetchone()
         return VersionRow.from_row(row)
 
-    def submit_for_review(self, actor: User, record_id: int) -> Record:
+    @staticmethod
+    def _check_shown(conn: sqlite3.Connection, record_id: int, version_no: int | None) -> None:
+        """Nobody passes on or approves a text they have not seen: ``version_no`` is the one
+        on their screen (None: not asked)."""
+        if version_no is None:
+            return
+        current = conn.execute("SELECT MAX(version_no) FROM versions WHERE record_id = ?",
+                               (record_id,)).fetchone()[0] or 0
+        if current != version_no:
+            raise ConflictError("newer_text")
+
+    def submit_for_review(self, actor: User, record_id: int,
+                          version_no: int | None = None) -> Record:
         """Encoder hands the checked text to a reviewer."""
         require(actor, Permission.SUBMIT)
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
+            self._check_shown(conn, record_id, version_no)
             self._take_over_from_ai(conn, record_id)
             return self._bump(conn, record, EDITABLE_STATUSES,
                               {"status": str(RecordStatus.NEEDS_REVIEW),
                                "submitted_at": iso(self.clock()), "submitted_by": actor.id},
                               actor, AuditAction.SUBMIT)
 
-    def approve(self, actor: User, record_id: int) -> Record:
+    def approve(self, actor: User, record_id: int, version_no: int | None = None) -> Record:
         """Reviewer accepts the text; weak-word highlights are dropped from exports."""
         require(actor, Permission.APPROVE)
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
+            self._check_shown(conn, record_id, version_no)
             self._take_over_from_ai(conn, record_id)
             return self._bump(conn, record, [RecordStatus.NEEDS_REVIEW],
                               {"status": str(RecordStatus.APPROVED), "status_note": None,
                                "approved_at": iso(self.clock()), "approved_by": actor.id},
                               actor, AuditAction.APPROVE)
 
-    def return_with_note(self, actor: User, record_id: int, note: str) -> Record:
+    def return_with_note(self, actor: User, record_id: int, note: str,
+                         version_no: int | None = None) -> Record:
         """Reviewer sends the record back to the encoder with an explanation."""
         require(actor, Permission.APPROVE)
         if not note.strip():
             raise ValidationError("note_required")
         with self.db.transaction() as conn:
             record = self._get(conn, record_id)
+            self._check_shown(conn, record_id, version_no)
             self._take_over_from_ai(conn, record_id)
             return self._bump(conn, record, [RecordStatus.NEEDS_REVIEW],
                               {"status": str(RecordStatus.RETURNED), "status_note": note.strip(),

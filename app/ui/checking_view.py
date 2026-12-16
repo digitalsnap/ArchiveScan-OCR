@@ -7,15 +7,21 @@ staff time a page takes and how many words a person still has to correct.
 
 from __future__ import annotations
 
-from PySide6.QtGui import QFont, QGuiApplication
+import time
+
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRectF, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
-    QFormLayout,
+    QFrame,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QPushButton,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -24,9 +30,21 @@ from PySide6.QtWidgets import (
 
 from app.services.checking_service import CheckingReport, Totals
 from app.services.errors import ServiceError
-from app.ui.common import UiContext, hint, ruled_table, run_with_wait
+from app.ui.common import (
+    UiContext,
+    hint,
+    ruled_table,
+    run_with_wait,
+    scrolling,
+    section_title,
+)
+from app.ui.loupe import LightPanel
 from app.ui.messages import show_error
+from app.ui.theme import BAR_BLUE, INK, RULE
 
+BAR_COLUMN = 3
+SHARE_ROLE = Qt.ItemDataRole.UserRole + 1
+KEEP_S = 600.0   # seconds a report is shown again before it is worked out anew
 PERIODS = (30, None)  # days; None: every approved record
 NONE = "—"
 
@@ -36,6 +54,36 @@ def number(value: float | None, digits: int = 1) -> str:
     return NONE if value is None else f"{value:,.{digits}f}"
 
 
+class BarDelegate(QStyledItemDelegate):
+    """A figure with a bar as long as it is large, next to the largest of the column."""
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem,
+              index: QModelIndex | QPersistentModelIndex) -> None:
+        """The bar from a common left edge, then the figure."""
+        share = index.data(SHARE_ROLE)
+        text = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+        painter.save()
+        painter.setPen(QColor(RULE))
+        painter.drawLine(option.rect.bottomLeft(), option.rect.bottomRight())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        left = option.rect.left() + 8.0
+        room = max(20.0, option.rect.width() - 24.0
+                   - option.fontMetrics.horizontalAdvance("0,000.0"))
+        if share:
+            bar = QRectF(left, option.rect.center().y() - 5, max(3.0, room * share), 11)
+            path = QPainterPath()
+            path.setFillRule(Qt.FillRule.WindingFill)
+            path.addRoundedRect(bar, 4, 4)
+            path.addRect(QRectF(bar.left(), bar.top(), min(4.0, bar.width()), bar.height()))
+            painter.fillPath(path, QColor(BAR_BLUE))
+            left = bar.right() + 7
+        painter.setPen(QColor(INK))
+        painter.setFont(option.font)
+        painter.drawText(QRectF(left, option.rect.top(), option.rect.width(),
+                                option.rect.height() - 2), int(Qt.AlignmentFlag.AlignVCenter), text)
+        painter.restore()
+
+
 class CheckingTab(QWidget):
     """Minutes of checking per page and words corrected, from approved records."""
 
@@ -43,9 +91,12 @@ class CheckingTab(QWidget):
         super().__init__(parent)
         self.ctx = ctx
         self.report: CheckingReport | None = None
+        self._made_at = 0.0  # when the report was worked out (monotonic)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 8, 0, 0)
         bar = QHBoxLayout()
         self.period = QComboBox()
+        self.period.setAccessibleName(self.tr("Records:"))
         self.period.addItem(self.tr("Approved in the last 30 days"), PERIODS[0])
         self.period.addItem(self.tr("All approved records"), PERIODS[1])
         self.period.currentIndexChanged.connect(self.refresh)
@@ -62,35 +113,71 @@ class CheckingTab(QWidget):
         bar.addStretch(1)
         layout.addLayout(bar)
 
-        self.form = QFormLayout()
-        self.form.setHorizontalSpacing(24)
-        self.values: dict[str, QLabel] = {}
-        for key, title in self._summary_titles():
-            label = QLabel(NONE)
-            if key == "minutes":
-                font = QFont(label.font())
-                font.setBold(True)
-                label.setFont(font)
-            self.values[key] = label
-            self.form.addRow(title, label)
-        layout.addLayout(self.form)
-
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(self._table_headers())
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        ruled_table(self.table, framed=False)
-        self.table.verticalHeader().setVisible(False)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.ResizeToContents)
-        layout.addWidget(self.table, 1)
+        middle = QHBoxLayout()
+        middle.setSpacing(12)
+        middle.addWidget(self._build_figures())
+        middle.addWidget(self._build_kinds(), 1)
+        layout.addLayout(middle, 1)
         layout.addWidget(hint(self.tr(
             "Checking time is counted in Review while someone uses the keyboard or mouse on a "
             "record they can change or approve; pauses over 2 minutes are left out. Times are "
             "added up per record, never per person. Only approved records are counted, and "
             "blank pages are left out. Corrected words compare the text as read with the "
             "approved text.")))
+
+    def _build_figures(self) -> QFrame:
+        """Minutes per page, large, and the other figures under it."""
+        card = QFrame()
+        card.setObjectName("card")
+        card.setFixedWidth(410)
+        frame = QVBoxLayout(card)
+        frame.setContentsMargins(4, 4, 4, 4)
+        scroll, column = scrolling((14, 6, 14, 8), 0)
+        frame.addWidget(scroll)
+        self.values: dict[str, QLabel] = {}
+        titles = dict(self._summary_titles())
+        big = QLabel(NONE)
+        big.setObjectName("bigFigure")
+        self.values["minutes"] = big
+        column.addWidget(big)
+        self.nothing = hint(self.tr("No approved records with checking time yet. Check and "
+                                    "approve a few records, then look here again."))
+        column.addWidget(section_title(titles.pop("minutes")))
+        column.addWidget(self.nothing)
+        column.addSpacing(10)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(6)
+        grid.setColumnStretch(0, 1)
+        for row, (key, title) in enumerate(titles.items()):
+            grid.addWidget(hint(title), row, 0)
+            value = QLabel(NONE)
+            value.setObjectName("figure")
+            self.values[key] = value
+            grid.addWidget(value, row, 1, Qt.AlignmentFlag.AlignRight
+                           | Qt.AlignmentFlag.AlignVCenter)
+        column.addLayout(grid)
+        column.addStretch(1)
+        return card
+
+    def _build_kinds(self) -> LightPanel:
+        """The same figures for each kind of document, minutes per page as bars."""
+        panel = LightPanel()
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(10, 8, 10, 10)
+        self.table = QTableWidget(0, 5)
+        self.table.setAccessibleName(self.tr("Kind of document"))
+        self.table.setHorizontalHeaderLabels(self._table_headers())
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        ruled_table(self.table, framed=False)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setItemDelegateForColumn(BAR_COLUMN, BarDelegate(self.table))
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(BAR_COLUMN, QHeaderView.ResizeMode.Stretch)
+        column.addWidget(self.table, 1)
+        return panel
 
     def _summary_titles(self) -> list[tuple[str, str]]:
         return [("records", self.tr("Records approved")),
@@ -118,6 +205,15 @@ class CheckingTab(QWidget):
     def _type_name(self, doc_type: str) -> str:
         return doc_type or self.tr("(kind not given)")
 
+    def open(self) -> None:
+        """Show the report; it is worked out again when it is old."""
+        if self.report is None or time.monotonic() - self._made_at > KEEP_S:
+            self.refresh()
+
+    def out_of_date(self) -> None:
+        """A record was changed here: the next time the report is opened it is made again."""
+        self._made_at = float("-inf")
+
     def refresh(self) -> None:
         """Work out the report again."""
         checking, user, days = self.ctx.services.checking, self.ctx.user, self.period.currentData()
@@ -128,6 +224,7 @@ class CheckingTab(QWidget):
         except ServiceError as exc:
             show_error(self, exc)
             return
+        self._made_at = time.monotonic()
         self._show(self.report)
 
     def _summary_values(self, report: CheckingReport) -> dict[str, str]:
@@ -149,11 +246,18 @@ class CheckingTab(QWidget):
     def _show(self, report: CheckingReport) -> None:
         for key, value in self._summary_values(report).items():
             self.values[key].setText(value)
+        timed = report.total.minutes_per_page is not None
+        self.values["minutes"].setVisible(timed)
+        self.nothing.setHidden(timed)
         rows = self._rows(report)
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
             for c, value in enumerate(row):
                 self.table.setItem(r, c, QTableWidgetItem(value))
+        minutes = [t.minutes_per_page or 0.0 for _name, t in report.by_type]
+        most = max(minutes, default=0.0)
+        for r, value in enumerate(minutes):
+            self.table.item(r, BAR_COLUMN).setData(SHARE_ROLE, value / most if most else 0.0)
         self.copy_button.setEnabled(report.total.records > 0)
 
     def figures_text(self) -> str:

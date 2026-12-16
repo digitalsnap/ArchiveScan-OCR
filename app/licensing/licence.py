@@ -33,6 +33,7 @@ FILE_SUFFIX = ".lic"
 MAX_FILE_BYTES = 64 * 1024
 MAX_PCS = 1000
 MAX_TEXT = 200
+LAST_YEAR = 2100  # later last days are typing mistakes (and dates end at the year 9999)
 
 
 class LicenceFileError(ValueError):
@@ -99,7 +100,7 @@ def _date(data: Mapping[str, Any], name: str) -> dt.date:
 def _payload(raw: bytes, key_id: int, text: str) -> Licence:
     try:
         data = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as exc:
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise LicenceFileError("licence_damaged") from exc
     if not isinstance(data, dict):
         raise LicenceFileError("licence_damaged")
@@ -113,7 +114,7 @@ def _payload(raw: bytes, key_id: int, text: str) -> Licence:
     if not all(codes):
         raise LicenceFileError("licence_damaged")
     starts, ends = _date(data, "starts"), _date(data, "ends")
-    if ends < starts:
+    if ends < starts or ends.year > LAST_YEAR:
         raise LicenceFileError("licence_damaged")
     return Licence(licence_id=_text(data, "licence_id"), customer=_text(data, "customer"),
                    plan=_text(data, "plan"), pcs=pcs, machines=codes, starts=starts,
@@ -130,7 +131,7 @@ def read_licence(text: str, trusted: Mapping[int, bytes]) -> Licence:
         raise LicenceFileError("licence_damaged")
     try:
         outer = json.loads(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise LicenceFileError("licence_damaged") from exc
     if not isinstance(outer, dict) or outer.get("format") != FORMAT:
         raise LicenceFileError("licence_damaged")

@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import datetime as dt
+import logging
+from collections.abc import Callable
 
 from PySide6.QtCore import (
     QEvent,
     QModelIndex,
     QObject,
     QPersistentModelIndex,
-    QRect,
+    QPointF,
     QRectF,
+    QSize,
     Qt,
     QTimer,
     Signal,
@@ -23,6 +26,7 @@ from PySide6.QtGui import (
     QFontMetrics,
     QPainter,
     QPaintEvent,
+    QPen,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -35,6 +39,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QStyle,
     QStyledItemDelegate,
@@ -45,16 +50,20 @@ from PySide6.QtWidgets import (
 
 from app import APP_NAME, __version__, config
 from app.data.models import RecordStatus
+from app.logsafe import describe
 from app.services.auth_service import IdleTimer, Permission
 from app.services.errors import ServiceError
 from app.services.folder_watch import FolderWatcher, check_folder
 from app.services.licence_service import LicenceStatus
 from app.ui.admin_view import AdminView
-from app.ui.common import UiContext, confirm, open_folder
+from app.ui.common import UiContext, confirm, fit_to_screen, open_folder, show_dialog
+from app.ui.controls import DaysTile
 from app.ui.dialogs import ChangePasswordDialog, LoginDialog
+from app.ui.icons import paint_icon
 from app.ui.import_view import ImportView
 from app.ui.licence_dialog import (
     LicenceDialog,
+    days_tile,
     needs_attention,
     notice_after_sign_in,
     short_text,
@@ -64,90 +73,136 @@ from app.ui.queue_view import QueueView
 from app.ui.review_editor import ReviewEditor
 from app.ui.search_view import SearchView
 from app.ui.settings_view import SettingsView
-from app.ui.theme import INK, MANILA_EDGE, RAIL_EDGE, REVIEW_AMBER
+from app.ui.slides import elided_lines
+from app.ui.theme import (
+    CONTROL_EDGE,
+    GLASS,
+    HOVER,
+    INK,
+    PAPER,
+    RAIL,
+    restyle,
+    semibold,
+)
+
+Index = QModelIndex | QPersistentModelIndex
+log = logging.getLogger(__name__)
 
 IDLE_CHECK_MS = 20_000
-LICENCE_CHECK_MS = 10 * 60_000  # the licence is looked at again every 10 minutes
+LICENCE_CHECK_MS = 60_000  # a new day is noticed within a minute ...
+LICENCE_TICKS = 10         # ... and the licence is looked at again every 10 minutes
 ACTIVITY_EVENTS = {QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress, QEvent.Type.Wheel,
                    QEvent.Type.MouseMove}
-RAIL_WIDTH = 220
-COUNT_ROLE = Qt.ItemDataRole.UserRole + 1  # number shown at the right of a navigation tab
-
-
-class Rail(QFrame):
-    """The manila folder rail. Draws the folder edge down its right side; the screen list
-    inside draws its own part of the edge (see ``NavList``)."""
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        """Manila as styled, then the edge."""
-        super().paintEvent(event)
-        painter = QPainter(self)
-        area = self.rect()
-        painter.fillRect(QRect(area.right() - RAIL_EDGE + 1, area.top(), RAIL_EDGE,
-                               area.height()), QColor(MANILA_EDGE))
-        painter.end()
+RAIL_WIDTH = 98
+ICON = 23
+COUNT_ROLE = Qt.ItemDataRole.UserRole + 1  # number shown on a screen's tile
 
 
 class NavList(QListWidget):
-    """The rail's screen list. Draws the folder edge down its right side, broken where the
-    open screen's tab is pulled out onto the page."""
+    """The rail's screen list, one tile under the other, as tall as its tiles."""
 
-    def paintEvent(self, event: QPaintEvent) -> None:
-        """Tabs as styled, then the edge above and below the open tab."""
-        super().paintEvent(event)
-        area = self.viewport().rect()
-        edge = QRect(area.right() - RAIL_EDGE + 1, area.top(), RAIL_EDGE, area.height())
-        painter = QPainter(self.viewport())
-        colour = QColor(MANILA_EDGE)
-        item = self.currentItem()
-        tab = self.visualItemRect(item) if item is not None and item.isSelected() else QRect()
-        if tab.isValid():
-            # the tab's own outline sits 1 px inside its rect (the item margin)
-            painter.fillRect(QRect(edge.left(), area.top(), RAIL_EDGE,
-                                   tab.top() + 2 - area.top()), colour)
-            painter.fillRect(QRect(edge.left(), tab.bottom() - 1, RAIL_EDGE,
-                                   area.bottom() - tab.bottom() + 2), colour)
-        else:
-            painter.fillRect(edge, colour)
-        painter.end()
+    def sizeHint(self) -> QSize:
+        """All tiles, so the days tile can sit right under them."""
+        height = sum(self.sizeHintForRow(row) for row in range(self.count()))
+        return QSize(RAIL_WIDTH, height + 2 * self.frameWidth() + 2)
+
+    def minimumSizeHint(self) -> QSize:
+        """On a low screen the list scrolls instead of pushing the window taller."""
+        return QSize(RAIL_WIDTH, 90)
 
 
 class NavDelegate(QStyledItemDelegate):
-    """Navigation tab: the open screen in semibold, plus an optional count at the right."""
+    """One screen on the rail: icon over name, a white tile when it is the open one, and how
+    many records wait for a person."""
 
-    def initStyleOption(self, option: QStyleOptionViewItem,
-                        index: QModelIndex | QPersistentModelIndex) -> None:
-        """Semibold text on the selected tab."""
-        super().initStyleOption(option, index)
-        if option.state & QStyle.StateFlag.State_Selected:
-            option.font.setWeight(QFont.Weight.DemiBold)
-
-    def paint(self, painter: QPainter, option: QStyleOptionViewItem,
-              index: QModelIndex | QPersistentModelIndex) -> None:
-        """The tab as styled, then the count pill."""
-        super().paint(painter, option, index)
-        count = index.data(COUNT_ROLE)
-        if not count:
-            return
-        text = str(count)
+    def _font(self, option: QStyleOptionViewItem) -> QFont:
         font = QFont(option.font)
-        font.setWeight(QFont.Weight.Bold)
-        font.setPointSizeF(max(8.0, font.pointSizeF() - 1.5))
-        metrics = QFontMetrics(font)
-        height = metrics.height() + 2
-        width = max(height + 4, metrics.horizontalAdvance(text) + 14)
-        rect = option.rect
-        pill = QRectF(rect.right() - width - 12, rect.center().y() - height / 2 + 0.5,
-                      width, height)
+        font.setPointSizeF(max(9.0, font.pointSizeF() * 0.93))
+        return font
+
+    def _lines(self, option: QStyleOptionViewItem, index: Index) -> list[str]:
+        font = semibold(self._font(option))
+        return elided_lines(index.data(Qt.ItemDataRole.DisplayRole) or "", font,
+                            RAIL_WIDTH - 22, 2)
+
+    def sizeHint(self, option: QStyleOptionViewItem, index: Index) -> QSize:
+        """Icon, then one or two lines."""
+        line = QFontMetrics(semibold(self._font(option))).height()
+        return QSize(RAIL_WIDTH, 22 + ICON + 4 + line * len(self._lines(option, index)))
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: Index) -> None:
+        """Tile, icon, name, count."""
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(REVIEW_AMBER))
-        painter.drawRoundedRect(pill, height / 2, height / 2)
+        tile = QRectF(option.rect).adjusted(7, 3, -7, -3)
+        chosen = bool(option.state & QStyle.StateFlag.State_Selected)
+        if chosen or option.state & QStyle.StateFlag.State_MouseOver:
+            painter.setPen(QPen(QColor(CONTROL_EDGE if chosen else RAIL), 1))
+            painter.setBrush(QColor(PAPER if chosen else HOVER))
+            painter.drawRoundedRect(tile, 10, 10)
+        if option.state & QStyle.StateFlag.State_HasFocus:
+            painter.setPen(QPen(QColor(GLASS), 2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(tile, 10, 10)
+        icon = QRectF(tile.center().x() - ICON / 2, tile.top() + 8, ICON, ICON)
+        paint_icon(painter, index.data(Qt.ItemDataRole.UserRole), icon, QColor(INK))
+        font = self._font(option)
+        if chosen:
+            font = semibold(font)
+        painter.setFont(font)
         painter.setPen(QColor(INK))
+        metrics = QFontMetrics(font)
+        y = icon.bottom() + 4
+        for text in self._lines(option, index):
+            painter.drawText(QRectF(tile.left(), y, tile.width(), metrics.height()),
+                             int(Qt.AlignmentFlag.AlignCenter), text)
+            y += metrics.height()
+        if index.data(COUNT_ROLE):
+            self._paint_count(painter, icon, str(index.data(COUNT_ROLE)), font)
+        painter.restore()
+
+    @staticmethod
+    def _paint_count(painter: QPainter, icon: QRectF, text: str, base: QFont) -> None:
+        font = QFont(base)
+        font.setWeight(QFont.Weight.Bold)
+        font.setPointSizeF(max(8.0, base.pointSizeF() - 0.8))
+        metrics = QFontMetrics(font)
+        height = metrics.height() + 2
+        width = max(height, metrics.horizontalAdvance(text) + 10)
+        pill = QRectF(icon.right() - 5, icon.top() - 6, width, height)
+        painter.setPen(QPen(QColor(PAPER), 1.5))
+        painter.setBrush(QColor(GLASS))
+        painter.drawRoundedRect(pill, height / 2, height / 2)
+        painter.setPen(QColor(PAPER))
         painter.setFont(font)
         painter.drawText(pill, int(Qt.AlignmentFlag.AlignCenter), text)
-        painter.restore()
+
+
+class Emblem(QWidget):
+    """The program's mark at the top of the rail: a small loupe."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(RAIL_WIDTH, 66)
+        self.setToolTip(APP_NAME)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        """Rim, ring, glass."""
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        middle = QPointF(self.width() / 2, 35)
+        painter.setPen(QPen(QColor(CONTROL_EDGE), 1))
+        painter.setBrush(QColor(HOVER))
+        painter.drawEllipse(middle, 23, 23)
+        painter.setPen(QPen(QColor(GLASS), 2.4))
+        painter.setBrush(QColor(PAPER))
+        painter.drawEllipse(middle, 18, 18)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(INK))
+        for n, width in enumerate((17, 22, 13)):  # three lines of a page under the glass
+            painter.drawRoundedRect(QRectF(middle.x() - 11, middle.y() - 8 + n * 6.4, width, 2.6),
+                                    1.3, 1.3)
+        painter.end()
 
 
 class MainWindow(QMainWindow):
@@ -162,14 +217,19 @@ class MainWindow(QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowTitle(f"{APP_NAME} — {ctx.user.display_name}")
         self.resize(1360, 860)
+        fit_to_screen(self)
         self._signing_out = False
         self._locked = False
+        self._saved_at_lock = True
         self._lock_dialog: LoginDialog | None = None
 
         self.nav = NavList()
         self.nav.setObjectName("nav")
+        self.nav.setAccessibleName(self.tr("Screens"))
         self.nav.setItemDelegate(NavDelegate(self.nav))
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.setMouseTracking(True)
+        self.nav.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Maximum)
         self.stack = QStackedWidget()
         self.screens: dict[str, QWidget] = {}
         self.import_view = ImportView(ctx) if ctx.can(Permission.IMPORT) else None
@@ -194,16 +254,18 @@ class MainWindow(QMainWindow):
             self.screens[key] = widget
         self.nav.currentRowChanged.connect(self._on_nav)
 
-        rail = Rail()
+        rail = QFrame()
         rail.setObjectName("rail")
-        rail.setFixedWidth(RAIL_WIDTH)
+        rail.setFixedWidth(RAIL_WIDTH + 1)
         rail_layout = QVBoxLayout(rail)
-        rail_layout.setContentsMargins(0, 0, 0, 0)
+        rail_layout.setContentsMargins(0, 0, 1, 6)
         rail_layout.setSpacing(0)
-        brand = QLabel(APP_NAME)
-        brand.setObjectName("brand")
-        rail_layout.addWidget(brand)
-        rail_layout.addWidget(self.nav, 1)
+        rail_layout.addWidget(Emblem())
+        rail_layout.addWidget(self.nav)
+        rail_layout.addStretch(1)
+        self.days_tile = DaysTile()
+        self.days_tile.clicked.connect(self.show_licence)
+        rail_layout.addWidget(self.days_tile)
 
         central = QWidget()
         layout = QHBoxLayout(central)
@@ -214,10 +276,13 @@ class MainWindow(QMainWindow):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
         self.licence_banner = self._build_licence_banner()
-        column.addWidget(self.licence_banner)
+        banner_row = QHBoxLayout()
+        banner_row.setContentsMargins(16, 0, 16, 0)
+        banner_row.addWidget(self.licence_banner)
+        column.addLayout(banner_row)
         column.addWidget(self.stack, 1)
         layout.addLayout(column, 1)
-        self.stack.setContentsMargins(16, 10, 16, 6)
+        self.stack.setContentsMargins(10, 4, 10, 0)
         self.setCentralWidget(central)
 
         self.scanner = FolderWatcher(ctx.services.documents, ctx.services.settings, self)
@@ -230,14 +295,14 @@ class MainWindow(QMainWindow):
         self._build_status_bar()
         self._connect()
         self.go("queue")
+        self.queue.focus_records()
         self.apply_watch_folder()
-        status = self.refresh_licence(fresh=True)
-        notice = notice_after_sign_in(status)
-        self.licence_text.setText(notice)
-        self.licence_banner.setVisible(bool(notice))
+        self._licence_day = dt.date.today()
+        self._licence_ticks = 0
+        self.refresh_licence(fresh=True)
         self._licence_timer = QTimer(self)
         self._licence_timer.setInterval(LICENCE_CHECK_MS)
-        self._licence_timer.timeout.connect(lambda: self.refresh_licence(fresh=True))
+        self._licence_timer.timeout.connect(self._licence_tick)
         self._licence_timer.start()
 
         self.idle = IdleTimer()
@@ -319,9 +384,11 @@ class MainWindow(QMainWindow):
                 screen.status_message.connect(self.show_message)
         if self.import_view is not None:
             self.import_view.imported.connect(self._on_imported)
+            self.import_view.licence_refused.connect(lambda: self.refresh_licence(fresh=True))
         if self.settings is not None:
             self.settings.watch_folder_changed.connect(self.apply_watch_folder)
         self.queue.open_requested.connect(self.open_record)
+        self.queue.licence_refused.connect(lambda: self.refresh_licence(fresh=True))
         self.queue.pages_requested.connect(self.open_pages)
         self.search.open_requested.connect(self.open_record)
         self.review.record_changed.connect(self._on_record_changed)
@@ -361,11 +428,13 @@ class MainWindow(QMainWindow):
         """Open a record in the review screen."""
         if self.review.open_record(record_id):
             self.go("review")
+            self.review.editor.setFocus()
 
     def open_pages(self, record_id: int) -> None:
         """Open a record in the review screen with its page tools."""
         if self.review.open_record(record_id):
             self.go("review")
+            self.review.editor.setFocus()
             self.review.edit_pages()
 
     def show_message(self, text: str) -> None:
@@ -408,32 +477,44 @@ class MainWindow(QMainWindow):
             self.refresh_licence(fresh=True)
 
     # ----------------------------------------------------------------- licence
+    def _licence_tick(self) -> None:
+        self._licence_ticks += 1
+        today = dt.date.today()
+        if today != self._licence_day or self._licence_ticks >= LICENCE_TICKS:
+            self._licence_day, self._licence_ticks = today, 0
+            self.refresh_licence(fresh=True)
+
     def refresh_licence(self, fresh: bool = False) -> LicenceStatus:
-        """Show the licence in the status bar and the import screen; returns it."""
+        """Show the licence on the rail, in the status bar, in the reminder and on the import
+        screen; returns it. A reminder put away comes back when it says something new."""
         status = self.ctx.services.licence.status(fresh=fresh)
         button = self.licence_button
         button.setText(short_text(status))
         button.setToolTip(self.tr("Licence details and this computer's machine code"))
-        button.setObjectName("licenceWarning" if needs_attention(status) else "licenceStatus")
-        button.style().unpolish(button)
-        button.style().polish(button)
+        restyle(button, "licenceWarning" if needs_attention(status) else "licenceStatus")
+        days = days_tile(status)
+        self.days_tile.setVisible(days is not None)
+        if days is not None:
+            self.days_tile.show_days(*days, warning=needs_attention(status))
+            self.days_tile.setToolTip(short_text(status))
         if self.import_view is not None:
             self.import_view.show_licence("" if status.allows_new_work else self.tr(
                 "New scans cannot be imported or read until a licence is installed "
                 "(Help > Licence)."))
+        notice = notice_after_sign_in(status)
+        if notice != self.licence_text.text():
+            self.licence_text.setText(notice)
+            self.licence_banner.setVisible(bool(notice))
         return status
 
     def show_licence(self) -> None:
         """Help > Licence."""
         dialog = LicenceDialog(self.ctx, self)
         dialog.installed.connect(self._on_licence_installed)
-        dialog.exec()
+        show_dialog(dialog)
 
     def _on_licence_installed(self) -> None:
         status = self.refresh_licence(fresh=True)
-        notice = notice_after_sign_in(status)
-        self.licence_text.setText(notice)
-        self.licence_banner.setVisible(bool(notice))
         if status.allows_new_work:
             started = self.ctx.jobs.enqueue_pending()
             if started:
@@ -442,6 +523,8 @@ class MainWindow(QMainWindow):
 
     def _on_record_changed(self, _record_id: int) -> None:
         self.queue.schedule_refresh()
+        if self.admin is not None:
+            self.admin.checking.out_of_date()
 
     def _on_job_finished(self, record_id: int, status: str) -> None:
         review = self.review
@@ -487,6 +570,12 @@ class MainWindow(QMainWindow):
                 self.review.note_activity()
         return False
 
+    def changeEvent(self, event: QEvent) -> None:
+        """Back from the taskbar: the list was not read again while nobody could see it."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and not self.isMinimized():
+            QTimer.singleShot(0, self.queue.catch_up)
+
     def check_idle(self, now: dt.datetime | None = None) -> bool:
         """Lock the session after 15 minutes without activity. Returns True if it locked."""
         if self._locked or not self.idle.expired(now):
@@ -495,25 +584,64 @@ class MainWindow(QMainWindow):
         return True
 
     def lock_session(self) -> None:
-        """Save, hide the record and ask for the password again."""
+        """Hide the record, ask for the password again, then save. Hiding comes first: a full
+        disk or a lost network drive must not leave the record on the screen."""
         if self._locked:
             return
         self._locked = True
-        self.review.autosave()
-        self.review.finish_timing()
-        self.ctx.services.auth.record_logout(self.ctx.user, idle=True)
         self.centralWidget().hide()
+        self._cover_windows(True)
+        self._ask_password()
+        self._saved_at_lock = self._quietly(self.review.autosave) is True
+        self._quietly(self.review.finish_timing)
+        self._quietly(lambda: self.ctx.services.auth.record_logout(self.ctx.user, idle=True))
+
+    def _ask_password(self) -> None:
         dialog = LoginDialog(self.ctx.services.auth, locked_user=self.ctx.user, parent=self)
         dialog.finished.connect(self._on_unlock)
         self._lock_dialog = dialog
         dialog.open()
 
+    @staticmethod
+    def _quietly(action: Callable[[], object]) -> object:
+        """Do something while the screen is being locked; a failure is only logged."""
+        try:
+            return action()
+        except Exception as exc:
+            log.error("Not done while locking the screen: %s", describe(exc))
+            return None
+
+    def _cover_windows(self, covered: bool) -> None:
+        """Make the program's other open windows (a page being redacted, a question)
+        invisible while it is locked. Hiding them would end them."""
+        popup = QApplication.activePopupWidget()
+        if covered and popup is not None:
+            popup.close()
+        for window in QApplication.topLevelWidgets():
+            if window is not self and window.isVisible() and window.isWindow():
+                window.setWindowOpacity(0.0 if covered else 1.0)
+
     def _on_unlock(self, result: int) -> None:
         dialog, self._lock_dialog = self._lock_dialog, None
+        if dialog is not None:
+            dialog.deleteLater()
+        record = self.review.record
+        unsaved = not self._saved_at_lock and self.review.has_unsaved() and record is not None
+        back = result == QDialog.DialogCode.Accepted and dialog is not None and dialog.user
+        if not back and unsaved and not confirm(self, self.tr("Unsaved changes"), self.tr(
+                "Your changes to {ref} could not be saved when the screen was locked. Sign out "
+                "and lose them?").format(ref=record.ref_no)):
+            self._ask_password()
+            return
         self._locked = False
+        self._cover_windows(False)
         self.centralWidget().show()
-        if result == QDialog.DialogCode.Accepted and dialog is not None and dialog.user:
+        if back:
             self.ctx.user = dialog.user
+            if unsaved:
+                QMessageBox.warning(self, self.tr("Unsaved changes"), self.tr(
+                    "Your changes to {ref} could not be saved when the screen was locked. They "
+                    "are still here: save them now.").format(ref=record.ref_no))
             self.idle.touch()
             if self.scanner.folder is not None:
                 self.scanner.start(self.ctx.user)
@@ -524,7 +652,7 @@ class MainWindow(QMainWindow):
     def change_password(self) -> None:
         """Change the signed-in user's password."""
         dialog = ChangePasswordDialog(self.ctx.services.auth, self.ctx.user, parent=self)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
+        if show_dialog(dialog) == QDialog.DialogCode.Accepted:
             self.ctx.user = dialog.user
             self.show_message(self.tr("Password changed."))
 
@@ -560,7 +688,9 @@ class MainWindow(QMainWindow):
             self.ctx.services.auth.record_logout(self.ctx.user)
         self.review.finish_timing()
         self._idle_timer.stop()
+        self._licence_timer.stop()
         self.scanner.stop()
+        self.ctx.close_previews()
         app = QApplication.instance()
         if app is not None:
             app.removeEventFilter(self)

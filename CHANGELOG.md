@@ -3,6 +3,102 @@
 What changed in each version of ArchiveScan OCR, newest first. The version is shown in
 Help > About, in the installer's file name, and in the program's file properties.
 
+## 0.13.1 (2026-12-16)
+
+**Dark scanner edges are cut off crooked pages too**
+
+This was a problem in earlier versions as well:
+
+- When a page lay crooked in the scanner, the program straightened it but left the dark edge
+  of the scanner in the picture, and so in the **Mirror copy** too. Now the dark edge is cut
+  off after straightening. Dark heading bars and photos on the page itself are kept.
+- A slightly crooked page with dark all around it was not straightened at all. Now it is.
+- The paper size of the Word document is measured correctly on such pages.
+- This applies to pages read from now on. Records read before stay as they are.
+
+## 0.13.0 (2026-12-16)
+
+**A new look: the light table and the loupe**
+
+- Every screen has been redrawn in light, calm colours. Scans lie on a bright panel, like
+  slides on a light table, and a round **loupe** shows the part you point at, large enough
+  to read. Screen names, steps, shortcuts and your records are the same as before.
+- **Work queue** shows each record as a small picture of its first page. Point at one to
+  read it without opening it; the words still to check are marked. The **Slides / List**
+  buttons at the top switch to the table you know.
+- **Review** has the loupe on the scan. It follows the mouse, and rests on the word you are
+  checking. A strip below shows every word still to check as a piece of the paper beside
+  what was read: click one to go to it. The **Loupe** switch at the top turns it off.
+- **Search** shows the found word on the scan itself. The arrow buttons go through every
+  place in the record.
+- **Import scans** shows the files as pictures before you import them, so a wrong page is
+  seen early.
+- **Pages…** and **Redacted copy…** have a loupe too. Under a black mark it shows exactly
+  what the mark covers.
+- **Settings › Scan clean-up** shows a sample page before and after the clean-up you choose.
+- **Users and audit log**: the audit log now says in plain words what was done, and shows
+  the history of the record you choose. A card explains what each role can do.
+
+**The 30-day trial is easier to see**
+
+- The days left are shown at the foot of the screen list, on every screen. Click them to
+  open **Help › Licence**, which now also says what always works and what needs a licence.
+- The days are counted again at midnight, also when the program stays open, and every
+  screen changes at once.
+- The first start says how many days of the trial are really left on this computer.
+- After the trial, buttons that would read a page again are off and say why, and **Read
+  waiting records** gives one message instead of one for each record.
+- A licence for next year can be installed before this one ends. **Help › Licence** shows
+  the day it starts, and the days left count both.
+- The rules have not changed: after the trial, every record can still be opened, checked,
+  approved, searched and exported. Only importing and reading new scans stop.
+
+**Small screens and the keyboard**
+
+- Every window now fits a 1366 x 768 screen, also when Windows shows text at 125 %. Before,
+  some buttons could lie below the edge of the screen.
+- A line shows where the keyboard is in slides, lists and scans, and screen readers hear
+  the names of lists and the title and status of each record.
+
+**Lighter on the computer**
+
+- Pictures are read in the background and take a fixed, small amount of memory.
+- Looking at the **Mirror copy** of many records no longer fills the memory: it could hold on
+  to more than 400 MB until the program was closed.
+- The windows **Pages…** and **Redacted copy…** give their memory back when they are closed.
+  Before, they kept it until you signed out, up to 22 MB each time.
+- The word lists of the automatic correction (about 90 MB) are put away when nothing has been
+  corrected for ten minutes.
+- Opening a long record is much quicker: on our test computer, ten pages in about a quarter
+  of a second instead of almost three. **Mark as checked** and **Next word to check** are quicker too.
+- The **audit log** opens at once the second time as well. With 500 entries it could stop the
+  program for over half a minute.
+- Adding and importing large files, and **Check database**, no longer stop the window.
+- The program starts sooner when the archive holds many records, and searching for a common
+  word takes half the time.
+- The list of records is not read again and again while the window is minimised.
+- Large PDF files no longer disturb each other when several are open at once.
+
+**Corrections are safer**
+
+These were problems in earlier versions too:
+
+- Opening the record you are already working on no longer throws away corrections that were
+  not saved yet. Neither does **Save details** when a reference number is already used.
+- **Ctrl+Z** after correcting a marked word brings the word back, and **Ctrl+Y** brings your
+  correction back. Before, both could lose it.
+- **Approve**, **Submit**, **Return** and **Export** stop if someone else saved a newer text
+  while the record was open here, and show that text first. Before, a text you had not seen
+  could be approved.
+- **Ctrl+S** also saves the record's details, and the program asks before typed details are
+  lost. After **Discard**, the saved text is shown again.
+- **Redacted copy…** asks before closing when marks are not saved yet.
+- When the screen is locked, open windows such as **Pages…** are hidden as well, and the
+  screen is hidden first, before anything is saved. If your changes could not be saved then,
+  the program says so when you sign in again, and asks before signing out loses them.
+- The program's log file no longer holds the names of scanned files.
+- Dropping a link from a web browser on **Import scans** no longer adds unrelated files.
+
 ## 0.12.0 (2026-12-15)
 
 **Checking time report**

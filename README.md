@@ -122,12 +122,15 @@ without use; unsaved text is saved first.
 1. **Import scans** — add files or a folder (or drag them in), fill in the reference number,
    title, type, office, date and language, then click **Import and start reading**. Scans
    below 250 DPI get a warning; re-scan at 300 DPI if you can.
-2. **Work queue** — records are read in the background while you keep working, oldest
-   first. Failed records show the reason; click **Retry** after fixing it (the record goes
+2. **Work queue** — records lie on a light table as small pictures; point at one to read it
+   under the loupe, double-click to open it. **Slides / List** switches to a table. Records
+   are read in the background while you keep working, oldest first. Failed records show the reason; click **Retry** after fixing it (the record goes
    to the back of the line). After reading, automatic correction checks each record (the
    Progress column says *waiting for automatic correction*) and sends it for approval.
    Turn this off in **Settings** to keep the manual flow below.
-3. **Review** — double-click a record. Words changed automatically are shaded purple with
+3. **Review** — the scan is at the left, with a loupe that follows the mouse and rests on
+   the word being checked (the **Loupe** switch turns it off); the text is at the right, and
+   the strip below shows every word still to check as it stands on the paper. Words changed automatically are shaded purple with
    a dotted line; point at one to see what the scan was read as, and press **F6**
    (Shift+F6 for the previous one) to step through them. Press **F3** to jump to the next
    highlighted word,
@@ -146,7 +149,8 @@ without use; unsaved text is saved first.
    **Archive PDF** adds a PDF/A file for keeping, with the scans attached.
 6. **Pages…** turns, moves, takes out or splits pages; **Redacted copy…** blacks out names
    and ID numbers and exports a copy to release (approved records).
-7. **Search** finds records by reference number, title, office, tags or any word in the text.
+7. **Search** finds records by reference number, title, office, tags or any word in the text,
+   and shows the found words on the scan.
 8. **Users and audit log › Checking time** (Administrators) shows the minutes of checking
    per page and the words corrected per 100 read, from approved records, by kind of
    document. Only time spent working in Review counts, and never per person. During the
@@ -154,8 +158,8 @@ without use; unsaved text is saved first.
 
 ### Licence and trial
 
-A new copy works fully for 30 days. To keep importing and reading scans after that, the
-office needs a licence:
+A new copy works fully for 30 days; the days left are shown at the foot of the screen list.
+To keep importing and reading scans after that, the office needs a licence:
 
 1. Open **Help › Licence** on each computer and click **Copy** beside **This computer's
    machine code**. Send the codes to your supplier.

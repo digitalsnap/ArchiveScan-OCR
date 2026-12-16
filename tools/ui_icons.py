@@ -24,7 +24,8 @@ from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "resources" / "icons"
 WIDTH, HEIGHT = 10, 6  # logical pixels
-COLOURS = {"": "#3A2E1C", "-disabled": "#A39B8B"}  # kraft ink, disabled grey (app.ui.theme)
+INK, TICK, DOT = "#231A2D", "#FFFFFF", "#4B3B5C"  # as in app.ui.theme: INK, PAPER, PLUM
+DISABLED = "#8F879A"
 
 
 def chevron(direction: str, colour: str, scale: int) -> QImage:
@@ -81,13 +82,13 @@ def main() -> int:
     _app = QGuiApplication(sys.argv)
     OUT.mkdir(parents=True, exist_ok=True)
     drawings = {
-        "chevron-down": lambda colour, scale: chevron("down", colour, scale),
-        "chevron-up": lambda colour, scale: chevron("up", colour, scale),
-        "check": check,
-        "dot": dot,
+        "chevron-down": (lambda colour, scale: chevron("down", colour, scale), INK),
+        "chevron-up": (lambda colour, scale: chevron("up", colour, scale), INK),
+        "check": (check, TICK),
+        "dot": (dot, DOT),
     }
-    for name, draw in drawings.items():
-        for suffix, colour in COLOURS.items():
+    for name, (draw, normal) in drawings.items():
+        for suffix, colour in (("", normal), ("-disabled", DISABLED)):
             for scale, tag in ((1, ""), (2, "@2x")):
                 path = OUT / f"{name}{suffix}{tag}.png"
                 draw(colour, scale).save(str(path))
